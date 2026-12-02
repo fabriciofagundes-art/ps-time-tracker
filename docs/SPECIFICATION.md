@@ -1,0 +1,42 @@
+# Functional specification — v0.0
+
+Status: agreed product goals and proposed implementation details; not implemented.
+
+## Purpose
+Record the creative process without requiring billing or online services. Support professional work, study, hobby and sequential collaboration on shared PSD files.
+
+## Document lifecycle
+- On opening or creating a document, inspect its WorkLog/PS Time Tracker metadata once the plugin is available. If prior history exists, select an existing artist or add one, and offer to resume that artist's last stage, choose another existing stage, or create a new one. If no history exists, offer to create the first stage. Always allow opting out.
+- Automatic startup with Photoshop and document-open detection are intended; validate UXP lifecycle behavior, including hidden panels.
+- A document switch must not misattribute time. Only one active timer per local user is proposed for the first release. Manual pause, resume and stop are required.
+- Allow stage creation, renaming, ordering, deletion with explicit handling of recorded sessions, and reuse via stage presets.
+- Allow manual time additions and corrections, ideally as auditable records rather than silently changing history.
+- On Save As, offer to inherit history or start a new record; distinguish a new copy from a renamed original.
+- On closing every tracked document, show a privacy reminder before closure wherever technically possible. If pre-close interception is unavailable, provide a clear persistent warning and a dedicated safe-close/share workflow. Never imply that metadata has been saved if the user discarded changes.
+
+## Artists and stages
+Artists use local profiles, with stable identifiers independent of display names. Stages are shared by the document, but sessions are associated with exactly one artist and one stage. A user may return to any stage. Sequential transfer between machines is required; concurrent edits of separate PSD copies and history merging are deferred.
+
+## Tracking policy
+Each stage can have a configurable tracking mode:
+- Free: count even while another application is active (research, planning); manual pauses remain available.
+- Photoshop: count only while Photoshop is foreground/active.
+- Document: count only while the corresponding document and Photoshop are active.
+Automatic inactivity pause is optional, with customizable threshold, and automatic resume is optional. A manual pause must never be overridden by auto-resume. In free mode, system-wide inactivity detection is not assumed available through UXP; do not silently treat absence of Photoshop edits as absence of work. Validate foreground and idle notifications in the host. Decide exact grace-period accounting and default settings during prototyping. Stop or checkpoint on document/app shutdown; never count time while the host is closed.
+
+## Optional financial tracking
+Enable or disable per document; when disabled hide financial UI and omit financial fields from new records and reports. Rates may default from local settings, with artist/document overrides. Support BRL and USD without implicit currency conversion. Preserve historical rate/currency for billed sessions if billing is enabled; rate change behavior requires validation. Do not sum mixed currencies into a single amount. Disabling billing is not the same as removing previously embedded financial data: provide explicit removal.
+
+## Persistence and privacy
+Store history automatically in a dedicated XMP namespace without replacing unrelated metadata. Maintain a periodic local recovery cache (initial proposal: 15 seconds). Reconcile without duplicate sessions, handle failed writes, and report pending vs persisted metadata honestly. Normal document saving is needed for portable persistence; do not force-save artwork unexpectedly. Preserve undo/history where possible.
+Privacy is a requirement from day one. Warn at close, display embedded-data status, offer removal of financial data, names/identifiers, session dates or full plugin history; allow creating a clean copy while retaining original history. Strip only plugin-owned fields, prevent local recovery from re-inserting intentionally removed data, and confirm cleanup on disk. No telemetry, network transfer, mandatory account or collection of image content.
+
+## Reporting (bonus)
+- Global view: consolidated time across all artists for every stage, donut/pie chart showing stage shares, totals and percentages. Time is summed person-hours, not elapsed project duration.
+- Artist view: select one artist or compare all artists; bar charts by stage with a consistent scale, absolute time and percentages.
+- Tabular matrix: stages as rows, artists as columns, per-stage and per-artist totals plus grand total.
+- Filter by artist, stage, date range and session as appropriate. Billing optional; currency-aware totals only if enabled. Export CSV, PDF and optionally JSON; privacy options apply to exports too.
+- Derive aggregate values from session records, not independently stored totals.
+
+## Acceptance gates
+Before public release, test metadata save/reopen across machines, preservation of unrelated XMP, switching documents/artists/stages, manual and automatic pauses, sleep/crash/discard recovery, Save As, cleanup and non-reinsertion, and report arithmetic. All features above are plans, not claims of current capability.

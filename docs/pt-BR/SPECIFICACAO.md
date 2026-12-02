@@ -1,0 +1,19 @@
+# PS Time Tracker — especificação inicial (v0.0)
+
+Projeto gratuito, de código aberto e funcionamento local para documentar o processo criativo no Photoshop. Destinado a trabalho profissional, estudo, hobby e colaboração. **Ainda não implementado.**
+
+## Funcionalidades
+- Cronômetro por arquivo, etapa e artista; etapas personalizáveis, renomeáveis, reordenáveis, reutilizáveis e passíveis de exclusão com tratamento explícito do histórico.
+- Ao abrir/criar documento, consultar metadados automaticamente. Com histórico: escolher artista existente ou cadastrar um novo; continuar a última etapa daquele artista, retomar outra ou criar nova. Sem histórico: cadastrar primeira etapa. Sempre permitir não rastrear.
+- Perfis locais, sem cadastro online, com identificadores únicos. Etapas compartilhadas e sessões individuais; colaboração sequencial entre máquinas. Mesclagem de cópias editadas simultaneamente fica para o futuro.
+- Modos por etapa: Livre (inclusive fora do Photoshop), Photoshop ativo e Documento ativo. Pausa por inatividade opcional, limite configurável e retomada automática opcional. Pausas manuais sempre disponíveis e respeitadas. No modo Livre, não presumir detecção de atividade em outros aplicativos. Validar comportamento de eventos do Photoshop.
+- Precificação opcional por documento, com valor/hora por artista e moedas BRL/USD; ocultar campos e relatórios financeiros quando desativada. Não somar moedas diferentes sem conversão explícita. Remover dados financeiros anteriores por ação específica.
+- Metadados XMP em namespace próprio e cache local de recuperação (proposta: a cada 15 segundos); preservar metadados alheios, evitar duplicidade, indicar gravação pendente e não salvar a arte à força. O arquivo precisa ser salvo para a persistência portátil.
+- Correções manuais de tempo, presets de etapas, pausa/retomada manual; ao Salvar como, opção de herdar histórico ou começar novo.
+- Privacidade: aviso sempre que fechar documento rastreado, sujeito à validação da interceptação pré-fechamento; indicador permanente e comando de compartilhamento/fechamento seguro como alternativa. Remoção seletiva de valores, identificação, datas ou todo histórico; cópia limpa sem destruir original; evitar restauração indevida pelo cache. Sem telemetria, coleta de imagens ou transmissão externa.
+- Relatórios: visão global com gráfico de pizza/rosca, total consolidado por etapa, percentuais e total geral; visão por artista com barras individuais/comparativas; tabela cruzada etapa × artista com totais. Filtros de período, artista, etapa e sessões; exportação CSV/PDF e JSON opcional. Horas consolidadas são horas-pessoa, não duração de calendário. Calcular totais a partir das sessões.
+
+## Próximos passos
+Prova de conceito UXP: testar leitura, gravação, persistência e limpeza do XMP, eventos de abertura/fechamento e ativação de documento, foco/inatividade e execução com painel oculto. Compatibilidade mínima ainda não definida. Nenhum instalador disponível.
+
+Documentação complementar: [arquitetura](../ARCHITECTURE.md), [roadmap](../ROADMAP.md), [especificação em inglês](../SPECIFICATION.md). Licença: GNU GPL v3.

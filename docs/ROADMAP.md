@@ -1,0 +1,19 @@
+# Roadmap
+
+These are milestone goals, not release dates or guarantees.
+
+| Version | Milestone |
+| --- | --- |
+| v0.0 | Repository, requirements, documentation and environment |
+| v0.1 | Metadata and lifecycle proof of concept: read/write/save/reopen/clean XMP; document activation and closure |
+| v0.2 | Timer state machine, optional pauses and tracking modes |
+| v0.3 | Custom stages, sessions, multiple artists |
+| v0.4 | Recovery cache, reconciliation and persistence |
+| v0.5 | Panel, settings and document-open onboarding |
+| v0.6 | Optional per-artist/document billing, BRL/USD |
+| v0.7 | Privacy warning, selective removal, clean-copy workflow |
+| v0.8 | Manual corrections, stage presets, Save As handling |
+| v0.9 | Consolidated donut chart, artist bar charts, filters and exports |
+| v1.0 | Integration tests, documentation and first stable public release |
+
+Privacy and reliability constraints apply from the first prototype. Plan independent CCX distribution only after packaging and installation validation. Concurrent history merge and other file formats are future candidates.
