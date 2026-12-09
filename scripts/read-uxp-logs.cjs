@@ -1,13 +1,28 @@
 const path = require("node:path");
+const { randomUUID } = require("node:crypto");
 
-async function readLogs(version) {
+async function readLogs(version, runId, command) {
   if (!/^\d+\.\d+\.\d+$/.test(version ?? "")) {
     throw new Error("Pass the exact Photoshop version listed by scripts/uxp.ps1 Apps.");
   }
   const root = path.join(__dirname, "..");
-  const plugin = path.join(root, "plugin");
+  if (runId && !/^run-[0-9a-f]{32}$/.test(runId)) throw new Error("Invalid host run ID.");
+  const plugin = runId ? path.join(root, "sandbox", runId, "plugin") : path.join(root, "plugin");
+  const prefix = runId ? "[PS Time Tracker Host] " : "[PS Time Tracker] ";
   process.chdir(plugin); // Adobe's client reads .uxprc from the current directory.
-  const { id } = require(path.join(plugin, "manifest.json"));
+  const request = JSON.stringify(randomUUID());
+  const commands = {
+    "--start": 'document.getElementById("run").click(); true',
+    "--watch": "globalThis.psttLifecycle.start(" + request + "); true",
+    "--status": "globalThis.psttLifecycle.status(" + request + "); true",
+    "--stop": "globalThis.psttLifecycle.stop(" + request + "); true",
+    "--focus": "globalThis.psttLifecycle.probeFocus(" + request + "); true"
+  };
+  if (command !== undefined && (!Object.hasOwn(commands, command) || !runId)) {
+    throw new Error("Only a prepared synthetic run can be started.");
+  }
+  const { id, name } = require(path.join(plugin, "manifest.json"));
+  if (runId && id !== "org.pstimetracker.hosttest") throw new Error("Unexpected host-test plugin.");
   const { UDTApplication, CoreHelpers } = require(path.join(
     root, ".local/uxp-cli-1.2.0/node_modules/@adobe/uxp-devtools-core"
   ));
@@ -32,9 +47,12 @@ async function readLogs(version) {
   const markers = await new Promise((resolve, reject) => {
     const socket = new WebSocket(endpoint);
     const markers = new Set();
+    let started = false;
+    let sent = false;
     const timeout = setTimeout(() => {
       socket.close();
-      if (!markers.size) reject(new Error("No project markers received from Photoshop."));
+      if (command && !started) reject(new Error("The plugin did not acknowledge the start command."));
+      else if (!markers.size) reject(new Error("No project markers received from Photoshop."));
       else resolve([...markers]);
     }, 2000);
     socket.addEventListener("open", () => {
@@ -42,9 +60,24 @@ async function readLogs(version) {
     });
     socket.addEventListener("message", ({ data }) => {
       const message = JSON.parse(data);
+      const context = message.params?.context;
+      if (command && !sent && message.method === "Runtime.executionContextCreated"
+          && context?.name === name && context?.auxData?.isDefault === true) {
+        sent = true;
+        socket.send(JSON.stringify({
+          id: 2,
+          method: "Runtime.evaluate",
+          params: {
+            contextId: context.id,
+            expression: commands[command],
+            returnByValue: true
+          }
+        }));
+      }
+      if (message.id === 2) started = message.result?.result?.value === true;
       if (message.method !== "Runtime.consoleAPICalled") return;
       for (const { value } of message.params.args) {
-        if (typeof value === "string" && value.startsWith("[PS Time Tracker] ") && !markers.has(value)) {
+        if (typeof value === "string" && value.startsWith(prefix) && !markers.has(value)) {
           markers.add(value);
         }
       }
@@ -55,17 +88,28 @@ async function readLogs(version) {
     });
     socket.addEventListener("close", () => {
       clearTimeout(timeout);
-      if (markers.size) resolve([...markers]);
+      if (markers.size && (!command || started)) resolve([...markers]);
       else reject(new Error("Plugin debugger closed before reporting any markers."));
     });
   });
+  if (runId) {
+    const requestId = JSON.parse(request);
+    if (command && command !== "--start" && !markers.some((line) =>
+      JSON.parse(line.slice(prefix.length)).request === requestId
+    )) throw new Error("The Photoshop test did not report this command.");
+    for (const line of markers) {
+      const event = JSON.parse(line.slice(prefix.length));
+      if (event.runId === runId && (command !== "--status" || event.request === requestId)) console.log(line);
+    }
+    return;
+  }
   // UXP replays the old console buffer after reload. Keep this load and its panel markers.
   const start = markers.findLastIndex((line) => line.startsWith('[PS Time Tracker] {"stage":"plugin-load",'));
   if (start === -1) throw new Error("The debugger did not report a development plugin load.");
   for (const line of markers.slice(start)) console.log(line);
 }
 
-readLogs(process.argv[2]).catch((error) => {
+readLogs(process.argv[2], process.argv[3], process.argv[4]).catch((error) => {
   console.error(error.message);
   process.exitCode = 1;
 });

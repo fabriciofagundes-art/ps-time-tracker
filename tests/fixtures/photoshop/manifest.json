@@ -1,0 +1,13 @@
+{
+  "manifestVersion": 5,
+  "id": "org.pstimetracker.hosttest",
+  "name": "PS Time Tracker Host Test",
+  "version": "0.1.0",
+  "main": "index.html",
+  "host": { "app": "PS", "minVersion": "27.11.2" },
+  "entrypoints": [
+    { "type": "panel", "id": "hostTest", "label": "PS Time Tracker Host Test" },
+    { "type": "command", "id": "runFixtureTest", "label": "Run synthetic PSD test" }
+  ],
+  "requiredPermissions": { "localFileSystem": "request" }
+}

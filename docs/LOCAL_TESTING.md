@@ -57,6 +57,35 @@ Use an authorized dedicated Photoshop test session with no real documents open; 
 4. With two synthetic documents, capture open/close/activation events, including panel hidden if possible. Test focus and inactivity, and determine whether pre-close warning is actually interceptable. Do not claim support for events not observed.
 5. Verify test cleanup, save/discard semantics and limitations. Leave the user's settings intact. If safe isolation or observable host interaction cannot be established, mark blocked rather than simulating results.
 
+## v0.1 synthetic integration workflow
+
+In the authorized empty Photoshop session, stage a disposable plugin and start the XMP test. Set `$version` to the exact version reported by `.\scripts\uxp.ps1 Apps`:
+
+    $version = '27.11.2'
+    $run = .\scripts\prepare-xmp-run.ps1 | ConvertFrom-Json
+    .\scripts\uxp.ps1 Load -PhotoshopVersion $version -HostRun $run.runId
+    node scripts/read-uxp-logs.cjs $version $run.runId --start
+
+Select only `$run.fixtures` in Photoshop's folder picker. The test refuses a different folder, any existing entry in the fixture directory, or any non-fixture Photoshop document. It creates two 32 × 32 PSDs, writes and reads the probe, verifies persistence and discard, then strips its own property and reopens the PSD to confirm the unrelated label survived. Read the `[PS Time Tracker Host]` markers and check the persisted XMP independently:
+
+    node scripts/read-uxp-logs.cjs $version $run.runId
+    node scripts/check-psd-xmp.cjs $run.runId
+
+When the XMP marker reports PASS and zero open documents, register the listener and use Photoshop's native file opener:
+
+    node scripts/read-uxp-logs.cjs $version $run.runId --watch
+    foreach ($fixture in @('a','b','a')) {
+        .\scripts\open-xmp-fixture.ps1 -HostRun $run.runId -PhotoshopVersion $version -Fixture $fixture
+    }
+
+The opener checks a fresh host status before calling Photoshop, then waits for the requested fixture to become active. Reopening A when both fixtures are open activates its existing tab. Close the two saved fixtures with Photoshop's ordinary Close command. Before each close, confirm `--status` reports only the expected fixtures and identifies the intended one as active. The listener can record closure after its own test panel is hidden. Collect the final markers and unload the development instance:
+
+    node scripts/read-uxp-logs.cjs $version $run.runId --status
+    node scripts/read-uxp-logs.cjs $version $run.runId --stop
+    .\scripts\uxp.ps1 Unload -PhotoshopVersion $version -HostRun $run.runId
+
+For a separate foreground check, use `node scripts/read-uxp-logs.cjs $version $run.runId --focus` while the plugin is still loaded and Photoshop contains zero documents. Switch focus away from Photoshop and back within the next 15 seconds, then read the markers. The probe reports the existing idle timeout without changing it. The modal XMP sequence and the native event sequence are independent checks. A successful modal operation alone gives no evidence that Photoshop delivered an event.
+
 ## Test tiers
 - Unit: pure JS logic, deterministic clock and fake storage adapters. Run without Photoshop; record command/exit code.
 - Host integration: real UXP/Photoshop with synthetic files and explicit safety checks. A mock is not an integration pass.

@@ -5,7 +5,10 @@ param(
     [string]$Action = 'Help',
 
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$PhotoshopVersion
+    [string]$PhotoshopVersion,
+
+    [ValidatePattern('^run-[0-9a-f]{32}$')]
+    [string]$HostRun
 )
 
 $ErrorActionPreference = 'Stop'
@@ -62,6 +65,18 @@ if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) {
 }
 
 $plugin = Join-Path $repo 'plugin'
+if ($HostRun) {
+    $sandbox = Join-Path $repo 'sandbox'
+    $run = Join-Path $sandbox $HostRun
+    $plugin = Join-Path $run 'plugin'
+    $fixtures = Join-Path $run 'fixtures'
+    foreach ($path in @($sandbox, $run, $plugin, $fixtures)) {
+        $item = Get-Item -LiteralPath $path -Force
+        if (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw 'The host run directory must be a plain directory inside sandbox.'
+        }
+    }
+}
 $manifest = Join-Path $plugin 'manifest.json'
 switch ($Action) {
     'Help' { $cliArgs = @('help') }

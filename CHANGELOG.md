@@ -13,4 +13,9 @@
 
 - Added a project-local Windows CLI workflow and verified Adobe host discovery and manifest validation.
 
+## Unreleased — v0.1 XMP and lifecycle proof of concept
+- Tested write, save/reopen, discard and selective cleanup of a synthetic XMP property in Photoshop 27.11.2.
+- Observed native open, select and close notifications and foreground changes, with a separate workflow for reproducible synthetic fixture tests.
+- Added an independent PSD resource check and a guard against mutating unknown documents.
+
 No installable release yet.
