@@ -2,7 +2,7 @@
 
 ## Current state
 
-v0.0 lives in main (454ffcb). v0.0.1 and the v0.1 XMP/lifecycle proof of concept passed locally on the authorized Windows test session. Tested host: Photoshop 2026 (27.11.2), UXP 9.4.1, UXP Developer Tool 2.4.0.2, Adobe CLI 1.2.0. This is one host configuration.
+v0.0 lives in main (454ffcb). v0.0.1 and the v0.1 XMP/lifecycle proof of concept passed locally on the authorized Windows test session. The v0.2 timer prototype is implemented and the terminal-only integration passes its core host scenarios. Tested host: Photoshop 2026 (27.11.2), UXP 9.4.1, UXP Developer Tool 2.4.0.2, Adobe CLI 1.2.0. This is one host configuration.
 
 ## Windows validation — 2026-12-08 to 2026-12-09
 
@@ -19,10 +19,26 @@ v0.0 lives in main (454ffcb). v0.0.1 and the v0.1 XMP/lifecycle proof of concept
 | Foreground detection with no open documents | Observe loss and return of foreground focus | `OS/activationChanged` reported `active: false` then `active: true` when switching between Photoshop and UDT. | PASS |
 | Inactivity, pre-close interception and startup loading | Verify these separately before shipping related product behavior | Idle timer reported zero and was left as found. The observed `close` events arrived after the fixture left the document list. No cancellable pre-close hook or automatic startup was tested. | NOT RUN |
 
+## v0.2 timer validation — 2026-12-09
+
+Photoshop 2026 (27.11.2), UXP 9.4.1, Windows. The test loads a disposable startup-mode plugin through Adobe CLI into the running host. It uses terminal-generated 32 × 32 PSDs and scoped observer commands. Automatic loading after an ordinary user restart remains a separate check.
+
+| Scenario and method | Expected | Observed | Result |
+| --- | --- | --- | --- |
+| `node --test` | Timer and mocked adapter preserve timing semantics and attribution | 22 local tests passed, including all three modes, manual precedence, optional idle resume, sleep, a backward clock sample, missed close and adapter cleanup. | PASS |
+| Runtime probe and `scripts/test-timer-host.ps1` | Use a monotonic runtime clock and freeze elapsed time while manually paused | `performance.now()` was present. A run captured 83 ms before and during the pause, then 172 ms after resuming. | PASS |
+| Native synthetic A → B → A through the terminal | Free keeps tracking A when B is selected. Document mode notices each selection. | Free kept attribution to A and elapsed time advanced. Document mode added the document constraint with B and removed it when A was reactivated. | PASS |
+| Photoshop foreground while the integration runs in the background session | Restricted modes accrue time after an actual confirmed foreground transition | Foreground remained unconfirmed in this run. Document mode stayed paused even after selecting A. v0.1 observed the OS activation event separately in a visible session. | NOT VERIFIED IN THIS RUN |
+| Close both synthetic documents and unload | Close only the identified saved fixtures and stop tracking the closed target | The adapter stopped with `document-closed`, Photoshop reported zero open documents, and unload succeeded. | PASS |
+| Real idle and OS sleep/wake | Confirm native idle start/end and system sleep/wake end-to-end | The existing idle threshold was zero and left unchanged. OS sleep/wake was exercised with a simulated event target. | NOT RUN ON HOST |
+
+The checks are repeatable from the terminal and the runner preserves raw markers in an ignored run directory. An early bring-to-front probe was refused outside Photoshop's required modal scope. Retrying inside an interactive modal scope completed the runner with the conservative foreground gate intact.
+
+
 ## Resume
 
 1. Use the [Windows integration protocol](LOCAL_TESTING.md) to repeat v0.1 on the same or another authorized host. Preserve only sanitized results in Git. Raw marker logs and synthetic PSDs stay under ignored run directories.
-2. v0.2 starts with the pure timer state machine and deterministic timing tests. Account for active intervals and manual pause precedence. Validate idle detection, focus and throttling separately against the host before wiring automatic pauses.
+2. v0.3 starts with the stage, artist and session models and tests. Validate restricted-mode counting with a visible host, and run native idle and sleep/wake checks before depending on them for automatic pauses.
 3. Preserve the open product questions for the later privacy workflow and release validation. Keep main unchanged and publish only reviewed development commits.
 
 [Adobe UDT workflows](https://developer.adobe.com/uxp/guides/how-to/udt-deep-dive/plugin-workflows) · [UXP XMP library](https://developer.adobe.com/photoshop/uxp/2022/uxp-api/reference-js/modules/uxp/xmp/getting-started/xmp) · [Photoshop PSD format](https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/)

@@ -18,4 +18,8 @@
 - Observed native open, select and close notifications and foreground changes, with a separate workflow for reproducible synthetic fixture tests.
 - Added an independent PSD resource check and a guard against mutating unknown documents.
 
+## Unreleased — v0.2 timer prototype
+- Added an interval-based timer with Free, Photoshop and Document modes, explicit manual pause and configurable inactivity policy.
+- Added a Photoshop adapter and terminal-only fixture runner for timer verification, with deterministic tests for idle, sleep and clock behavior.
+
 No installable release yet.

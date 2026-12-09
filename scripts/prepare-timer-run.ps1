@@ -1,0 +1,24 @@
+# Prepare a startup-loaded development harness and terminal-generated fixtures.
+[CmdletBinding()]
+param()
+
+$ErrorActionPreference = 'Stop'
+$run = & (Join-Path $PSScriptRoot 'prepare-xmp-run.ps1') | ConvertFrom-Json
+$repo = Split-Path -Parent $PSScriptRoot
+$plugin = Join-Path (Split-Path -Parent $run.fixtures) 'plugin'
+foreach ($module in @('core/timer.js','host/photoshop-timer.js')) {
+    $dest = Join-Path $plugin $module
+    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $dest))
+    Copy-Item -LiteralPath (Join-Path $repo "plugin/$module") -Destination $dest
+}
+Copy-Item -LiteralPath (Join-Path $repo 'tests/fixtures/photoshop/timer-observation.js') -Destination $plugin
+$manifestPath = Join-Path $plugin 'manifest.json'
+$manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -AsHashtable
+$manifest.host.data = @{ loadEvent = 'startup' }
+[IO.File]::WriteAllText($manifestPath, ($manifest | ConvertTo-Json -Depth 8))
+
+$config = [pscustomobject]@{ runId = $run.runId; fixtures = $run.fixtures; timer = $true } | ConvertTo-Json -Compress
+[IO.File]::WriteAllText((Join-Path $plugin 'config.js'), "module.exports = $config;")
+& node (Join-Path $repo 'tests/fixtures/write-timer-psds.cjs') $run.runId
+if ($LASTEXITCODE -ne 0) { throw 'Could not generate disposable PSDs.' }
+$run | ConvertTo-Json -Compress

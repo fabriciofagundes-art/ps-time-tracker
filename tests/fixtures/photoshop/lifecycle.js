@@ -86,7 +86,7 @@ function makeLifecycleProbe(config, emit) {
       open, select, close, empty, notifications: recorded.length });
   }
 
-  return { start, status, stop };
+  return { start, status, stop, fixtureSnapshot: snapshot };
 }
 
 module.exports = { makeLifecycleProbe };

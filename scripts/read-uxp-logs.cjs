@@ -18,6 +18,17 @@ async function readLogs(version, runId, command) {
     "--stop": "globalThis.psttLifecycle.stop(" + request + "); true",
     "--focus": "globalThis.psttLifecycle.probeFocus(" + request + "); true"
   };
+  const timerOperations = {
+    "--timer-connect": "connect",
+    "--timer-free": "exerciseFree",
+    "--timer-switch": "exerciseSwitch",
+    "--timer-reactivate": "exerciseReactivation",
+    "--timer-finish": "finish"
+  };
+  if (Object.hasOwn(timerOperations, command)) {
+    commands[command] = "globalThis.psttTimer(" + JSON.stringify(timerOperations[command])
+      + "," + request + "); true";
+  }
   if (command !== undefined && (!Object.hasOwn(commands, command) || !runId)) {
     throw new Error("Only a prepared synthetic run can be started.");
   }
@@ -97,9 +108,13 @@ async function readLogs(version, runId, command) {
     if (command && command !== "--start" && !markers.some((line) =>
       JSON.parse(line.slice(prefix.length)).request === requestId
     )) throw new Error("The Photoshop test did not report this command.");
+    const currentOnly = command === "--status" || Object.hasOwn(timerOperations, command);
     for (const line of markers) {
       const event = JSON.parse(line.slice(prefix.length));
-      if (event.runId === runId && (command !== "--status" || event.request === requestId)) console.log(line);
+      if (event.runId === runId && (!currentOnly || event.request === requestId)) {
+        console.log(line);
+        if (currentOnly && event.result === "FAIL") process.exitCode = 1;
+      }
     }
     return;
   }

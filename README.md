@@ -2,7 +2,7 @@
 
 A free, open-source, local-first time tracking plugin for Adobe Photoshop, designed for professional artists, students, hobbyists and collaborative creative workflows.
 
-**Status: pre-alpha / planning. No installable plugin is available yet.**
+**Status: pre-alpha development. No installable plugin is available yet.**
 
 ## Planned features
 
@@ -18,7 +18,7 @@ No mandatory account, subscription, telemetry or external server is planned.
 
 ## Development
 
-After local development readiness (v0.0.1), the first technical milestone is a Photoshop UXP proof of concept for metadata persistence, lifecycle events and privacy-safe handling. JavaScript is the planned implementation language. Compatibility and installation details will be published after real-world testing.
+The XMP and lifecycle proof of concept and the timer prototype have development test workflows. See the handoff for behavior verified on the Windows Photoshop host and the roadmap for upcoming functionality.
 
 - [Functional specification](docs/SPECIFICATION.md)
 - [Technical architecture](docs/ARCHITECTURE.md)

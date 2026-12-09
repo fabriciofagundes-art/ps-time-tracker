@@ -13,7 +13,15 @@ Proposed local-first Adobe Photoshop UXP plugin in JavaScript. Validate host sup
 Document: schema version, stable document ID, shared stages, artists, sessions and privacy/billing settings. Stage: ID, label, order, tracking policy. Artist: ID, display name (optional/pseudonymous), optional rate settings. Session: unique ID, artist ID, stage ID, UTC start/end (if retained), active duration in integer milliseconds, optional currency and rate snapshot. Corrections should reference a session or stage/artist and remain auditable. Aggregate on read. Use versioned schema and collision-resistant IDs; validate untrusted metadata before parsing/rendering. Never execute embedded content.
 
 ## Timing
-Keep explicit states (not tracking, active, manually paused, auto-paused, stopped) and pause reasons. Accumulate actual active intervals rather than counting timer ticks; handle clock changes, sleep/wake and host throttling. Confirm how to detect application focus, active document, idle and closure. Avoid simultaneous accidental timers. Cache regularly and flush on supported lifecycle events; do not assume an unload callback always runs.
+
+`plugin/core/timer.js` tracks a single document at a time and accumulates intervals in integer milliseconds. It receives a clock, so tests can control time precisely. The Photoshop adapter uses the runtime's monotonic `performance.now()`. Paused intervals accrue zero time, independent of refresh frequency. A backward sample from an injected clock is bounded by the last observation.
+
+- Free runs across Photoshop focus and document changes. Photoshop-only requires confirmed application foreground. Document-only also requires that the selected document match the one that started the timer.
+- Manual pause persists across focus, idle and sleep events. Resume clears the manual pause and respects every remaining constraint.
+- An enabled inactivity policy counts through the configured grace period, then pauses on the host's idle-start event. Without idle auto-resume, it remains paused after idle ends until the user resumes. Free mode ignores Photoshop-only idle signals. The adapter checks the host's threshold when starting an opt-in timer.
+- The adapter closes an active interval on a sleep signal and excludes time until wake. Wake requires fresh foreground evidence in the restricted modes. The adapter also stops when the tracked document closes or the host adapter disconnects.
+- The adapter subscribes to Photoshop application and document events and reconciles missed document events when the caller next refreshes. In that case the observation time sets the stop boundary. Timer state is in memory. Persistence and crash recovery belong to v0.4.
+
 
 ## Storage
 Experiment with UXP XMP and Photoshop batchPlay in a disposable document. Use an isolated namespace; preserve existing XMP and avoid unnecessary dirty states/undo entries. Verify readback and on-disk persistence after save, handle Save As / duplicates, reject malformed/unsupported schemas without destroying data. Cache with a stable document association, revision information and session IDs. Reconcile carefully and protect privacy deletion from resurrection by stale cache. Do not auto-save the user's artwork without authorization.

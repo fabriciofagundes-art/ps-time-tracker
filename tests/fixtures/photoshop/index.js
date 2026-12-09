@@ -248,6 +248,10 @@ async function probeFocus(request) {
 }
 
 globalThis.psttLifecycle = { ...lifecycle, probeFocus };
+if (config.timer) {
+  const { makeTimerObservation } = require("./timer-observation.js");
+  globalThis.psttTimer = makeTimerObservation(emit, lifecycle);
+}
 
 entrypoints.setup({
   plugin: { create: () => emit({ phase: "loaded", openDocuments: app.documents.length }) },

@@ -1,6 +1,6 @@
 # Functional specification — v0.0
 
-Status: agreed product goals and proposed implementation details; not implemented.
+Status: agreed product goals and proposed implementation details. See the [handoff](HANDOFF.md) for prototype progress and evidence.
 
 ## Purpose
 Record the creative process without requiring billing or online services. Support professional work, study, hobby and sequential collaboration on shared PSD files.

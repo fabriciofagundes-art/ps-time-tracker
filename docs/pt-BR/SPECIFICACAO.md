@@ -1,6 +1,6 @@
 # PS Time Tracker — especificação inicial (v0.0)
 
-Projeto gratuito, de código aberto e funcionamento local para documentar o processo criativo no Photoshop. Destinado a trabalho profissional, estudo, hobby e colaboração. **Ainda não implementado.**
+Projeto gratuito, de código aberto e funcionamento local para documentar o processo criativo no Photoshop. Destinado a trabalho profissional, estudo, hobby e colaboração. **Projeto em desenvolvimento.**
 
 ## Funcionalidades
 - Cronômetro por arquivo, etapa e artista; etapas personalizáveis, renomeáveis, reordenáveis, reutilizáveis e passíveis de exclusão com tratamento explícito do histórico.
@@ -14,6 +14,6 @@ Projeto gratuito, de código aberto e funcionamento local para documentar o proc
 - Relatórios: visão global com gráfico de pizza/rosca, total consolidado por etapa, percentuais e total geral; visão por artista com barras individuais/comparativas; tabela cruzada etapa × artista com totais. Filtros de período, artista, etapa e sessões; exportação CSV/PDF e JSON opcional. Horas consolidadas são horas-pessoa, não duração de calendário. Calcular totais a partir das sessões.
 
 ## Próximos passos
-Prova de conceito UXP: testar leitura, gravação, persistência e limpeza do XMP, eventos de abertura/fechamento e ativação de documento, foco/inatividade e execução com painel oculto. Compatibilidade mínima ainda não definida. Nenhum instalador disponível.
+A prova de conceito v0.1 validou XMP e eventos do Photoshop em PSDs sintéticos. O protótipo v0.2 implementa o núcleo do cronômetro e os três modos de contagem. As verificações e limitações estão no [relatório de continuidade](../HANDOFF.md). A próxima etapa do roadmap trata de etapas de trabalho, sessões e artistas.
 
 Documentação complementar: [arquitetura](../ARCHITECTURE.md), [roadmap](../ROADMAP.md), [especificação em inglês](../SPECIFICATION.md). Licença: GNU GPL v3.
