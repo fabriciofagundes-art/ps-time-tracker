@@ -19,6 +19,12 @@ async function readLogs(version, runId, command) {
     "--focus": "globalThis.psttLifecycle.probeFocus(" + request + "); true"
   };
   const timerOperations = {
+    "--panel-cleanup": "panelCleanup",
+    "--panel-keep": "panelKeep",
+    "--panel-connect": "panelConnect",
+    "--panel-first": "panelFirst",
+    "--panel-next": "panelNext",
+    "--panel-recover": "panelRecover",
     "--storage-write": "storageWrite",
     "--storage-recover": "storageRecover",
     "--storage-verify": "storageVerify",
@@ -63,12 +69,14 @@ async function readLogs(version, runId, command) {
     const markers = new Set();
     let started = false;
     let sent = false;
+    let received = false;
+    const longCommand = command === "--storage-write" || command?.startsWith("--panel-");
     const timeout = setTimeout(() => {
       socket.close();
       if (command && !started) reject(new Error("The plugin did not acknowledge the start command."));
       else if (!markers.size) reject(new Error("No project markers received from Photoshop."));
       else resolve([...markers]);
-    }, command === "--storage-write" ? 35000 : 2000);
+    }, longCommand ? 35000 : 2000);
     socket.addEventListener("open", () => {
       socket.send(JSON.stringify({ id: 1, method: "Runtime.enable" }));
     });
@@ -88,13 +96,18 @@ async function readLogs(version, runId, command) {
           }
         }));
       }
-      if (message.id === 2) started = message.result?.result?.value === true;
+      if (message.id === 2) {
+        started = message.result?.result?.value === true;
+        if (received && started && longCommand) socket.close();
+      }
       if (message.method !== "Runtime.consoleAPICalled") return;
       for (const { value } of message.params.args) {
         if (typeof value === "string" && value.startsWith(prefix) && !markers.has(value)) {
           markers.add(value);
-          if (started && command === "--storage-write"
-              && JSON.parse(value.slice(prefix.length)).request === JSON.parse(request)) socket.close();
+          if (longCommand && JSON.parse(value.slice(prefix.length)).request === JSON.parse(request)) {
+            received = true;
+            if (started) socket.close();
+          }
         }
       }
     });

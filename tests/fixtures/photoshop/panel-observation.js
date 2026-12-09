@@ -1,0 +1,140 @@
+const photoshop = require("photoshop");
+const { xmp } = require("uxp");
+const { mountPanel } = require("./panel.js");
+const { createWorkLogXmp } = require("./storage/work-log-xmp.js");
+const { assertEmpty } = require("./safety.js");
+
+function makePanelObservation(lifecycle) {
+  let panel;
+  const prefix = require("./config.js").runId + ".";
+  const cache = {
+    getItem: (key) => window.localStorage.getItem(prefix + key),
+    setItem: (key, value) => window.localStorage.setItem(prefix + key, value),
+    removeItem: (key) => window.localStorage.removeItem(prefix + key)
+  };
+  const el = (id) => document.getElementById(id);
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  function check(condition, message) { if (!condition) throw new Error(message); }
+  function target(id) {
+    const state = lifecycle.fixtureSnapshot();
+    check(state.safe && state.docs.some((doc) => doc.id === id && doc.label === "a"), "Expected generated fixture A.");
+    return Array.from(photoshop.app.documents).find((doc) => doc.id === id);
+  }
+  async function until(predicate, label) {
+    for (let i = 0; i < 120; i++) {
+      panel.refresh();
+      if (el("error").textContent) throw new Error(el("error").textContent);
+      if (predicate()) return;
+      await wait(50);
+    }
+    throw new Error("Panel did not reach " + label);
+  }
+  const visible = (id) => el(id).style.display === "block";
+  async function click(id, predicate) {
+    el(id).click();
+    await until(predicate, id);
+  }
+  function host(id) {
+    return createWorkLogXmp({ photoshop, xmp, documentId: id, requireDocument: target, synthetic: true });
+  }
+  async function save(id) {
+    await photoshop.core.executeAsModal(() => target(id).save(), { commandName: "Save synthetic panel fixture" });
+    check(target(id).saved, "Fixture save did not complete.");
+  }
+  async function close(id) {
+    await photoshop.core.executeAsModal(() => target(id).closeWithoutSaving(), { commandName: "Close synthetic panel fixture" });
+    assertEmpty(photoshop.app);
+    panel.refresh();
+  }
+  async function panelConnect() {
+    assertEmpty(photoshop.app);
+    panel = mountPanel({ photoshop, xmp, cache, requireDocument: target, synthetic: true });
+    return { empty: !visible("welcome") };
+  }
+  async function panelFirst() {
+    const id = photoshop.app.activeDocument.id;
+    target(id);
+    await until(() => visible("welcome"), "onboarding");
+    await click("skip", () => !visible("skip"));
+    check((await host(id).read()).text === null && target(id).saved, "Opt-out modified the fixture.");
+    await click("inspect", () => visible("setup"));
+    await click("options", () => visible("settings"));
+    el("default-mode").selectedIndex = 0;
+    await click("save-settings", () => !visible("settings"));
+    el("artist-name").value = "Synthetic panel artist";
+    el("stage-name").value = "Layout";
+    await click("start", () => visible("transport"));
+    await wait(120);
+    await click("pause", () => visible("resume"));
+    await click("resume", () => visible("pause"));
+    await click("stop", () => visible("setup"));
+    const data = JSON.parse((await host(id).read()).text);
+    check(data.sessions.length === 1 && data.sessions[0].elapsedMs > 0 && !target(id).saved, "Expected one pending timed session.");
+    await save(id);
+    await until(() => el("storage").textContent === "Histórico salvo no PSD.", "saved");
+    await click("options", () => visible("settings"));
+    el("default-mode").selectedIndex = 2;
+    check(el("default-mode").value === "document", "UXP did not select Document mode.");
+    await click("save-settings", () => !visible("settings"));
+    check(cache.getItem("pstt.default-mode.v1") === "document", "Default mode did not reach local storage.");
+    await close(id);
+    return { optOutClean: true, timerControls: true, savedSessions: 1 };
+  }
+  async function panelNext() {
+    const id = photoshop.app.activeDocument.id;
+    target(id);
+    await until(() => visible("welcome"), "reopen");
+    await click("inspect", () => visible("setup"));
+    await click("start", () => visible("transport"));
+    await wait(120);
+    await click("stop", () => visible("setup"));
+    const data = JSON.parse((await host(id).read()).text);
+    check(data.sessions.length === 2 && data.artists.length === 1 && data.stages.length === 1, "Reopened selection differs.");
+    await close(id);
+    return { reusedArtistAndStage: true, discardedPendingEdit: true };
+  }
+  async function panelRecover() {
+    const id = photoshop.app.activeDocument.id;
+    target(id);
+    await until(() => visible("welcome"), "reopen after reload");
+    check(cache.getItem("pstt.default-mode.v1") === "document", "Stored setting unavailable after reload.");
+    await click("options", () => visible("settings"));
+    check(el("default-mode").value === "document", "Default mode did not survive reload.");
+    await click("options", () => !visible("settings"));
+    await click("inspect", () => visible("recovery"));
+    await click("recover", () => visible("setup"));
+    check(JSON.parse((await host(id).read()).text).sessions.length === 2, "Panel recovery failed.");
+    await save(id);
+    await until(() => el("storage").textContent === "Histórico salvo no PSD.", "saved recovery");
+    await click("start", () => visible("transport"));
+    await wait(120);
+    await click("stop", () => visible("setup"));
+    await close(id);
+    return { recoveredSessions: 2, settingsSurvivedReload: true, openDocuments: 0 };
+  }
+  async function panelKeep() {
+    const id = photoshop.app.activeDocument.id;
+    target(id);
+    await until(() => visible("welcome"), "reopen before discard");
+    await click("inspect", () => visible("recovery"));
+    await click("keep", () => visible("setup"));
+    check(JSON.parse((await host(id).read()).text).sessions.length === 2 && target(id).saved,
+      "Keeping the PSD changed the file or restored discarded time.");
+    await close(id);
+    return { preservedSessions: 2, openDocuments: 0 };
+  }
+  async function panelCleanup() {
+    const state = lifecycle.fixtureSnapshot();
+    check(state.safe && state.docs.every((doc) => doc.label === "a"), "Test cleanup refused an unknown document.");
+    await panel?.dispose();
+    for (const { id } of state.docs) {
+      await photoshop.core.executeAsModal(() => target(id).closeWithoutSaving(), { commandName: "Close generated panel fixture" });
+    }
+    assertEmpty(photoshop.app);
+    cache.removeItem("pstt.default-mode.v1");
+    cache.removeItem("pstt.remembered-artist.v1");
+    return { openDocuments: 0 };
+  }
+  return { panelConnect, panelFirst, panelNext, panelRecover, panelKeep, panelCleanup };
+}
+module.exports = { makePanelObservation };

@@ -40,10 +40,12 @@ test("the probe reports the host and count without reading document identities",
           entrypoints: { setup: (entries) => { entrypoints = entries; } }
         };
       }
+      if (name === "./panel.js") return { mountPanel: () => ({}) };
       assert.equal(name, "photoshop");
       return { app: { documents } };
     },
     console: { log: (line) => log.push(line) },
+    window: { localStorage: {} },
     document: {
       getElementById(id) {
         if (id === "status") return status;

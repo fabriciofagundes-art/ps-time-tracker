@@ -2,7 +2,7 @@
 
 ## Current state
 
-v0.0 lives in main (454ffcb). v0.0.1 and the v0.1 XMP/lifecycle proof of concept passed locally on the authorized Windows test session. The v0.2 timer and v0.3 in-memory work-log prototypes pass their core terminal-only integration scenarios. v0.4 passed its synthetic PSD save, recovery and reopen scenario on the same host. Tested host: Photoshop 2026 (27.11.2), UXP 9.4.1, UXP Developer Tool 2.4.0.2, Adobe CLI 1.2.0. This is one host configuration.
+v0.0 lives in main (454ffcb). v0.0.1 and the v0.1 XMP/lifecycle proof of concept passed locally on the authorized Windows test session. The v0.2 timer and v0.3 in-memory work-log prototypes pass their core terminal-only integration scenarios. v0.4 passed its synthetic PSD save, recovery and reopen scenario on the same host. The v0.5 development panel now passes guarded host control and recovery tests and has a hands-on demo. Tested host: Photoshop 2026 (27.11.2), UXP 9.4.1, UXP Developer Tool 2.4.0.2, Adobe CLI 1.2.0. This is one host configuration.
 
 ## Windows validation — 2026-12-08 to 2026-12-09
 
@@ -59,12 +59,28 @@ Windows, Photoshop 27.11.2, UXP 9.4.1, UDT 2.4.0.2, CLI 1.2.0. All host mutation
 | Repeat the v0.2/v0.3 host runner | Existing timer behavior and artist/stage attribution still pass | Pause held at 89 ms, resume reached 181 ms, two attributed sessions survived, and closing the target stopped the timer. Foreground remained unconfirmed. | PASS |
 | Hard crash, cache eviction, cross-machine PSD transfer, pre-first-save recovery | Establish real-world recovery bounds | No process termination, machine restart or transfer was attempted. A first save of identifying XMP is needed for automatic association. | NOT RUN |
 
-The test uses controlled durations and the isolated test XMP namespace. The repository's development panel is still a connection probe. Tracking and recovery controls for an artist are the next milestone.
+The test uses controlled durations and the isolated test XMP namespace. At v0.4 the repository's development panel was a connection probe. Interactive controls arrived in v0.5.
+
+## v0.5 panel validation — 2026-12-09
+
+Windows, Photoshop 27.11.2, UXP 9.4.1, UDT 2.4.0.2, local Adobe CLI 1.2.0.
+
+| Scenario | Expected | Observed | Result |
+| --- | --- | --- | --- |
+| `node --test` | Preserve timing, schema and storage behavior and test panel selection and settings | 43 tests passed, including last usable stage per artist, idle settings, elapsed display and read-only confirmation of an exact save. | PASS |
+| Development manifest and panel entrypoint | Validate, load and see the registered panel on the empty host | CLI validated and loaded the actual development manifest. The host emitted plugin-load and panel-show with zero documents, then unloaded. | PASS |
+| `test-timer-host.ps1 -Panel` | Opt out without editing, then create a stage and time one session | UXP controls opted out with the PSD still clean, then started, paused, resumed and stopped. The open fixture had one pending session and its normal save was confirmed. | PASS |
+| Reopen and recovery choices | Use the existing artist/stage and retain only the chosen sessions | The harness reused one artist and one stage, recovered two sessions after plugin reload, then kept two saved sessions when rejecting a later pending third session. The test ended with zero documents. | PASS |
+| Settings reload | Save the default for future stages and see it selected after reload | An early run failed to observe Document mode after reload. The harness now waits for settings controls and checks the stored value before and after reload. The panel restores native selects by index. The regression passed. | PASS ON RETEST |
+| `test-timer-host.ps1 -Demo` | Open a new guarded fixture for hands-on use and print the unload command | The command opened A and returned the demo instructions. The harness then verified the fixture, closed it and unloaded the demo. | PASS |
+| Pointer and keyboard navigation, narrow panel layout, cold Photoshop launch | Confirm usability and behavior across actual workspace configurations | Control events ran via the UXP debugger. Physical interaction, visual layout/resize, a full app restart and other Photoshop versions remain unverified. | NOT RUN |
+
+The demo and automated tests share the development panel markup, CSS and controller. A fixture-only adapter verifies the document identity and uses the test XMP namespace. See the [Portuguese walkthrough](pt-BR/TESTE-DO-PAINEL.md).
 
 ## Resume
 
 1. Use the [Windows integration protocol](LOCAL_TESTING.md) to repeat v0.1 on the same or another authorized host. Preserve only sanitized results in Git. Raw marker logs and synthetic PSDs stay under ignored run directories.
-2. v0.5 connects the timer, work log and storage to the panel, settings and document-open opt-in flow. Include explicit recovery acceptance/discard and show pending metadata until Photoshop confirms a save. Validate restricted-mode counting with a visible host, and run native idle and sleep/wake checks before depending on them for automatic pauses.
+2. v0.6 starts optional per-document and per-artist billing with separate BRL and USD totals. Keep visual/keyboard panel QA, real foreground, idle and sleep validation open.
 3. Preserve the open product questions for the later privacy workflow and release validation. Keep main unchanged and publish only reviewed development commits.
 
 [Adobe UDT workflows](https://developer.adobe.com/uxp/guides/how-to/udt-deep-dive/plugin-workflows) · [UXP XMP library](https://developer.adobe.com/photoshop/uxp/2022/uxp-api/reference-js/modules/uxp/xmp/getting-started/xmp) · [Photoshop PSD format](https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/)

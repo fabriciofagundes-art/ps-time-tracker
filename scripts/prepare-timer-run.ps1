@@ -1,6 +1,6 @@
 # Prepare a startup-loaded development harness and terminal-generated fixtures.
 [CmdletBinding()]
-param()
+param([switch]$Panel)
 
 $ErrorActionPreference = 'Stop'
 $run = & (Join-Path $PSScriptRoot 'prepare-xmp-run.ps1') | ConvertFrom-Json
@@ -13,8 +13,20 @@ foreach ($module in @('core/timer.js','core/work-log.js','core/session-tracker.j
 }
 Copy-Item -LiteralPath (Join-Path $repo 'tests/fixtures/photoshop/timer-observation.js') -Destination $plugin
 Copy-Item -LiteralPath (Join-Path $repo 'tests/fixtures/photoshop/storage-observation.js') -Destination $plugin
+if ($Panel) {
+    Copy-Item -LiteralPath (Join-Path $repo 'plugin/panel.js') -Destination $plugin
+    Copy-Item -LiteralPath (Join-Path $repo 'plugin/panel.css') -Destination $plugin
+    Copy-Item -LiteralPath (Join-Path $repo 'tests/fixtures/photoshop/panel-observation.js') -Destination $plugin
+    Copy-Item -LiteralPath (Join-Path $repo 'plugin/index.html') -Destination $plugin
+    Copy-Item -LiteralPath (Join-Path $repo 'tests/fixtures/photoshop/panel-main.js') -Destination (Join-Path $plugin 'index.js')
+}
 $manifestPath = Join-Path $plugin 'manifest.json'
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -AsHashtable
+if ($Panel) {
+    $manifest.entrypoints = @($manifest.entrypoints[0])
+    $manifest.entrypoints[0].label = 'PS Time Tracker - Teste pratico'
+    $manifest.Remove('requiredPermissions')
+}
 $manifest.host.data = @{ loadEvent = 'startup' }
 [IO.File]::WriteAllText($manifestPath, ($manifest | ConvertTo-Json -Depth 8))
 

@@ -18,7 +18,7 @@ No mandatory account, subscription, telemetry or external server is planned.
 
 ## Development
 
-The XMP and lifecycle proof of concept and the timer, work-log and recovery prototypes have development test workflows. See the handoff for behavior verified on the Windows Photoshop host and the roadmap for upcoming functionality.
+The v0.5 development panel supports per-document opt-in, artist/stage selection, timing controls, settings and local recovery review. Try the guarded [hands-on walkthrough in Brazilian Portuguese](docs/pt-BR/TESTE-DO-PAINEL.md) with a generated PSD. See the handoff for behavior verified on the Windows Photoshop host and the roadmap for upcoming functionality.
 
 - [Functional specification](docs/SPECIFICATION.md)
 - [Technical architecture](docs/ARCHITECTURE.md)

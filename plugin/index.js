@@ -1,4 +1,5 @@
-const { app } = require("photoshop");
+const photoshop = require("photoshop");
+const { app } = photoshop;
 const uxp = require("uxp");
 
 const instance = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
@@ -22,9 +23,19 @@ function report(stage) {
   }
 }
 
+let panel;
+function showPanel() {
+  report("panel-show");
+  if (!panel) {
+    try {
+      panel = require("./panel.js").mountPanel({ photoshop, xmp: uxp.xmp, cache: window.localStorage });
+    } catch (error) { document.getElementById("error").textContent = error.message; }
+  }
+}
+
 uxp.entrypoints.setup({
-  plugin: { create: () => report("plugin-load") },
-  panels: { diagnostics: { show: () => report("panel-show") } }
+  plugin: { create: () => report("plugin-load"), destroy: () => panel?.dispose() },
+  panels: { diagnostics: { show: showPanel } }
 });
 
 document.getElementById("probe").addEventListener("click", () => report("manual-probe"));

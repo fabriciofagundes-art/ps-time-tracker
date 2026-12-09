@@ -33,7 +33,7 @@ Run `node --test` and `node --check plugin/index.js` from the repository root. T
 
 Before creating any Photoshop document, obtain the owner's authorization for the dedicated test session and verify the host reports zero open documents. The UDT Playground can evaluate `require("photoshop").app.documents.length` as a read-only check. Read the count only. When a development load is blocked by host Developer Mode, record the prompt and leave any preference changes to the owner.
 
-In UDT, use **Add Plugin** to select `plugin/manifest.json`, then **Load & Watch**. In Photoshop open **Plugins → PS Time Tracker Dev** and run **Check Photoshop connection**. Check the panel and debugger console for `[PS Time Tracker]` markers. Use **Reload** and verify that the `plugin-load` instance ID changes. If the load fails, inspect UDT Logs and Photoshop dialogs before retrying. [Adobe UDT workflows](https://developer.adobe.com/uxp/guides/how-to/udt-deep-dive/plugin-workflows)
+In UDT, use **Add Plugin** to select `plugin/manifest.json`, then **Load & Watch**. In Photoshop open **Plugins → PS Time Tracker Dev** and run **Configurações → Verificar conexão**. Check the panel and debugger console for `[PS Time Tracker]` markers. Use **Reload** and verify that the `plugin-load` instance ID changes. If the load fails, inspect UDT Logs and Photoshop dialogs before retrying. [Adobe UDT workflows](https://developer.adobe.com/uxp/guides/how-to/udt-deep-dive/plugin-workflows)
 
 After each load or reload, run the following command to capture the probe markers through Adobe's loopback debugger. It collects the latest instance from the debugger's replayed console history.
 
@@ -104,6 +104,18 @@ In the same authorized empty Photoshop session, run from the repository root:
     .\scripts\test-timer-host.ps1 -PhotoshopVersion 27.11.2 -Storage
 
 The runner opens a fresh generated PSD, saves one synthetic session, waits for the real 15-second checkpoint with a second session and deliberately closes that fixture without saving the last change. It reloads the test plugin, reopens the PSD and accepts the pending local recovery. It writes the same snapshot twice, saves and reopens once more. Expect three PASS markers, two sessions totaling 500 ms, the control XMP label intact and zero open documents. The durations are synthetic test data. A controlled discard and plugin reload model part of crash recovery. A system crash and a second machine require separate tests.
+
+## v0.5 panel and hands-on demo
+
+From the repository root, use an authorized empty Photoshop session and the exact version listed by the Adobe CLI:
+
+    .\scripts\test-timer-host.ps1 -PhotoshopVersion 27.11.2 -Panel
+
+The harness loads the shipping panel markup, styles and controller under a disposable plugin identity. It allows XMP writes only to fixture A in its test namespace. It drives UXP controls for opt-out, setup, timing, reopen, settings and both recovery choices. The automated run closes its fixtures and unloads its plugin. It exercises DOM controls and underlying Photoshop behavior. Visual QA, keyboard use and panel resizing require a separate interactive check.
+
+For hands-on practice, replace `-Panel` with `-Demo`. This opens fixture A and leaves the guarded demo loaded. Open **Plugins → PS Time Tracker Host Test → PS Time Tracker - Teste pratico** if needed. Follow the [walkthrough in Brazilian Portuguese](pt-BR/TESTE-DO-PAINEL.md). End the timer and save or discard the fixture yourself before closing it. The terminal prints the exact unload command for the demo instance. Do not start a second runner while the demo is open.
+
+The development plugin uses the product XMP namespace and appears under **Plugins → PS Time Tracker Dev**. Its connection probe is now under **Configurações**. Use the guarded demo for practice.
 
 ## Test tiers
 - Unit: pure JS logic, deterministic clock and fake storage adapters. Run without Photoshop; record command/exit code.

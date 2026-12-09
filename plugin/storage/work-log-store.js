@@ -112,6 +112,19 @@ async function openWorkLogStore({ documentId, host, cache }) {
       status = initial.saved ? "saved" : "pending-save";
     },
     checkpoint,
+    confirmSaved() {
+      const result = queue.then(async () => {
+        if (expected === null || recoveryText !== null || status === "cached") return false;
+        const current = await host.read();
+        if (current.text !== expected || !current.saved) return false;
+        updateCache(null);
+        base = expected;
+        status = "saved";
+        return true;
+      });
+      queue = result.catch(() => {});
+      return result;
+    },
     startPeriodic(snapshot, onError) {
       if (interval !== null || recoveryText !== null) throw new Error("Periodic recovery cannot start.");
       interval = setInterval(async () => {

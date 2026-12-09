@@ -1,0 +1,354 @@
+const { createWorkLog, createArtistProfiles, durableId } = require("./core/work-log.js");
+const { decodeWorkLog } = require("./core/work-log-schema.js");
+const { createSessionTracker } = require("./core/session-tracker.js");
+const { connectPhotoshopTimer } = require("./host/photoshop-timer.js");
+const { createWorkLogXmp } = require("./storage/work-log-xmp.js");
+const { openWorkLogStore } = require("./storage/work-log-store.js");
+
+const modes = new Map([["free", "Livre"], ["photoshop", "Photoshop em primeiro plano"], ["document", "Documento ativo"]]);
+const states = { active: "Contando tempo", "manual-paused": "Pausa manual", "auto-paused": "Pausa automática" };
+function clock(ms) {
+  const seconds = Math.floor(ms / 1000);
+  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map((part) => String(part).padStart(2, "0")).join(":");
+}
+
+function lastStage(data, artistId) {
+  const available = new Set(data.stages.filter((stage) => !stage.archived).map((stage) => stage.id));
+  for (let i = data.sessions.length - 1; i >= 0; i--) {
+    const session = data.sessions[i];
+    if (session.artistId === artistId && available.has(session.stageId)) return session.stageId;
+  }
+  return available.values().next().value;
+}
+
+function stagePolicy(mode, idle, autoResume) {
+  if (!modes.has(mode)) throw new Error("Escolha um modo de acompanhamento.");
+  const text = idle.trim();
+  const seconds = mode !== "free" && text ? Number(text) : null;
+  if (seconds !== null && (!/^\d+$/.test(text) || !Number.isSafeInteger(seconds) || seconds <= 0)) {
+    throw new Error("Informe a inatividade em segundos inteiros maiores que zero.");
+  }
+  return { mode, idleAfterSeconds: seconds, autoResumeAfterIdle: seconds !== null && autoResume };
+}
+
+function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false }) {
+  const { app } = photoshop;
+  const byId = (id) => document.getElementById(id);
+  const show = (id, visible) => { byId(id).style.display = visible ? "block" : "none"; };
+  const say = (id, text) => { if (byId(id).textContent !== text) byId(id).textContent = text; };
+  const active = () => app.documents.length ? app.activeDocument.id : null;
+  const entries = new Map();
+  const skipped = new Set();
+  const inspected = new Map();
+  const profiles = createArtistProfiles();
+  const modeKey = "pstt.default-mode.v1";
+  const artistKey = "pstt.remembered-artist.v1";
+  let mode = cache.getItem(modeKey) || "free";
+  if (!modes.has(mode)) mode = "free";
+  let remembered = null;
+  const storedArtist = cache.getItem(artistKey);
+  if (storedArtist) {
+    remembered = JSON.parse(storedArtist);
+    profiles.importArtist(remembered);
+  }
+  let tracker;
+  let tracking;
+  let shownId;
+  let formEntry;
+  let artistChoices = [];
+  let stageChoices = [];
+  let busy = false;
+  let closedNotice = "";
+  let settingsOpen = false;
+  let disposed = false;
+  let actionDone = Promise.resolve();
+
+  function target(id) {
+    const doc = requireDocument ? requireDocument(id) : Array.from(app.documents).find((item) => item.id === id);
+    if (!doc || doc.id !== id) throw new Error("O documento foi fechado.");
+    return doc;
+  }
+
+  function choices(id, items, selected, extra) {
+    const select = byId(id);
+    while (select.firstChild) select.removeChild(select.firstChild);
+    for (const [index, item] of [...items, extra].entries()) {
+      const option = document.createElement("option");
+      option.setAttribute("value", String(index));
+      option.textContent = item;
+      if (index === selected) option.setAttribute("selected", "selected");
+      select.appendChild(option);
+    }
+    select.selectedIndex = selected;
+  }
+
+  function artistChoice() { return artistChoices[Number(byId("artist").value)]; }
+  function stageChoice() { return stageChoices[Number(byId("stage").value)]; }
+  function stageFields() {
+    const stage = stageChoice();
+    show("stage-fields", !stage);
+    const policy = stage?.policy ?? { mode };
+    byId("mode").selectedIndex = [...modes.keys()].indexOf(policy.mode);
+    byId("idle").value = policy.idleAfterSeconds == null ? "" : String(policy.idleAfterSeconds);
+    byId("auto-resume").checked = policy.autoResumeAfterIdle === true;
+    show("idle-fields", policy.mode !== "free");
+  }
+  function artistFields() {
+    const artist = artistChoice();
+    show("artist-fields", !artist);
+    show("remember-fields", !artist || artist.id !== remembered?.id);
+    const data = formEntry.work.snapshot();
+    stageChoices = data.stages.filter((stage) => !stage.archived);
+    const preferred = lastStage(data, artist?.id);
+    const index = stageChoices.findIndex((stage) => stage.id === preferred);
+    choices("stage", stageChoices.map((stage) => stage.name), index < 0 ? stageChoices.length : index, "Criar etapa…");
+    stageFields();
+  }
+  function populate(entry) {
+    formEntry = entry;
+    const data = entry.work.snapshot();
+    artistChoices = [...data.artists];
+    if (remembered && !artistChoices.some((artist) => artist.id === remembered.id)) artistChoices.push(remembered);
+    const preferred = artistChoices.findIndex((artist) => artist.id === remembered?.id);
+    choices("artist", artistChoices.map((artist, i) => artist.displayName || "Artista " + (i + 1)),
+      preferred < 0 ? 0 : preferred, "Adicionar artista…");
+    byId("artist-name").value = "";
+    byId("stage-name").value = "";
+    byId("remember").checked = false;
+    artistFields();
+  }
+  function restore(entry, text) {
+    entry.work = createWorkLog({ profiles, documentId: entry.documentId, storedText: text ?? undefined });
+    entry.data = entry.work.snapshot();
+  }
+
+  async function write(entry) {
+    entry.needsRetry = true;
+    await entry.store.checkpoint(tracker ? tracker.checkpoint(entry.work) : entry.work.snapshot());
+    entry.needsRetry = false;
+    entry.data = entry.work.snapshot();
+  }
+
+  function documentHost(id) {
+    return createWorkLogXmp({ photoshop, xmp, documentId: id, requireDocument: target, synthetic });
+  }
+
+  function checkHistory(id) {
+    if (inspected.has(id)) return;
+    inspected.set(id, "reading");
+    documentHost(id).read().then(({ text }) => {
+      if (inspected.has(id)) inspected.set(id, text === null ? "empty" : "existing");
+    }).catch(() => { if (inspected.has(id)) inspected.set(id, "unreadable"); });
+  }
+
+  function render() {
+    if (disposed || busy) return;
+    const activeId = active();
+    const timer = tracker?.snapshot();
+    const ids = new Set(Array.from(app.documents, (doc) => doc.id));
+    for (const id of inspected.keys()) if (!ids.has(id)) inspected.delete(id);
+    for (const id of skipped) if (!ids.has(id)) skipped.delete(id);
+    for (const [id, entry] of entries) {
+      if (!ids.has(id)) {
+        entry.store.stopPeriodic();
+        if (tracking === entry) {
+          tracking = null;
+          closedNotice = "Documento fechado durante a sessão. A recuperação depende da última cópia local.";
+        }
+        entries.delete(id);
+      }
+    }
+    const id = tracking?.id ?? activeId;
+    const entry = entries.get(id);
+    const changed = shownId !== id;
+    if (changed) { shownId = id; formEntry = null; say("error", ""); }
+    const reviewing = !!entry?.store.recoveryText;
+    const setup = !!entry && !tracking && !reviewing;
+    show("welcome", id != null && !entry);
+    show("skip", id != null && !skipped.has(id));
+    show("recovery", reviewing);
+    show("setup", setup);
+    show("transport", !!tracking);
+    show("pause", !!tracking && timer.state !== "manual-paused");
+    show("resume", !!tracking && timer.state === "manual-paused");
+    show("retry", !!entry?.needsRetry || (!!entry?.written && !tracking && entry.store.status === "pending-save"));
+    if (setup && formEntry !== entry) populate(entry);
+    const doc = id == null ? null : target(id);
+    say("doc-title", doc?.name ?? "Tempo de trabalho");
+    say("elapsed", clock(tracking ? timer.elapsedMs : 0));
+    let activity = "Abra ou crie um documento para começar.";
+    if (doc) activity = skipped.has(id) ? "Acompanhamento desativado neste documento." : "Deseja registrar tempo neste documento?";
+    if (doc && !entry && !skipped.has(id)) {
+      checkHistory(id);
+      if (inspected.get(id) === "existing") activity = "Histórico encontrado. Deseja continuar neste documento?";
+      if (inspected.get(id) === "unreadable") activity = "Histórico indisponível. Verifique o documento antes de iniciar.";
+    }
+    if (entry) activity = reviewing ? "Escolha o histórico para continuar." : "Escolha o artista e a etapa da sessão.";
+    if (tracking) {
+      activity = states[timer.state] + " · " + tracking.attribution;
+      if (activeId !== id) activity += " · O cronômetro pertence ao documento indicado acima.";
+      if (timer.pauseReasons?.includes("foreground-unconfirmed")) activity += " · Aguardando confirmação de foco.";
+    }
+    say("activity", closedNotice || activity);
+    if (entry && !tracking && entry.store.status === "pending-save" && doc.saved && !entry.confirming && !entry.needsRetry
+        && !entry.checkedClean) {
+      entry.confirming = true;
+      entry.checkedClean = true;
+      entry.store.confirmSaved().catch((error) => say("error", error.message)).finally(() => { entry.confirming = false; });
+    }
+    if (entry && !doc.saved) entry.checkedClean = false;
+    const sessions = entry?.data?.sessions;
+    say("history", sessions?.length ? "Histórico · " + sessions.length + " sessão(ões) · "
+      + clock(sessions.reduce((total, session) => total + session.elapsedMs, 0)) : "");
+    if (reviewing) {
+      const count = decodeWorkLog(entry.store.recoveryText).sessions.length;
+      say("recovery-summary", "Sessões no PSD: " + entry.data.sessions.length + ". Na cópia local: " + count + ".");
+    }
+    let storageText = "";
+    if (entry) {
+      if (entry.needsRetry) storageText = "Gravação pendente. Tente novamente.";
+      else if (entry.store.status === "pending-save") storageText = "Histórico no documento. Salve o PSD para gravá-lo no arquivo.";
+      else if (entry.store.status === "saved" && doc.saved) storageText = "Histórico salvo no PSD.";
+      else if (entry.store.embeddedText) storageText = "O documento contém histórico de trabalho.";
+      if (tracking) storageText += " Cópia local a cada 15 s. Encerre a sessão antes de salvar e fechar.";
+    }
+    say("storage", storageText);
+  }
+
+  function refresh() {
+    try { render(); } catch (error) { say("error", error.message); }
+  }
+
+  async function inspect(id) {
+    const host = documentHost(id);
+    const { text } = await host.read();
+    const documentId = text ? decodeWorkLog(text).documentId : durableId();
+    const store = await openWorkLogStore({ documentId, host, cache });
+    if (active() !== id) throw new Error("O documento ativo mudou. Selecione o documento desejado.");
+    const entry = { id, documentId, store };
+    restore(entry, store.embeddedText);
+    entries.set(id, entry);
+    skipped.delete(id);
+  }
+
+  async function start(entry) {
+    const name = byId("stage-name").value.trim();
+    const chosenStage = stageChoice();
+    if (!chosenStage && !name) throw new Error("Digite o nome da etapa para iniciar.");
+    if (!tracker) tracker = createSessionTracker(await connectPhotoshopTimer(photoshop));
+    if (active() !== entry.id) throw new Error("Selecione novamente o documento para iniciar.");
+    target(entry.id);
+    const work = createWorkLog({ documentId: entry.documentId, profiles, storedText: JSON.stringify(entry.work.snapshot()) });
+    const artist = artistChoice() ?? profiles.create(byId("artist-name").value.trim() || null);
+    work.addArtist(artist.id);
+    const policy = stagePolicy(byId("mode").value, byId("idle").value, byId("auto-resume").checked);
+    const stage = chosenStage ?? work.addStage(name, policy);
+    if (chosenStage) work.updateStagePolicy(stage.id, policy);
+    await tracker.start({ workLog: work, hostDocumentId: entry.id, artistId: artist.id, stageId: stage.id });
+    entry.work = work;
+    entry.attribution = (artist.displayName || "Artista sem nome") + " · " + stage.name;
+    tracking = entry;
+    formEntry = null;
+    entry.written = true;
+    entry.store.startPeriodic(() => tracker.checkpoint(work), () => { entry.needsRetry = true; refresh(); });
+    await write(entry);
+    if (byId("remember").checked) {
+      cache.setItem(artistKey, JSON.stringify(artist));
+      remembered = artist;
+    }
+  }
+
+  const actions = {
+    inspect,
+    skip(id) { skipped.add(id); },
+    async leave(id, entry) {
+      if (entry.needsRetry) throw new Error("Conclua a gravação pendente antes de sair.");
+      entries.delete(id);
+      skipped.add(id);
+      formEntry = null;
+    },
+    async recover(id, entry) {
+      restore(entry, entry.store.acceptRecovery());
+      entry.written = true;
+      await write(entry);
+    },
+    keep(id, entry) { entry.store.discardRecovery(); },
+    start(id, entry) { return start(entry); },
+    pause() { tracker.pause(); },
+    resume() { tracker.resume(); },
+    async stop(id, entry) {
+      tracker.stop();
+      await entry.store.stopPeriodic();
+      tracking = null;
+      await write(entry);
+    },
+    retry(id, entry) { return entry.needsRetry ? write(entry) : entry.store.confirmSaved(); }
+  };
+  for (const [button, action] of Object.entries(actions)) {
+    byId(button).addEventListener("click", async () => {
+      if (busy || disposed) return;
+      const id = shownId;
+      const liveId = tracking?.id ?? active();
+      if (id == null || id !== liveId || !Array.from(app.documents).some((doc) => doc.id === id)) { refresh(); return; }
+      busy = true;
+      let complete;
+      actionDone = new Promise((resolve) => { complete = resolve; });
+      closedNotice = "";
+      say("error", "");
+      try {
+        target(id);
+        await action(id, entries.get(id));
+      } catch (error) {
+        say("error", error.message.includes("idle notification threshold")
+          ? "O intervalo de inatividade difere do informado pelo Photoshop. Ajuste os segundos ou deixe o campo vazio." : error.message);
+      }
+      finally { busy = false; complete(); refresh(); }
+    });
+  }
+  byId("artist").addEventListener("change", artistFields);
+  byId("stage").addEventListener("change", stageFields);
+  byId("mode").addEventListener("change", () => show("idle-fields", byId("mode").value !== "free"));
+  byId("forget").addEventListener("click", () => {
+    try {
+      cache.removeItem(artistKey);
+      remembered = null;
+      show("forget", false);
+      if (formEntry && !tracking) populate(formEntry);
+    } catch (error) { say("error", error.message); }
+  });
+  byId("options").addEventListener("click", () => {
+    settingsOpen = !settingsOpen;
+    show("settings", settingsOpen);
+    show("forget", remembered !== null);
+    byId("default-mode").selectedIndex = [...modes.keys()].indexOf(mode);
+  });
+  byId("save-settings").addEventListener("click", () => {
+    const next = byId("default-mode").value;
+    if (!modes.has(next)) return;
+    try {
+      cache.setItem(modeKey, next);
+      mode = next;
+      if (formEntry) stageFields();
+      show("settings", false);
+      settingsOpen = false;
+    } catch (error) { say("error", error.message); }
+  });
+  refresh();
+  const interval = setInterval(refresh, 750);
+  return { refresh, async dispose() {
+    disposed = true;
+    clearInterval(interval);
+    await actionDone;
+    try {
+      if (tracking) {
+        const entry = tracking;
+        tracker.stop();
+        await entry.store.stopPeriodic();
+        if (Array.from(app.documents).some((doc) => doc.id === entry.id)) await write(entry);
+      }
+    } finally { await tracker?.disconnect(); }
+  } };
+}
+
+module.exports = { mountPanel, lastStage, clock, stagePolicy };

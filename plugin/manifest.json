@@ -2,10 +2,10 @@
   "manifestVersion": 5,
   "id": "org.pstimetracker.development",
   "name": "PS Time Tracker Dev",
-  "version": "0.0.1",
+  "version": "0.5.0",
   "main": "index.html",
-  "host": { "app": "PS", "minVersion": "25.0.0" },
+  "host": { "app": "PS", "minVersion": "25.0.0", "data": { "loadEvent": "startup" } },
   "entrypoints": [
-    { "type": "panel", "id": "diagnostics", "label": "PS Time Tracker Dev" }
+    { "type": "panel", "id": "diagnostics", "label": "PS Time Tracker Dev", "minimumSize": { "width": 240, "height": 280 }, "preferredDockedSize": { "width": 300, "height": 540 } }
   ]
 }

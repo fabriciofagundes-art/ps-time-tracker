@@ -2,7 +2,7 @@
 
 These are milestone goals, not release dates or guarantees.
 
-v0.0.1 and v0.1 passed on the Windows Photoshop 27.11.2 test host. The v0.2 timer prototype is implemented and verified for manual control, document selection and closure in that host. Real-host foreground counting, inactivity and sleep remain validation items. The v0.3 prototype passed in-memory artist, stage and session attribution tests on the same host. The v0.4 storage prototype passed a real 15-second checkpoint, discard, plugin reload, recovery and PSD reopen on this host. v0.5 panel, settings and onboarding are next. See [verified results and limitations](HANDOFF.md).
+v0.0.1 and v0.1 passed on the Windows Photoshop 27.11.2 test host. The v0.2 timer prototype is implemented and verified for manual control, document selection and closure in that host. Real-host foreground counting, inactivity and sleep remain validation items. The v0.3 prototype passed in-memory artist, stage and session attribution tests on the same host. The v0.4 storage prototype passed a real 15-second checkpoint, discard, plugin reload, recovery and PSD reopen on this host. The v0.5 panel integrates opt-in, artists, stages, timer controls, settings and recovery. v0.6 optional billing is next. See [verified results and limitations](HANDOFF.md).
 
 | Version | Milestone |
 | --- | --- |

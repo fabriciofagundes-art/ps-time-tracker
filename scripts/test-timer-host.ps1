@@ -2,11 +2,16 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$PhotoshopVersion,
-    [switch]$Storage
+    [switch]$Storage,
+    [switch]$Panel,
+    [switch]$Demo
 )
 
 $ErrorActionPreference = 'Stop'
-$run = & (Join-Path $PSScriptRoot 'prepare-timer-run.ps1') | ConvertFrom-Json
+if ($Demo) { $Panel = $true }
+$demoReady = $false
+if ($Panel -and $Storage) { throw 'Select one integration scenario.' }
+$run = & (Join-Path $PSScriptRoot 'prepare-timer-run.ps1') -Panel:$Panel | ConvertFrom-Json
 $uxp = Join-Path $PSScriptRoot 'uxp.ps1'
 $reader = Join-Path $PSScriptRoot 'read-uxp-logs.cjs'
 $opener = Join-Path $PSScriptRoot 'open-xmp-fixture.ps1'
@@ -28,10 +33,36 @@ function Invoke-TimerCommand([string]$command) {
 & $uxp Load -PhotoshopVersion $PhotoshopVersion -HostRun $run.runId
 if ($LASTEXITCODE -ne 0) { throw 'The timer test plugin could not be loaded.' }
 try {
-    if (-not $Storage) { $connection = Invoke-TimerCommand '--timer-connect' }
+    if (-not ($Storage -or $Panel)) { $connection = Invoke-TimerCommand '--timer-connect' }
     $watch = Invoke-TimerCommand '--watch'
     if (-not $watch.safe -or @($watch.open).Count -ne 0) {
         throw 'The Photoshop fixture observer did not confirm an empty test session.'
+    }
+    if ($Panel) {
+        $ready = Invoke-TimerCommand '--panel-connect'
+        if (-not $ready.empty) { throw 'Expected empty panel.' }
+        if ($Demo) {
+            & $opener -HostRun $run.runId -PhotoshopVersion $PhotoshopVersion -Fixture a
+            $demoReady = $true
+            Write-Output 'Abra Plugins > PS Time Tracker Host Test > PS Time Tracker - Teste pratico.'
+            Write-Output 'Para terminar, encerre a sessao no painel e feche o PSD sintetico.'
+            Write-Output ('.\scripts\uxp.ps1 Unload -PhotoshopVersion ' + $PhotoshopVersion + ' -HostRun ' + $run.runId)
+            return
+        }
+        foreach ($operation in @('--panel-first','--panel-next','--panel-recover','--panel-keep')) {
+            if ($operation -eq '--panel-recover') {
+                & $uxp Reload -PhotoshopVersion $PhotoshopVersion -HostRun $run.runId
+                if ($LASTEXITCODE -ne 0) { throw 'Panel reload failed.' }
+                $watch = Invoke-TimerCommand '--watch'
+                if (-not $watch.safe -or @($watch.open).Count -ne 0) { throw 'Expected an empty session after reload.' }
+                $ready = Invoke-TimerCommand '--panel-connect'
+                if (-not $ready.empty) { throw 'Expected empty panel.' }
+            }
+            & $opener -HostRun $run.runId -PhotoshopVersion $PhotoshopVersion -Fixture a
+            $result = Invoke-TimerCommand $operation
+            $result | Select-Object -ExcludeProperty request,runId | ConvertTo-Json -Compress
+        }
+        return
     }
     if ($Storage) {
         foreach ($operation in @('--storage-write','--storage-recover','--storage-verify')) {
@@ -55,10 +86,13 @@ try {
     $reactivated = Invoke-TimerCommand '--timer-reactivate'
 } finally {
     try {
-        if (-not $Storage) { $finished = Invoke-TimerCommand '--timer-finish' }
+        if ($Panel -and -not $demoReady) { $cleanup = Invoke-TimerCommand '--panel-cleanup' }
+        if (-not ($Storage -or $Panel)) { $finished = Invoke-TimerCommand '--timer-finish' }
     } finally {
-        & $uxp Unload -PhotoshopVersion $PhotoshopVersion -HostRun $run.runId
-        if ($LASTEXITCODE -ne 0) { throw 'The development test instance could not be unloaded.' }
+        if (-not $demoReady) {
+            & $uxp Unload -PhotoshopVersion $PhotoshopVersion -HostRun $run.runId
+            if ($LASTEXITCODE -ne 0) { throw 'The development test instance could not be unloaded.' }
+        }
     }
 }
 

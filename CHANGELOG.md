@@ -32,4 +32,9 @@
 - Added a 15-second local recovery journal, guarded XMP persistence and explicit recovery or discard.
 - Added a terminal-only Photoshop test for save, discard, plugin reload, recovery and reopen.
 
+## Unreleased — v0.5 interactive panel
+- Added document onboarding, opt-out, artist and stage selection, editable stage policies, and timer controls in Brazilian Portuguese.
+- Added local defaults, optional remembered artist, save status and a choice to recover local sessions or keep the PSD history.
+- Added a guarded hands-on demo and automated Photoshop panel checks.
+
 No installable release yet.

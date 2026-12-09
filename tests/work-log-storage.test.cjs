@@ -181,3 +181,20 @@ test("a readback failure after writing can be retried with a newer checkpoint", 
   assert.equal(await journal.checkpoint(f.work.snapshot()), "pending-save");
   assert.deepEqual(JSON.parse(f.state.text), f.work.snapshot());
 });
+
+test("checking a Photoshop save never rewrites divergent metadata or retires pending recovery", async () => {
+  const f = setup();
+  const store = await f.open();
+  f.record(70);
+  await store.checkpoint(f.work.snapshot());
+  assert.equal(await store.confirmSaved(), false);
+  const expected = f.state.text;
+  f.state.text = null;
+  f.state.saved = true;
+  assert.equal(await store.confirmSaved(), false);
+  assert.equal(f.state.text, null);
+  assert.equal(f.cache.size, 1);
+  f.state.text = expected;
+  assert.equal(await store.confirmSaved(), true);
+  assert.equal(f.cache.size, 0);
+});
