@@ -1,0 +1,122 @@
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { connectPhotoshopTimer } = require("../plugin/host/photoshop-timer.js");
+
+function photoshopFixture() {
+  const documentHandlers = new Set();
+  const coreHandlers = new Map();
+  const windowHandlers = new Map();
+  const app = { documents: [{ id: 1 }, { id: 2 }], activeDocument: { id: 1 } };
+  const action = {
+    async addNotificationListener(events, handler) { documentHandlers.add(handler); },
+    async removeNotificationListener(events, handler) { documentHandlers.delete(handler); }
+  };
+  const core = {
+    async addNotificationListener(group, events, handler) { coreHandlers.set(group, handler); },
+    async removeNotificationListener(group) { coreHandlers.delete(group); },
+    async getUserIdleTime() { return 3; }
+  };
+  const eventTarget = {
+    addEventListener(name, handler) { windowHandlers.set(name, handler); },
+    removeEventListener(name) { windowHandlers.delete(name); }
+  };
+  let clock = 0;
+  return {
+    app, core, action,
+    connect() { return connectPhotoshopTimer({ app, action, core }, { eventTarget, now: () => clock }); },
+    at(ms) { clock = ms; },
+    notifyDoc(event, descriptor = {}) { for (const handler of documentHandlers) handler(event, descriptor); },
+    focus(active) { coreHandlers.get("OS")("activationChanged", { active }); },
+    idle(end) { coreHandlers.get("UI")("userIdle", { idleEnd: end }); },
+    power(event) { windowHandlers.get(event)(); },
+    observerCount() { return documentHandlers.size + coreHandlers.size + windowHandlers.size; }
+  };
+}
+
+test("host foreground and document signals gate the Document timer", async () => {
+  const f = photoshopFixture();
+  const timer = await f.connect();
+  assert.equal(f.observerCount(), 5);
+  assert.equal((await timer.start({ documentId: 1, mode: "document" })).state, "auto-paused");
+  f.focus(true);
+  f.at(100);
+  f.app.activeDocument = { id: 2 };
+  f.notifyDoc("select");
+  assert.equal(timer.snapshot().elapsedMs, 100);
+  assert.deepEqual(timer.snapshot().pauseReasons, ["document-inactive"]);
+  f.at(500);
+  f.app.activeDocument = { id: 1 };
+  f.notifyDoc("select");
+  assert.equal(timer.snapshot().state, "active");
+  f.at(600);
+  f.notifyDoc("close", { documentID: [1] });
+  assert.equal(timer.snapshot().stopReason, "document-closed");
+  assert.equal(timer.snapshot().elapsedMs, 200);
+  await timer.disconnect();
+  assert.equal(f.observerCount(), 0);
+});
+
+test("host reconciliation stops on an unannounced close and remembers sleep boundaries", async () => {
+  const f = photoshopFixture();
+  const timer = await f.connect();
+  await timer.start({ documentId: 1, mode: "free" });
+  f.at(200);
+  f.power("sleep");
+  f.at(900);
+  f.power("awake");
+  f.at(1000);
+  f.app.documents.shift();
+  f.app.activeDocument = { id: 2 };
+  const closed = timer.snapshot();
+  assert.equal(closed.stopReason, "document-closed");
+  assert.equal(closed.elapsedMs, 300);
+  await timer.disconnect();
+});
+
+test("adapter verifies an opt-in idle threshold and consumes Photoshop's idle-end event", async () => {
+  const f = photoshopFixture();
+  const timer = await f.connect();
+  f.focus(true);
+  await assert.rejects(timer.start({ documentId: 1, mode: "photoshop", idleAfterSeconds: 5 }), /threshold/);
+  assert.equal(timer.snapshot().state, "idle");
+  await timer.start({ documentId: 1, mode: "photoshop", idleAfterSeconds: 3, autoResumeAfterIdle: true });
+  f.at(3_000);
+  f.idle(false);
+  assert.equal(timer.snapshot().elapsedMs, 3_000);
+  assert.deepEqual(timer.snapshot().pauseReasons, ["inactive"]);
+  f.at(7_000);
+  f.idle(true);
+  assert.equal(timer.snapshot().state, "active");
+  assert.equal(timer.snapshot().elapsedMs, 3_000);
+  await timer.disconnect();
+});
+
+test("an asynchronous host start cannot override a later stop", async () => {
+  const f = photoshopFixture();
+  let resolveIdle;
+  f.core.getUserIdleTime = () => new Promise((resolve) => { resolveIdle = resolve; });
+  const timer = await f.connect();
+  const starting = timer.start({ documentId: 1, mode: "photoshop", idleAfterSeconds: 3 });
+  timer.stop();
+  resolveIdle(3);
+  await assert.rejects(starting, /cancelled/);
+  assert.equal(timer.snapshot().state, "idle");
+  await timer.disconnect();
+});
+
+test("partial registration is rolled back and unplugging stops an active timer", async () => {
+  const failed = photoshopFixture();
+  failed.core.addNotificationListener = async () => { throw new Error("host unavailable"); };
+  await assert.rejects(failed.connect(), /host unavailable/);
+  assert.equal(failed.observerCount(), 0);
+
+  const f = photoshopFixture();
+  const timer = await f.connect();
+  await timer.start({ documentId: 1, mode: "free" });
+  f.at(20);
+  const stopped = await timer.disconnect();
+  f.at(100);
+  assert.equal(stopped.stopReason, "host-unloaded");
+  assert.equal(timer.snapshot().elapsedMs, 20);
+  await assert.rejects(timer.start({ documentId: 1, mode: "free" }), /disconnected/);
+});
