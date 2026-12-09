@@ -9,6 +9,24 @@ From the repository root in PowerShell, run:
 
 If the machine blocks script execution, inspect the script and follow the user's approved execution policy; do not change machine-wide policy. The script only reads Git state, executable availability, filtered installed-app registry entries and process names. No automatic launches, installs, network calls or preference changes. A process listing cannot establish the document list or UXP connection. Treat output as private local diagnostics.
 
+## Terminal workflow
+
+The project can use Adobe's official UXP CLI with the running UDT service. From the repository root in PowerShell, use:
+
+    .\scripts\uxp.ps1 Setup
+    .\scripts\uxp.ps1 Apps
+    .\scripts\uxp.ps1 Validate
+
+Run Setup once per checkout. It requires Node.js, Git, tar and network access to the npm registry. It writes the pinned Adobe CLI and its Windows native helper under ignored `.local/`, without installing globally or running package lifecycle scripts. Run Help to check the installed commands. This legacy CLI is for local development; the Photoshop plugin has no dependency on it.
+
+When the dedicated test session is authorized, the probe can be loaded, reloaded and unloaded for the exact Photoshop version shown by Apps. For the current test host:
+
+    .\scripts\uxp.ps1 Load -PhotoshopVersion 28.0.1
+    .\scripts\uxp.ps1 Reload -PhotoshopVersion 28.0.1
+    .\scripts\uxp.ps1 Unload -PhotoshopVersion 28.0.1
+
+The CLI uses the already-running UDT service. It does not start it or enable Developer Mode. Under Codex, the native helper may need a reviewed command to reach Adobe's local IPC service. A validated manifest confirms the file passed host validation. Load/reload and probe output require separate evidence. If the Photoshop Developer Mode prompt appears, the owner must verify that setting in Photoshop itself. [Adobe CLI reference](https://github.com/adobe-uxp/devtools-cli/blob/main/packages/uxp-devtools-cli/README.md) · [Adobe UXP FAQ](https://developer.adobe.com/uxp/faq/)
+
 ## Development probe
 
 Run `node --test` and `node --check plugin/index.js` from the repository root. These checks use the local Node runtime and require no dependency install.

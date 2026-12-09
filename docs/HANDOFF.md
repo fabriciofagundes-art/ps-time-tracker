@@ -4,7 +4,7 @@
 
 v0.0 lives in main (454ffcb). v0.0.1 is in progress on `chore/autonomous-dev`. The local checkout initially matched origin at 0c74860 with a clean working tree. The development probe and private run-directory preparation are ready for host validation. v0.1 remains gated on load/reload evidence and a verified empty, authorized Photoshop session.
 
-## Windows validation — 2026-12-08
+## Windows validation — 2026-12-08 to 2026-12-09
 
 Host observed in UDT: Adobe Photoshop 2027 (28.0.1), UXP 9.4.1, UXP Developer Tool 2.4.0.2. Photoshop 2026 (27.11.2.48) was discovered via the installed-app registry; it was not launched or tested. Node.js 24.22.3, Git 2.56.0.windows.4 and PowerShell 7.6.9 executed locally.
 
@@ -15,14 +15,15 @@ Host observed in UDT: Adobe Photoshop 2027 (28.0.1), UXP 9.4.1, UXP Developer To
 | `node --test` and `node --check plugin/index.js` | Probe configuration and simulated diagnostic behavior pass | Four unit tests passed, covering the probe and log-evidence checker, plus a JavaScript syntax check. | PASS |
 | UDT **Connected Apps** in the dedicated session | Photoshop listed with host and UXP versions | Photoshop 28.0.1 and UXP 9.4.1 appeared in UDT 2.4.0.2. | PASS |
 | UDT Playground read-only open-document count | Report the count without reading document names | UDT validated the request, but Photoshop refused development plugin loading and displayed a Developer Mode prompt. The count was not returned. | BLOCKED |
-| Installed CLI discovery | Find and verify documented CLI help before using it | Neither `uxp` nor `uxp-cli` was found on PATH. The separately distributed Adobe CLI was not installed for this run; no invocation was verified. | NOT RUN |
-| Development plugin load, reload, panel and log markers | Observe two distinct instance IDs and verify zero documents | Waiting for development plugin loading to be enabled by the owner. | BLOCKED |
+| Project-local Adobe CLI 1.2.0 with `scripts/uxp.ps1 Setup`, `Apps` and `Validate` | Reproduce CLI setup, discover the host and validate the manifest | Setup passed under `.local/`. The CLI found Photoshop 28.0.1 and the host accepted the manifest. CLI access to UDT required reviewed IPC outside the terminal sandbox. | PASS |
+| CLI `Load -PhotoshopVersion 28.0.1` and UDT retry | Load the read-only development probe | CLI validation passed, but load failed. UDT probing reproduced the host's disabled Developer Mode message. | BLOCKED |
+| Development plugin load, reload, panel and log markers | Observe two distinct instance IDs and verify zero documents | The owner reported enabling Developer Mode; a subsequent Photoshop prompt still showed it disabled. The Photoshop preference for this exact version needs verification. | BLOCKED |
 | XMP write/read/save/reopen/clean and lifecycle events | Synthetic PSD round-trip with unrelated metadata preserved and actual events recorded | No Photoshop document mutation performed. | NOT RUN |
 
 ## Resume
 
 1. Once the owner enables development plugin loading, establish the empty dedicated session using the read-only document count. The owner has authorized a dedicated test session using synthetic PSDs. Independently verify the document count before any document mutation.
-2. Add the development probe with UDT. Verify panel show, load/reload and structured logs. Keep raw evidence in ignored `logs/`.
+2. Prefer the project-local Adobe CLI and use UDT for diagnosis when needed. Verify panel show, load/reload and structured logs. Keep raw evidence in ignored `logs/`.
 3. After v0.0.1 passes, implement and run the XMP/lifecycle proof of concept in newly generated `sandbox/` directories. Follow [LOCAL_TESTING.md](LOCAL_TESTING.md). Preserve unrelated XMP and collect only event names and fixture IDs.
 4. Commit and push reviewed project changes to the development branch. Preserve main. Report unresolved host behavior distinctly from local or simulated passes.
 

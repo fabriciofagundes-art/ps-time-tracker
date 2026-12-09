@@ -11,4 +11,6 @@
 - Added a read-only UXP development probe, local unit checks and private run-directory preparation.
 - Verified the local Windows runtime and the Photoshop connection to UXP Developer Tool. See the handoff for host load and integration status.
 
+- Added a project-local Windows CLI workflow and verified Adobe host discovery and manifest validation.
+
 No installable release yet.
