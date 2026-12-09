@@ -4,11 +4,13 @@ const uxp = require("uxp");
 const instance = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
 
 function report(stage) {
+  const runtime = uxp.versions.uxp;
+  const version = runtime.match(/^(?:uxp-)?(\d+\.\d+\.\d+)(?:-\d+)?$/)?.[1] ?? runtime;
   const status = {
     stage,
     instance,
-    photoshop: app.version,
-    uxp: uxp.versions.uxp,
+    photoshop: uxp.host.version,
+    uxp: version,
     openDocuments: app.documents.length,
     xmpAvailable: typeof uxp.xmp?.XMPMeta === "function"
   };

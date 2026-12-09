@@ -34,13 +34,14 @@ test("the probe reports the host and count without reading document identities",
     require(name) {
       if (name === "uxp") {
         return {
-          versions: { uxp: "9.4.1" },
+          host: { version: "27.11.2" },
+          versions: { uxp: "uxp-9.4.1-0" },
           xmp: { XMPMeta: function XMPMeta() {} },
           entrypoints: { setup: (entries) => { entrypoints = entries; } }
         };
       }
       assert.equal(name, "photoshop");
-      return { app: { version: "28.0.1", documents } };
+      return { app: { documents } };
     },
     console: { log: (line) => log.push(line) },
     document: {
@@ -68,7 +69,7 @@ test("the probe reports the host and count without reading document identities",
     assert.ok(instance);
     assert.equal(instance, evidence[0].instance);
     assert.deepEqual(details, {
-      photoshop: "28.0.1", uxp: "9.4.1", openDocuments: 0, xmpAvailable: true
+      photoshop: "27.11.2", uxp: "9.4.1", openDocuments: 0, xmpAvailable: true
     });
   }
   assert.equal(log.at(-1), status.textContent);

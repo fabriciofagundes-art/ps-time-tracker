@@ -21,9 +21,9 @@ Run Setup once per checkout. It requires Node.js, Git, tar and network access to
 
 When the dedicated test session is authorized, the probe can be loaded, reloaded and unloaded for the exact Photoshop version shown by Apps. For the current test host:
 
-    .\scripts\uxp.ps1 Load -PhotoshopVersion 28.0.1
-    .\scripts\uxp.ps1 Reload -PhotoshopVersion 28.0.1
-    .\scripts\uxp.ps1 Unload -PhotoshopVersion 28.0.1
+    .\scripts\uxp.ps1 Load -PhotoshopVersion 27.11.2
+    .\scripts\uxp.ps1 Reload -PhotoshopVersion 27.11.2
+    .\scripts\uxp.ps1 Unload -PhotoshopVersion 27.11.2
 
 The CLI uses the already-running UDT service. It does not start it or enable Developer Mode. Under Codex, the native helper may need a reviewed command to reach Adobe's local IPC service. A validated manifest confirms the file passed host validation. Load/reload and probe output require separate evidence. If the Photoshop Developer Mode prompt appears, the owner must verify that setting in Photoshop itself. [Adobe CLI reference](https://github.com/adobe-uxp/devtools-cli/blob/main/packages/uxp-devtools-cli/README.md) · [Adobe UXP FAQ](https://developer.adobe.com/uxp/faq/)
 
@@ -35,7 +35,11 @@ Before creating any Photoshop document, obtain the owner's authorization for the
 
 In UDT, use **Add Plugin** to select `plugin/manifest.json`, then **Load & Watch**. In Photoshop open **Plugins → PS Time Tracker Dev** and run **Check Photoshop connection**. Check the panel and debugger console for `[PS Time Tracker]` markers. Use **Reload** and verify that the `plugin-load` instance ID changes. If the load fails, inspect UDT Logs and Photoshop dialogs before retrying. [Adobe UDT workflows](https://developer.adobe.com/uxp/guides/how-to/udt-deep-dive/plugin-workflows)
 
-With the console preserved across reloads, copy the two sets of probe markers into an ignored log. Feed those markers to the evidence checker:
+After each load or reload, run the following command to capture the probe markers through Adobe's loopback debugger. It collects the latest instance from the debugger's replayed console history.
+
+    node scripts/read-uxp-logs.cjs 27.11.2
+
+Append both captures to a new ignored log and feed it to the evidence checker:
 
     Get-Content -LiteralPath .\logs\readiness.txt | node .\scripts\check-host-evidence.cjs
 
