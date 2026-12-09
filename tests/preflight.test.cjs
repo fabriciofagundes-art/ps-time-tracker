@@ -1,0 +1,75 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { test } = require("node:test");
+const vm = require("node:vm");
+
+const plugin = path.join(__dirname, "../plugin");
+const manifest = JSON.parse(fs.readFileSync(path.join(plugin, "manifest.json"), "utf8"));
+const source = fs.readFileSync(path.join(plugin, "index.js"), "utf8");
+
+test("the development panel is registered without file or network permissions", () => {
+  assert.equal(manifest.manifestVersion, 5);
+  assert.equal(manifest.host.app, "PS");
+  assert.equal(manifest.requiredPermissions, undefined);
+  const html = fs.readFileSync(path.join(plugin, manifest.main), "utf8");
+  assert.match(html, /src="index\.js"/);
+  assert.match(html, /id="probe"/);
+  assert.match(html, /id="status"/);
+});
+
+test("the probe reports the host and count without reading document identities", () => {
+  let entrypoints;
+  let probe;
+  const status = {};
+  const log = [];
+  const documents = new Proxy({ length: 0 }, {
+    get(target, property) {
+      assert.equal(property, "length");
+      return target.length;
+    }
+  });
+
+  vm.runInNewContext(source, {
+    require(name) {
+      if (name === "uxp") {
+        return {
+          versions: { uxp: "9.4.1" },
+          xmp: { XMPMeta: function XMPMeta() {} },
+          entrypoints: { setup: (entries) => { entrypoints = entries; } }
+        };
+      }
+      assert.equal(name, "photoshop");
+      return { app: { version: "28.0.1", documents } };
+    },
+    console: { log: (line) => log.push(line) },
+    document: {
+      getElementById(id) {
+        if (id === "status") return status;
+        assert.equal(id, "probe");
+        return { addEventListener: (event, callback) => {
+          assert.equal(event, "click");
+          probe = callback;
+        } };
+      }
+    }
+  }, { filename: "plugin/index.js" });
+
+  entrypoints.plugin.create();
+  entrypoints.panels[manifest.entrypoints[0].id].show();
+  probe();
+  const prefix = "[PS Time Tracker] ";
+  const evidence = log.map((line) => {
+    assert.ok(line.startsWith(prefix));
+    return JSON.parse(line.slice(prefix.length));
+  });
+  assert.deepEqual(evidence.map((item) => item.stage), ["plugin-load", "panel-show", "manual-probe"]);
+  for (const { stage, instance, ...details } of evidence) {
+    assert.ok(instance);
+    assert.equal(instance, evidence[0].instance);
+    assert.deepEqual(details, {
+      photoshop: "28.0.1", uxp: "9.4.1", openDocuments: 0, xmpAvailable: true
+    });
+  }
+  assert.equal(log.at(-1), status.textContent);
+});

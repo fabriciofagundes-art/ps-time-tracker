@@ -7,4 +7,8 @@
 
 - Prepared v0.0.1 agent policy, read-only Windows preflight, local test protocol and handoff; host validation remains pending.
 
-No runtime code or installable release yet.
+## Unreleased — v0.0.1 development readiness
+- Added a read-only UXP development probe, local unit checks and private run-directory preparation.
+- Verified the local Windows runtime and the Photoshop connection to UXP Developer Tool. See the handoff for host load and integration status.
+
+No installable release yet.

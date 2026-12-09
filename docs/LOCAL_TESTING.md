@@ -9,6 +9,22 @@ From the repository root in PowerShell, run:
 
 If the machine blocks script execution, inspect the script and follow the user's approved execution policy; do not change machine-wide policy. The script only reads Git state, executable availability, filtered installed-app registry entries and process names. No automatic launches, installs, network calls or preference changes. A process listing cannot establish the document list or UXP connection. Treat output as private local diagnostics.
 
+## Development probe
+
+Run `node --test` and `node --check plugin/index.js` from the repository root. These checks use the local Node runtime and require no dependency install.
+
+Before creating any Photoshop document, obtain the owner's authorization for the dedicated test session and verify the host reports zero open documents. The UDT Playground can evaluate `require("photoshop").app.documents.length` as a read-only check. Read the count only. When a development load is blocked by host Developer Mode, record the prompt and leave any preference changes to the owner.
+
+In UDT, use **Add Plugin** to select `plugin/manifest.json`, then **Load & Watch**. In Photoshop open **Plugins → PS Time Tracker Dev** and run **Check Photoshop connection**. Check the panel and debugger console for `[PS Time Tracker]` markers. Use **Reload** and verify that the `plugin-load` instance ID changes. If the load fails, inspect UDT Logs and Photoshop dialogs before retrying. [Adobe UDT workflows](https://developer.adobe.com/uxp/guides/how-to/udt-deep-dive/plugin-workflows)
+
+With the console preserved across reloads, copy the two sets of probe markers into an ignored log. Feed those markers to the evidence checker:
+
+    Get-Content -LiteralPath .\logs\readiness.txt | node .\scripts\check-host-evidence.cjs
+
+The checker reports PASS only when two distinct loads identify the same host/runtime and the latest instance reports a visible panel, zero documents and the XMP API. Use live markers from this run. The checker neither talks to Photoshop nor independently verifies the current session after capture.
+
+Prepare unique directories for a host integration run by invoking `.\scripts\prepare-host-run.ps1`. Keep the returned JSON locally; it includes absolute paths. The script rejects reparse points along the directory path and requires Git to ignore both outputs. Directory preparation alone does not authorize document operations. Verify fixture identity and filesystem paths again when the host test uses them.
+
 ## Isolation and permissions
 Use an authorized dedicated Photoshop test session with no real documents open; prefer a separate Windows test account if the owner chooses one. Do not create accounts or change settings automatically. A folder alone is not a Photoshop sandbox. Use sandbox/ for generated disposable PSDs and logs/ for local evidence. Both are ignored; do not use real artwork even when ignored. Keep synthetic fixture generators in tests/fixtures/. The harness must verify document identity and resolved filesystem paths, and refuse unknown targets before any mutation. Do not publish raw host screenshots or logs. Do not grant broad access simply to remove approval prompts.
 

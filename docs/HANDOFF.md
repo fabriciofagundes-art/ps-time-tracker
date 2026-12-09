@@ -1,30 +1,29 @@
 # Handoff — local Codex
 
 ## Current state
-Milestone v0.0: product specification and planning are in main (454ffcb). v0.0.1 prepares autonomous development. No plugin runtime or host tests exist yet. This handoff was prepared remotely; no access to the owner's Windows session, local checkout, Photoshop or UXP Developer Tool has been verified. The owner reports installing VS Code and UXP Developer Tool.
 
-## Start here
-1. Open the local repository in Codex on Windows. Read AGENTS.md and this file; inspect git status and remote. Do not overwrite local work.
-2. Fetch the remote and check out chore/autonomous-dev if safe. Run the read-only scripts/check-environment.ps1 from PowerShell and inspect its output locally; it does not launch apps or modify the machine.
-3. Identify actual installed Photoshop/UXP Developer Tool versions, available JavaScript runtime and official CLI capabilities. Validate command syntax against installed help and current Adobe documentation. Do not install or change global components without approval.
-4. Establish a dedicated, user-authorized Photoshop test session with no real documents open; if unavailable, continue pure logic and documentation instead. Confirm sandbox path and write permission. Follow docs/LOCAL_TESTING.md.
-5. Create a minimal UXP test plugin and verify load/reload, logs, XMP write/read/save/reopen/cleanup and lifecycle notifications in disposable PSDs. Use Load & Watch or documented CLI where supported; record any manual prerequisites.
-6. Implement repeatable automated host tests as supported. Run pure tests separately; capture evidence and update the handoff. If a UI-only step is unavoidable, request only that step and explain why.
-7. Commit and push scoped changes to the development branch (or a new feature branch). Do not merge main or publish a release. Prepare v0.1 only after readiness is established, and report blockers honestly.
+v0.0 lives in main (454ffcb). v0.0.1 is in progress on `chore/autonomous-dev`. The local checkout initially matched origin at 0c74860 with a clean working tree. The development probe and private run-directory preparation are ready for host validation. v0.1 remains gated on load/reload evidence and a verified empty, authorized Photoshop session.
 
-## Ready-to-use task
-Continue PS Time Tracker autonomously within AGENTS.md. First complete v0.0.1 local readiness and evidence; then proceed toward the v0.1 XMP/lifecycle proof of concept where safe. Use the existing specification. Do not touch real artwork or global settings. Prefer documented programmatic host APIs over UI clicking. Keep the owner informed in pt-BR and ask only for genuine blockers.
+## Windows validation — 2026-12-08
 
-## Readiness gates
-| Gate | State |
-| --- | --- |
-| Remote project documentation | Present |
-| Agent policy and test protocol | Prepared in development branch |
-| Local checkout, shell and tool discovery | NOT RUN |
-| Photoshop / UXP connection | NOT RUN |
-| Safe isolated host session | NOT RUN |
-| Load/reload and diagnostic logging | NOT RUN |
-| Actual XMP/lifecycle tests | NOT RUN |
-| Unit tests | NOT IMPLEMENTED |
+Host observed in UDT: Adobe Photoshop 2027 (28.0.1), UXP 9.4.1, UXP Developer Tool 2.4.0.2. Photoshop 2026 (27.11.2.48) was discovered via the installed-app registry; it was not launched or tested. Node.js 24.22.3, Git 2.56.0.windows.4 and PowerShell 7.6.9 executed locally.
 
-No runtime code, release or Windows validation is represented by this handoff.
+| Scenario and method | Expected | Observed | Result |
+| --- | --- | --- | --- |
+| `git status`, `git ls-remote`, targeted `git fetch`, `scripts/check-environment.ps1` | Development checkout confirmed and local runtime available | Fetch succeeded with sandbox review. Development and main matched their remote refs. Node is available. | PASS |
+| `scripts/prepare-host-run.ps1` plus local write/read check | Separate, writable, ignored directories for fixtures and evidence | Unique directory pair created; local write/read probe matched. | PASS |
+| `node --test` and `node --check plugin/index.js` | Probe configuration and simulated diagnostic behavior pass | Four unit tests passed, covering the probe and log-evidence checker, plus a JavaScript syntax check. | PASS |
+| UDT **Connected Apps** in the dedicated session | Photoshop listed with host and UXP versions | Photoshop 28.0.1 and UXP 9.4.1 appeared in UDT 2.4.0.2. | PASS |
+| UDT Playground read-only open-document count | Report the count without reading document names | UDT validated the request, but Photoshop refused development plugin loading and displayed a Developer Mode prompt. The count was not returned. | BLOCKED |
+| Installed CLI discovery | Find and verify documented CLI help before using it | Neither `uxp` nor `uxp-cli` was found on PATH. The separately distributed Adobe CLI was not installed for this run; no invocation was verified. | NOT RUN |
+| Development plugin load, reload, panel and log markers | Observe two distinct instance IDs and verify zero documents | Waiting for development plugin loading to be enabled by the owner. | BLOCKED |
+| XMP write/read/save/reopen/clean and lifecycle events | Synthetic PSD round-trip with unrelated metadata preserved and actual events recorded | No Photoshop document mutation performed. | NOT RUN |
+
+## Resume
+
+1. Once the owner enables development plugin loading, establish the empty dedicated session using the read-only document count. The owner has authorized a dedicated test session using synthetic PSDs. Independently verify the document count before any document mutation.
+2. Add the development probe with UDT. Verify panel show, load/reload and structured logs. Keep raw evidence in ignored `logs/`.
+3. After v0.0.1 passes, implement and run the XMP/lifecycle proof of concept in newly generated `sandbox/` directories. Follow [LOCAL_TESTING.md](LOCAL_TESTING.md). Preserve unrelated XMP and collect only event names and fixture IDs.
+4. Commit and push reviewed project changes to the development branch. Preserve main. Report unresolved host behavior distinctly from local or simulated passes.
+
+The official UDT workflow and XMP library are documented. The Photoshop XMP action descriptors and event behavior need live validation before any compatibility or persistence claim. [UDT plugin workflows](https://developer.adobe.com/uxp/guides/how-to/udt-deep-dive/plugin-workflows) · [UXP XMP library](https://developer.adobe.com/photoshop/uxp/2022/uxp-api/reference-js/modules/uxp/xmp/getting-started/xmp)
