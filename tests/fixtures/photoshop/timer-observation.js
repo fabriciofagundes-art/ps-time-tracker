@@ -132,7 +132,8 @@ function makeTimerObservation(emit, lifecycle) {
     };
   }
 
-  const operations = { connect, exerciseFree, exerciseSwitch, exerciseReactivation, finish };
+  const operations = { connect, exerciseFree, exerciseSwitch, exerciseReactivation, finish,
+    ...require("./storage-observation.js").makeStorageObservation(lifecycle) };
   return async function observe(operation, request) {
     try {
       const observation = await operations[operation]();

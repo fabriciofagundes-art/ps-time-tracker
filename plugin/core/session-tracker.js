@@ -26,7 +26,7 @@ function createSessionTracker(timer) {
       snapshot();
       if (current) throw new Error("Stop the current session before starting another.");
       const reservation = workLog.beginSession(artistId, stageId);
-      current = { reservation, hostDocumentId };
+      current = { reservation, hostDocumentId, workLog };
       starting = true;
       try {
         await timer.start({ ...reservation.policy, documentId: hostDocumentId });
@@ -43,6 +43,15 @@ function createSessionTracker(timer) {
     resume() { requireReady(); return reconcile(timer.resume()); },
     stop() { requireReady(); return reconcile(timer.stop()); },
     snapshot,
+    checkpoint(workLog) {
+      const state = snapshot();
+      const data = workLog.snapshot();
+      if (!starting && current?.workLog === workLog) {
+        const session = current.reservation.checkpoint(state.elapsedMs);
+        if (session) data.sessions.push(session);
+      }
+      return data;
+    },
     disconnect() {
       if (!disconnecting) {
         requireReady();

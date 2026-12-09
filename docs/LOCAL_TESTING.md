@@ -96,6 +96,15 @@ The runner checks a real pause and resume, switches the active fixture without r
 
 The foreground state is reported separately. When Photoshop does not confirm foreground, the selected fixture still satisfies the document constraint but restricted modes remain paused. Sleep/wake accounting and optional inactivity transitions also have deterministic tests. The runner reads the host idle threshold and leaves it unchanged.
 
+## v0.4 persistence and recovery
+
+In the same authorized empty Photoshop session, run from the repository root:
+
+    node --test
+    .\scripts\test-timer-host.ps1 -PhotoshopVersion 27.11.2 -Storage
+
+The runner opens a fresh generated PSD, saves one synthetic session, waits for the real 15-second checkpoint with a second session and deliberately closes that fixture without saving the last change. It reloads the test plugin, reopens the PSD and accepts the pending local recovery. It writes the same snapshot twice, saves and reopens once more. Expect three PASS markers, two sessions totaling 500 ms, the control XMP label intact and zero open documents. The durations are synthetic test data. A controlled discard and plugin reload model part of crash recovery. A system crash and a second machine require separate tests.
+
 ## Test tiers
 - Unit: pure JS logic, deterministic clock and fake storage adapters. Run without Photoshop; record command/exit code.
 - Host integration: real UXP/Photoshop with synthetic files and explicit safety checks. A mock is not an integration pass.

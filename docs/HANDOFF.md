@@ -2,7 +2,7 @@
 
 ## Current state
 
-v0.0 lives in main (454ffcb). v0.0.1 and the v0.1 XMP/lifecycle proof of concept passed locally on the authorized Windows test session. The v0.2 timer and v0.3 in-memory work-log prototypes pass their core terminal-only integration scenarios. Tested host: Photoshop 2026 (27.11.2), UXP 9.4.1, UXP Developer Tool 2.4.0.2, Adobe CLI 1.2.0. This is one host configuration.
+v0.0 lives in main (454ffcb). v0.0.1 and the v0.1 XMP/lifecycle proof of concept passed locally on the authorized Windows test session. The v0.2 timer and v0.3 in-memory work-log prototypes pass their core terminal-only integration scenarios. v0.4 passed its synthetic PSD save, recovery and reopen scenario on the same host. Tested host: Photoshop 2026 (27.11.2), UXP 9.4.1, UXP Developer Tool 2.4.0.2, Adobe CLI 1.2.0. This is one host configuration.
 
 ## Windows validation — 2026-12-08 to 2026-12-09
 
@@ -46,10 +46,25 @@ The checks are repeatable from the terminal and the runner preserves raw markers
 The same host run reported an unconfirmed Photoshop foreground and an idle threshold of zero. v0.2 host limitations remain open.
 
 
+## v0.4 persistence validation — 2026-12-09
+
+Windows, Photoshop 27.11.2, UXP 9.4.1, UDT 2.4.0.2, CLI 1.2.0. All host mutations used a dedicated test instance and generated PSDs in the ignored sandbox.
+
+| Scenario and method | Expected | Observed | Result |
+| --- | --- | --- | --- |
+| `node --test` | Valid restoration, stable IDs and no unintended writes or duplicate sessions | 39 local tests passed. Cases include malformed versions, missing or changed metadata, stale writers, cache/write/readback failure, local versus embedded artist names, and checkpointing an active timer under its final session ID. | PASS |
+| `test-timer-host.ps1 -Storage`, periodic checkpoint | One saved record and a second pending record in a known synthetic PSD | UXP generated IDs and its 15-second scheduler wrote the two-session checkpoint to localStorage and the open document. Photoshop reported unsaved changes. | PASS |
+| Discard, plugin reload and reopen | File returns to one session and local recovery still offers two | The runner discarded the last edit to its fixture, reloaded the plugin through Adobe CLI and opened the file. It verified one session on disk and recovered the candidate with both IDs. | PASS |
+| Reapply twice, save and reopen again | Two records totaling 500 ms, unrelated XMP present, no pending recovery | Photoshop returned exactly two sessions totaling 500 ms and the original synthetic control label. The fixture closed, zero documents remained and the test plugin unloaded. | PASS |
+| Repeat the v0.2/v0.3 host runner | Existing timer behavior and artist/stage attribution still pass | Pause held at 89 ms, resume reached 181 ms, two attributed sessions survived, and closing the target stopped the timer. Foreground remained unconfirmed. | PASS |
+| Hard crash, cache eviction, cross-machine PSD transfer, pre-first-save recovery | Establish real-world recovery bounds | No process termination, machine restart or transfer was attempted. A first save of identifying XMP is needed for automatic association. | NOT RUN |
+
+The test uses controlled durations and the isolated test XMP namespace. The repository's development panel is still a connection probe. Tracking and recovery controls for an artist are the next milestone.
+
 ## Resume
 
 1. Use the [Windows integration protocol](LOCAL_TESTING.md) to repeat v0.1 on the same or another authorized host. Preserve only sanitized results in Git. Raw marker logs and synthetic PSDs stay under ignored run directories.
-2. v0.4 starts with validation and restoration of versioned work logs, durable IDs and local recovery. Validate restricted-mode counting with a visible host, and run native idle and sleep/wake checks before depending on them for automatic pauses.
+2. v0.5 connects the timer, work log and storage to the panel, settings and document-open opt-in flow. Include explicit recovery acceptance/discard and show pending metadata until Photoshop confirms a save. Validate restricted-mode counting with a visible host, and run native idle and sleep/wake checks before depending on them for automatic pauses.
 3. Preserve the open product questions for the later privacy workflow and release validation. Keep main unchanged and publish only reviewed development commits.
 
 [Adobe UDT workflows](https://developer.adobe.com/uxp/guides/how-to/udt-deep-dive/plugin-workflows) · [UXP XMP library](https://developer.adobe.com/photoshop/uxp/2022/uxp-api/reference-js/modules/uxp/xmp/getting-started/xmp) · [Photoshop PSD format](https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/)

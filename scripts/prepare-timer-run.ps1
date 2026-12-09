@@ -6,12 +6,13 @@ $ErrorActionPreference = 'Stop'
 $run = & (Join-Path $PSScriptRoot 'prepare-xmp-run.ps1') | ConvertFrom-Json
 $repo = Split-Path -Parent $PSScriptRoot
 $plugin = Join-Path (Split-Path -Parent $run.fixtures) 'plugin'
-foreach ($module in @('core/timer.js','core/work-log.js','core/session-tracker.js','host/photoshop-timer.js')) {
+foreach ($module in @('core/timer.js','core/work-log.js','core/session-tracker.js','host/photoshop-timer.js','core/work-log-schema.js','storage/xmp.js','storage/work-log-xmp.js','storage/work-log-store.js')) {
     $dest = Join-Path $plugin $module
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $dest))
     Copy-Item -LiteralPath (Join-Path $repo "plugin/$module") -Destination $dest
 }
 Copy-Item -LiteralPath (Join-Path $repo 'tests/fixtures/photoshop/timer-observation.js') -Destination $plugin
+Copy-Item -LiteralPath (Join-Path $repo 'tests/fixtures/photoshop/storage-observation.js') -Destination $plugin
 $manifestPath = Join-Path $plugin 'manifest.json'
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -AsHashtable
 $manifest.host.data = @{ loadEvent = 'startup' }

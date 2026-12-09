@@ -14,6 +14,6 @@ Projeto gratuito, de código aberto e funcionamento local para documentar o proc
 - Relatórios: visão global com gráfico de pizza/rosca, total consolidado por etapa, percentuais e total geral; visão por artista com barras individuais/comparativas; tabela cruzada etapa × artista com totais. Filtros de período, artista, etapa e sessões; exportação CSV/PDF e JSON opcional. Horas consolidadas são horas-pessoa, não duração de calendário. Calcular totais a partir das sessões.
 
 ## Próximos passos
-A prova de conceito v0.1 validou XMP e eventos do Photoshop em PSDs sintéticos. O protótipo v0.2 implementa o núcleo do cronômetro e os três modos de contagem. As verificações e limitações estão no [relatório de continuidade](../HANDOFF.md). A v0.3 adiciona artistas, etapas e sessões em memória. A v0.4 trata da recuperação e persistência desses dados.
+A prova de conceito v0.1 validou XMP e eventos do Photoshop em PSDs sintéticos. O protótipo v0.2 implementa o núcleo do cronômetro e os três modos de contagem. As verificações e limitações estão no [relatório de continuidade](../HANDOFF.md). A v0.3 adiciona artistas, etapas e sessões em memória. A v0.4 gravou o histórico num PSD sintético e recuperou uma sessão pendente após recarregar o plugin no Photoshop 27.11.2. O teste pelo terminal está no [guia local](../LOCAL_TESTING.md). A v0.5 levará esses controles ao painel e à abertura de documentos.
 
 Documentação complementar: [arquitetura](../ARCHITECTURE.md), [roadmap](../ROADMAP.md), [especificação em inglês](../SPECIFICATION.md). Licença: GNU GPL v3.

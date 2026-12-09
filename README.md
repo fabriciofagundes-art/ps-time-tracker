@@ -18,7 +18,7 @@ No mandatory account, subscription, telemetry or external server is planned.
 
 ## Development
 
-The XMP and lifecycle proof of concept and the timer and work-log prototypes have development test workflows. See the handoff for behavior verified on the Windows Photoshop host and the roadmap for upcoming functionality.
+The XMP and lifecycle proof of concept and the timer, work-log and recovery prototypes have development test workflows. See the handoff for behavior verified on the Windows Photoshop host and the roadmap for upcoming functionality.
 
 - [Functional specification](docs/SPECIFICATION.md)
 - [Technical architecture](docs/ARCHITECTURE.md)

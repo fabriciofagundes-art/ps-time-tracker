@@ -1,7 +1,8 @@
 # Repeat the real-host timer integration using one prepared synthetic run.
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$PhotoshopVersion
+    [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$PhotoshopVersion,
+    [switch]$Storage
 )
 
 $ErrorActionPreference = 'Stop'
@@ -27,10 +28,24 @@ function Invoke-TimerCommand([string]$command) {
 & $uxp Load -PhotoshopVersion $PhotoshopVersion -HostRun $run.runId
 if ($LASTEXITCODE -ne 0) { throw 'The timer test plugin could not be loaded.' }
 try {
-    $connection = Invoke-TimerCommand '--timer-connect'
+    if (-not $Storage) { $connection = Invoke-TimerCommand '--timer-connect' }
     $watch = Invoke-TimerCommand '--watch'
     if (-not $watch.safe -or @($watch.open).Count -ne 0) {
         throw 'The Photoshop fixture observer did not confirm an empty test session.'
+    }
+    if ($Storage) {
+        foreach ($operation in @('--storage-write','--storage-recover','--storage-verify')) {
+            if ($operation -eq '--storage-recover') {
+                & $uxp Reload -PhotoshopVersion $PhotoshopVersion -HostRun $run.runId
+                if ($LASTEXITCODE -ne 0) { throw 'The development plugin failed to reload.' }
+                $watch = Invoke-TimerCommand '--watch'
+                if (-not $watch.safe -or @($watch.open).Count -ne 0) { throw 'Expected an empty session after reload.' }
+            }
+            & $opener -HostRun $run.runId -PhotoshopVersion $PhotoshopVersion -Fixture a
+            $result = Invoke-TimerCommand $operation
+            $result | Select-Object -ExcludeProperty request,runId | ConvertTo-Json -Compress
+        }
+        return
     }
     & $opener -HostRun $run.runId -PhotoshopVersion $PhotoshopVersion -Fixture a
     $free = Invoke-TimerCommand '--timer-free'
@@ -40,7 +55,7 @@ try {
     $reactivated = Invoke-TimerCommand '--timer-reactivate'
 } finally {
     try {
-        $finished = Invoke-TimerCommand '--timer-finish'
+        if (-not $Storage) { $finished = Invoke-TimerCommand '--timer-finish' }
     } finally {
         & $uxp Unload -PhotoshopVersion $PhotoshopVersion -HostRun $run.runId
         if ($LASTEXITCODE -ne 0) { throw 'The development test instance could not be unloaded.' }

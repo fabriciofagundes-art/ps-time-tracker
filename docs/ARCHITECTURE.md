@@ -18,7 +18,7 @@ A v0.3 work log is scoped to a caller-provided stable document ID. A Photoshop d
 
 A single session tracker coordinates the timer across logs. Starting a session freezes its artist, stage and policy. To change artist or stage, stop the current session and start another. The tracker records the final elapsed time when it observes a stop and drops zero-duration sessions. A stage with history is archived to preserve its sessions and can be restored later. Stages with zero sessions and no running timer may be removed.
 
-The v0.3 objects live in memory. Their versioned snapshots contain the portable document ID and exclude transient Photoshop IDs. The caller supplies a collision-resistant ID generator for real records. Generating durable IDs, loading and validating data from disk, and recovery are v0.4 integration work.
+The v0.4 storage modules restore versioned work logs and use UXP crypto.randomUUID() for new document, artist, stage and session IDs. A sampled running session uses its final session ID and the elapsed time through the sample. Restoration keeps that sampled duration and starts no timer.
 
 ## Timing
 
@@ -32,7 +32,13 @@ The v0.3 objects live in memory. Their versioned snapshots contain the portable 
 
 
 ## Storage
-Experiment with UXP XMP and Photoshop batchPlay in a disposable document. Use an isolated namespace; preserve existing XMP and avoid unnecessary dirty states/undo entries. Verify readback and on-disk persistence after save, handle Save As / duplicates, reject malformed/unsupported schemas without destroying data. Cache with a stable document association, revision information and session IDs. Reconcile carefully and protect privacy deletion from resurrection by stale cache. Do not auto-save the user's artwork without authorization.
+The storage controller accepts a guarded document adapter and a plugin-local key/value cache. Open tracking only after opt-in. Its 15-second scheduler takes a fresh snapshot (use the session tracker's checkpoint while timing), stores recovery data locally, updates one XMP property in an explicit modal document scope, and checks readback. On stop, stop the scheduler and checkpoint the final snapshot. A regular Photoshop save makes embedded history portable. Only a clean document with matching XMP is reported as saved.
+
+The workLog property holds version 1 JSON. The product namespace is https://pstimetracker.org/ns/worklog/1.0/ and synthetic integration uses the isolated test namespace. Both use the same adapter. The schema rejects unknown fields and versions, invalid references, conflicting IDs and inputs above 1,048,576 UTF-16 code units. Unrelated XMP is carried through each edit. Unsupported versions require an explicit migration.
+
+A journal contains the exact saved baseline last observed and a candidate snapshot keyed by portable document ID. Recovery offers the candidate only against the matching baseline. When the file already contains the candidate, confirming a save retires the journal. Reapplication uses complete validated snapshots, retaining IDs and preventing repeated sessions. Concurrent cache writers, changed or absent embedded history and corrupt data stop recovery. If the first identifying metadata was never saved, automatic reassociation is unavailable. Explicit acceptance or discard belongs in the v0.5 panel. Cross-copy merging is deferred. A journal may survive a conflict and needs a future privacy-management workflow.
+
+UXP localStorage is best-effort storage and may be cleared or reach a quota. A failed cache write prevents the corresponding XMP update. A failed XMP write leaves the candidate available for retry. A crash may lose time since the last successful checkpoint. [Adobe localStorage reference](https://developer.adobe.com/photoshop/uxp/2022/uxp/reference-js/Global%20Members/Data%20Storage/LocalStorage/) · [Adobe XMPMeta reference](https://developer.adobe.com/photoshop/uxp/2022/uxp-api/reference-js/modules/uxp/xmp/xmp-classes/xmp-meta)
 
 ## Risks and first proof of concept
 - Can the target host version load the plugin automatically and observe document open/close events with panel hidden?

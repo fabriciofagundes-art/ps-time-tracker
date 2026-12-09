@@ -27,4 +27,9 @@
 - Connected the timer to attributed sessions in versioned, in-memory work logs.
 - Extended the synthetic Photoshop test to check attribution across a change of artist and stage.
 
+## Unreleased — v0.4 storage prototype
+- Added schema-checked restoration, durable IDs and checkpointing of active sessions.
+- Added a 15-second local recovery journal, guarded XMP persistence and explicit recovery or discard.
+- Added a terminal-only Photoshop test for save, discard, plugin reload, recovery and reopen.
+
 No installable release yet.

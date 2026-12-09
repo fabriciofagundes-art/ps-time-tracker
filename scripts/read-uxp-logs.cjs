@@ -19,6 +19,9 @@ async function readLogs(version, runId, command) {
     "--focus": "globalThis.psttLifecycle.probeFocus(" + request + "); true"
   };
   const timerOperations = {
+    "--storage-write": "storageWrite",
+    "--storage-recover": "storageRecover",
+    "--storage-verify": "storageVerify",
     "--timer-connect": "connect",
     "--timer-free": "exerciseFree",
     "--timer-switch": "exerciseSwitch",
@@ -65,7 +68,7 @@ async function readLogs(version, runId, command) {
       if (command && !started) reject(new Error("The plugin did not acknowledge the start command."));
       else if (!markers.size) reject(new Error("No project markers received from Photoshop."));
       else resolve([...markers]);
-    }, 2000);
+    }, command === "--storage-write" ? 35000 : 2000);
     socket.addEventListener("open", () => {
       socket.send(JSON.stringify({ id: 1, method: "Runtime.enable" }));
     });
@@ -90,6 +93,8 @@ async function readLogs(version, runId, command) {
       for (const { value } of message.params.args) {
         if (typeof value === "string" && value.startsWith(prefix) && !markers.has(value)) {
           markers.add(value);
+          if (started && command === "--storage-write"
+              && JSON.parse(value.slice(prefix.length)).request === JSON.parse(request)) socket.close();
         }
       }
     });

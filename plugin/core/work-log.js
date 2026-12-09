@@ -1,4 +1,7 @@
 const { readTrackingPolicy } = require("./timer.js");
+const { decodeWorkLog } = require("./work-log-schema.js");
+
+function durableId() { return window.crypto.randomUUID(); }
 
 function requiredId(id) {
   if (typeof id !== "string" || id.trim() !== id || !id) throw new TypeError("Expected a stable ID.");
@@ -17,7 +20,7 @@ function allocateId(newId, used) {
   return id;
 }
 
-function createArtistProfiles(newId) {
+function createArtistProfiles(newId = durableId) {
   const profiles = new Map();
   const ids = new Set();
 
@@ -35,6 +38,14 @@ function createArtistProfiles(newId) {
       profiles.set(id, profile);
       return profile;
     },
+    importArtist({ id, displayName }) {
+      requiredId(id);
+      if (!profiles.has(id)) {
+        const name = displayName === null ? null : label(displayName);
+        profiles.set(id, Object.freeze({ id, displayName: name }));
+        ids.add(id);
+      }
+    },
     rename(id, displayName) {
       const profile = Object.freeze({ ...get(id), displayName: displayName === null ? null : label(displayName) });
       profiles.set(id, profile);
@@ -44,13 +55,34 @@ function createArtistProfiles(newId) {
   };
 }
 
-function createWorkLog({ documentId, newId, profiles }) {
+function createWorkLog({ newId = durableId, documentId = newId(), profiles, storedText }) {
   requiredId(documentId);
   const artistIds = new Set();
+  const embeddedArtists = new Map();
   const usedIds = new Set();
   const stages = [];
   const sessions = [];
   let pending = null;
+  if (storedText !== undefined) {
+    const data = decodeWorkLog(storedText);
+    if (data.documentId !== documentId) throw new Error("Stored document identity differs.");
+    for (const artist of data.artists) {
+      profiles.importArtist(artist);
+      // A local profile must not reintroduce a name removed from a portable document.
+      if (artist.displayName === null || profiles.get(artist.id).displayName !== artist.displayName) {
+        embeddedArtists.set(artist.id, artist);
+      }
+      artistIds.add(artist.id);
+    }
+    for (const stage of data.stages) {
+      usedIds.add(stage.id);
+      stages.push(Object.freeze({ ...stage, policy: Object.freeze(stage.policy) }));
+    }
+    for (const session of data.sessions) {
+      usedIds.add(session.id);
+      sessions.push(session);
+    }
+  }
 
   function stageIndex(id) {
     const index = stages.findIndex((stage) => stage.id === id);
@@ -62,7 +94,7 @@ function createWorkLog({ documentId, newId, profiles }) {
     return {
       schemaVersion: 1,
       documentId,
-      artists: Array.from(artistIds, (id) => ({ ...profiles.get(id) })),
+      artists: Array.from(artistIds, (id) => ({ ...(embeddedArtists.get(id) ?? profiles.get(id)) })),
       stages: stages.map((stage) => ({ ...stage, policy: { ...stage.policy } })),
       sessions: sessions.map((session) => ({ ...session }))
     };
@@ -119,6 +151,11 @@ function createWorkLog({ documentId, newId, profiles }) {
 
       return {
         policy: stage.policy,
+        checkpoint(elapsedMs) {
+          if (pending !== entry || elapsedMs === 0) return null;
+          if (!Number.isSafeInteger(elapsedMs) || elapsedMs < 0) throw new TypeError("Invalid session duration.");
+          return { ...entry, elapsedMs };
+        },
         complete(elapsedMs) {
           if (pending !== entry) return null;
           if (!Number.isSafeInteger(elapsedMs) || elapsedMs < 0) throw new TypeError("Invalid session duration.");
@@ -134,4 +171,4 @@ function createWorkLog({ documentId, newId, profiles }) {
   };
 }
 
-module.exports = { createArtistProfiles, createWorkLog };
+module.exports = { createArtistProfiles, createWorkLog, durableId };
