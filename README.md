@@ -18,7 +18,7 @@ No mandatory account, subscription, telemetry or external server is planned.
 
 ## Development
 
-The first milestone is a Photoshop UXP proof of concept for metadata persistence, lifecycle events and privacy-safe handling. JavaScript is the planned implementation language. Compatibility and installation details will be published after real-world testing.
+After local development readiness (v0.0.1), the first technical milestone is a Photoshop UXP proof of concept for metadata persistence, lifecycle events and privacy-safe handling. JavaScript is the planned implementation language. Compatibility and installation details will be published after real-world testing.
 
 - [Functional specification](docs/SPECIFICATION.md)
 - [Technical architecture](docs/ARCHITECTURE.md)
@@ -26,6 +26,8 @@ The first milestone is a Photoshop UXP proof of concept for metadata persistence
 - [Português brasileiro](docs/pt-BR/SPECIFICACAO.md)
 - [Privacy design](PRIVACY.md)
 - [Contributing](CONTRIBUTING.md)
+- [Local development and tests](docs/LOCAL_TESTING.md)
+- [Agent handoff](docs/HANDOFF.md)
 - [Changelog](CHANGELOG.md)
 
 ## License

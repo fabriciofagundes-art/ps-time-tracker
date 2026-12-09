@@ -5,6 +5,7 @@ These are milestone goals, not release dates or guarantees.
 | Version | Milestone |
 | --- | --- |
 | v0.0 | Repository, requirements, documentation and environment |
+| v0.0.1 | Local agent policy, isolated host test protocol, environment readiness and handoff |
 | v0.1 | Metadata and lifecycle proof of concept: read/write/save/reopen/clean XMP; document activation and closure |
 | v0.2 | Timer state machine, optional pauses and tracking modes |
 | v0.3 | Custom stages, sessions, multiple artists |
