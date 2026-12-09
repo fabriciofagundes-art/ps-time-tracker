@@ -2,7 +2,7 @@
 
 These are milestone goals, not release dates or guarantees.
 
-v0.0.1 and v0.1 passed on the Windows Photoshop 27.11.2 test host. The v0.2 timer prototype is implemented and verified for manual control, document selection and closure in that host. Real-host foreground counting, inactivity and sleep remain validation items. v0.3 is next. See [verified results and limitations](HANDOFF.md).
+v0.0.1 and v0.1 passed on the Windows Photoshop 27.11.2 test host. The v0.2 timer prototype is implemented and verified for manual control, document selection and closure in that host. Real-host foreground counting, inactivity and sleep remain validation items. The v0.3 prototype passed in-memory artist, stage and session attribution tests on the same host. v0.4 is next. See [verified results and limitations](HANDOFF.md).
 
 | Version | Milestone |
 | --- | --- |

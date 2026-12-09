@@ -1,0 +1,137 @@
+const { readTrackingPolicy } = require("./timer.js");
+
+function requiredId(id) {
+  if (typeof id !== "string" || id.trim() !== id || !id) throw new TypeError("Expected a stable ID.");
+  return id;
+}
+
+function label(value) {
+  if (typeof value !== "string" || !value.trim()) throw new TypeError("Expected a nonempty label.");
+  return value.trim();
+}
+
+function allocateId(newId, used) {
+  const id = requiredId(newId());
+  if (used.has(id)) throw new Error("The ID generator returned a duplicate ID.");
+  used.add(id);
+  return id;
+}
+
+function createArtistProfiles(newId) {
+  const profiles = new Map();
+  const ids = new Set();
+
+  function get(id) {
+    const profile = profiles.get(id);
+    if (!profile) throw new Error("Unknown artist.");
+    return profile;
+  }
+
+  return {
+    create(displayName = null) {
+      const name = displayName === null ? null : label(displayName);
+      const id = allocateId(newId, ids);
+      const profile = Object.freeze({ id, displayName: name });
+      profiles.set(id, profile);
+      return profile;
+    },
+    rename(id, displayName) {
+      const profile = Object.freeze({ ...get(id), displayName: displayName === null ? null : label(displayName) });
+      profiles.set(id, profile);
+      return profile;
+    },
+    get
+  };
+}
+
+function createWorkLog({ documentId, newId, profiles }) {
+  requiredId(documentId);
+  const artistIds = new Set();
+  const usedIds = new Set();
+  const stages = [];
+  const sessions = [];
+  let pending = null;
+
+  function stageIndex(id) {
+    const index = stages.findIndex((stage) => stage.id === id);
+    if (index === -1) throw new Error("Unknown stage.");
+    return index;
+  }
+
+  function snapshot() {
+    return {
+      schemaVersion: 1,
+      documentId,
+      artists: Array.from(artistIds, (id) => ({ ...profiles.get(id) })),
+      stages: stages.map((stage) => ({ ...stage, policy: { ...stage.policy } })),
+      sessions: sessions.map((session) => ({ ...session }))
+    };
+  }
+
+  return {
+    addArtist(id) {
+      profiles.get(id);
+      artistIds.add(id);
+    },
+    addStage(name, policy = { mode: "free" }) {
+      const title = label(name);
+      const trackingPolicy = Object.freeze(readTrackingPolicy(policy));
+      const stage = Object.freeze({ id: allocateId(newId, usedIds), name: title, policy: trackingPolicy, archived: false });
+      stages.push(stage);
+      return stage;
+    },
+    renameStage(id, name) {
+      const index = stageIndex(id);
+      stages[index] = Object.freeze({ ...stages[index], name: label(name) });
+    },
+    updateStagePolicy(id, policy) {
+      const index = stageIndex(id);
+      stages[index] = Object.freeze({ ...stages[index], policy: Object.freeze(readTrackingPolicy(policy)) });
+    },
+    moveStage(id, toIndex) {
+      const index = stageIndex(id);
+      if (!Number.isInteger(toIndex) || toIndex < 0 || toIndex >= stages.length) {
+        throw new RangeError("Stage position is outside this document's stage list.");
+      }
+      const [stage] = stages.splice(index, 1);
+      stages.splice(toIndex, 0, stage);
+    },
+    setStageArchived(id, archived) {
+      const index = stageIndex(id);
+      if (typeof archived !== "boolean") throw new TypeError("Expected an archive status.");
+      if (archived && pending?.stageId === id) throw new Error("Stop the stage's timer before archiving it.");
+      stages[index] = Object.freeze({ ...stages[index], archived });
+    },
+    removeStage(id) {
+      const index = stageIndex(id);
+      if (pending?.stageId === id || sessions.some((session) => session.stageId === id)) {
+        throw new Error("This stage is in use. Stop its timer and archive it to preserve its history.");
+      }
+      stages.splice(index, 1);
+    },
+    beginSession(artistId, stageId) {
+      if (pending) throw new Error("This document already has a session in progress.");
+      if (!artistIds.has(artistId)) throw new Error("This artist is not assigned to the document.");
+      const stage = stages[stageIndex(stageId)];
+      if (stage.archived) throw new Error("Restore the archived stage before tracking it.");
+      const entry = { id: allocateId(newId, usedIds), artistId, stageId };
+      pending = entry;
+
+      return {
+        policy: stage.policy,
+        complete(elapsedMs) {
+          if (pending !== entry) return null;
+          if (!Number.isSafeInteger(elapsedMs) || elapsedMs < 0) throw new TypeError("Invalid session duration.");
+          const session = elapsedMs === 0 ? null : { ...entry, elapsedMs };
+          if (session) sessions.push(session);
+          pending = null;
+          return session ? { ...session } : null;
+        },
+        cancel() { if (pending === entry) pending = null; }
+      };
+    },
+    snapshot
+  };
+}
+
+module.exports = { createArtistProfiles, createWorkLog };

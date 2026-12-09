@@ -1,6 +1,6 @@
 # Tests
 
-Run `node --test` from the repository root using Node.js 22 or newer. No dependency install is required. The unit tests cover diagnostic markers, the test document guard, the PSD XMP resource reader, the timer policy and the Photoshop timer adapter. They use synthetic or simulated inputs.
+Run `node --test` from the repository root using Node.js 22 or newer. No dependency install is required. The unit tests cover diagnostic markers, the test document guard, the PSD XMP resource reader, the timer policy, the Photoshop timer adapter, local artist profiles, stage operations and session attribution. They use synthetic or simulated inputs.
 
 Follow the [Windows integration protocol](../docs/LOCAL_TESTING.md) for actual Photoshop runs. The real-host evidence is summarized in the [handoff](../docs/HANDOFF.md).
 

@@ -22,4 +22,9 @@
 - Added an interval-based timer with Free, Photoshop and Document modes, explicit manual pause and configurable inactivity policy.
 - Added a Photoshop adapter and terminal-only fixture runner for timer verification, with deterministic tests for idle, sleep and clock behavior.
 
+## Unreleased — v0.3 work-log prototype
+- Added local artist profiles and ordered document stages with editing and archive behavior.
+- Connected the timer to attributed sessions in versioned, in-memory work logs.
+- Extended the synthetic Photoshop test to check attribution across a change of artist and stage.
+
 No installable release yet.

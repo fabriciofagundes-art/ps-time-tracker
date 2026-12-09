@@ -86,13 +86,13 @@ The opener checks a fresh host status before calling Photoshop, then waits for t
 
 For a separate foreground check, use `node scripts/read-uxp-logs.cjs $version $run.runId --focus` while the plugin is still loaded and Photoshop contains zero documents. Switch focus away from Photoshop and back within the next 15 seconds, then read the markers. The probe reports the existing idle timeout without changing it. The modal XMP sequence and the native event sequence are independent checks. A successful modal operation alone gives no evidence that Photoshop delivered an event.
 
-## v0.2 timer integration
+## v0.2 timer and v0.3 work-log integration
 
 Run `node --test` first. Use the exact version reported by `.\scripts\uxp.ps1 Apps` with Photoshop and UDT connected. The test runner requires an authorized dedicated Photoshop session with zero documents. It generates two disposable PSDs in the repository sandbox and runs without a folder picker:
 
     .\scripts\test-timer-host.ps1 -PhotoshopVersion 27.11.2
 
-The runner checks a real pause and resume, switches the active fixture without reassigning the Free timer, checks the Document timer's selected-document constraint and verifies the stop after closure. It validates fixture identity and saved state before any close. It writes markers into the ignored run log and unloads its own development plugin. If a user document appears during a test, the runner refuses to close documents.
+The runner checks a real pause and resume, switches the active fixture without reassigning the Free timer, checks the Document timer's selected-document constraint and verifies the stop after closure. It validates fixture identity and saved state before any close. It also records two sessions for distinct synthetic artists and stages, then checks that archiving the first stage preserves its history. Check `artistStageSessions`, `sessionCount` and `archivedStageRetained` in the summary. It writes markers into the ignored run log and unloads its own development plugin. If a user document appears during a test, the runner refuses to close documents.
 
 The foreground state is reported separately. When Photoshop does not confirm foreground, the selected fixture still satisfies the document constraint but restricted modes remain paused. Sleep/wake accounting and optional inactivity transitions also have deterministic tests. The runner reads the host idle threshold and leaves it unchanged.
 

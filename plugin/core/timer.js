@@ -5,6 +5,15 @@ function isDocumentId(value) {
   return Number.isSafeInteger(value) && value > 0;
 }
 
+function readTrackingPolicy({ mode, idleAfterSeconds = null, autoResumeAfterIdle = false }) {
+  if (!modes.has(mode)
+      || (idleAfterSeconds !== null && (!Number.isSafeInteger(idleAfterSeconds) || idleAfterSeconds < 1))
+      || typeof autoResumeAfterIdle !== "boolean") {
+    throw new TypeError("Invalid timer policy.");
+  }
+  return { mode, idleAfterSeconds, autoResumeAfterIdle };
+}
+
 function createTimer(now) {
   if (typeof now !== "function") throw new TypeError("A millisecond clock is required.");
 
@@ -71,13 +80,10 @@ function createTimer(now) {
     return snapshotAt(timestamp);
   }
 
-  function start({ documentId, mode, idleAfterSeconds = null, autoResumeAfterIdle = false }) {
+  function start({ documentId, ...policy }) {
     if (session && !session.stopReason) throw new Error("Stop the current timer before starting another.");
-    if (!isDocumentId(documentId) || !modes.has(mode)
-        || (idleAfterSeconds !== null && (!Number.isSafeInteger(idleAfterSeconds) || idleAfterSeconds < 1))
-        || typeof autoResumeAfterIdle !== "boolean") {
-      throw new TypeError("Invalid timer policy or Photoshop document ID.");
-    }
+    if (!isDocumentId(documentId)) throw new TypeError("Invalid Photoshop document ID.");
+    const { mode, idleAfterSeconds, autoResumeAfterIdle } = readTrackingPolicy(policy);
     return transition(() => {
       const idleEnabled = mode !== "free" && idleAfterSeconds !== null;
       session = {
@@ -139,4 +145,4 @@ function createTimer(now) {
   };
 }
 
-module.exports = { createTimer };
+module.exports = { createTimer, readTrackingPolicy };

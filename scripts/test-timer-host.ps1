@@ -50,7 +50,13 @@ try {
 if ($finished.openDocuments -ne 0 -or $finished.stopReason -ne 'document-closed') {
     throw 'The host did not confirm that closing the tracked fixture stopped its timer.'
 }
+if (@($switched.artistStageSessions).Count -ne 2 -or $finished.sessionCount -lt 2 -or -not $finished.archivedStageRetained) {
+    throw 'The work log did not preserve both synthetic artist and stage assignments.'
+}
 [pscustomobject]@{
+    artistStageSessions = $switched.artistStageSessions
+    sessionCount = $finished.sessionCount
+    archivedStageRetained = $finished.archivedStageRetained
     photoshop = $PhotoshopVersion
     manualPauseMs = $free.pausedMs
     elapsedWhilePausedMs = $free.frozenMs

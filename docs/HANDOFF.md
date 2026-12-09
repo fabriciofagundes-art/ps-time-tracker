@@ -2,7 +2,7 @@
 
 ## Current state
 
-v0.0 lives in main (454ffcb). v0.0.1 and the v0.1 XMP/lifecycle proof of concept passed locally on the authorized Windows test session. The v0.2 timer prototype is implemented and the terminal-only integration passes its core host scenarios. Tested host: Photoshop 2026 (27.11.2), UXP 9.4.1, UXP Developer Tool 2.4.0.2, Adobe CLI 1.2.0. This is one host configuration.
+v0.0 lives in main (454ffcb). v0.0.1 and the v0.1 XMP/lifecycle proof of concept passed locally on the authorized Windows test session. The v0.2 timer and v0.3 in-memory work-log prototypes pass their core terminal-only integration scenarios. Tested host: Photoshop 2026 (27.11.2), UXP 9.4.1, UXP Developer Tool 2.4.0.2, Adobe CLI 1.2.0. This is one host configuration.
 
 ## Windows validation — 2026-12-08 to 2026-12-09
 
@@ -35,10 +35,21 @@ Photoshop 2026 (27.11.2), UXP 9.4.1, Windows. The test loads a disposable startu
 The checks are repeatable from the terminal and the runner preserves raw markers in an ignored run directory. An early bring-to-front probe was refused outside Photoshop's required modal scope. Retrying inside an interactive modal scope completed the runner with the conservative foreground gate intact.
 
 
+## v0.3 work-log validation — 2026-12-09
+
+| Scenario and method | Expected | Observed | Result |
+| --- | --- | --- | --- |
+| `node --test` | Preserve stable IDs, attribution and stage history, including on retry or close | 29 tests passed. The seven new tests cover profile sharing and renaming, stage manipulation, archive protection, elapsed intervals, overlapping and rejected starts, cleanup failure and duplicate IDs. | PASS |
+| `scripts/test-timer-host.ps1` on Photoshop 27.11.2 / UXP 9.4.1 | Stop and start with a new artist and stage without reassigning earlier time | The synthetic run recorded two distinct sessions, A/Draft at 10,222 ms and B/Review at 92 ms. Archiving Draft preserved its session. The host stopped the timer on document closure, returned to zero documents and unloaded the test plugin. | PASS |
+| Save, reopen and recover work logs | Preserve artists, stages and sessions between plugin runs | v0.3 uses versioned in-memory snapshots. Storage, durable ID generation and recovery are planned for v0.4. | NOT RUN |
+
+The same host run reported an unconfirmed Photoshop foreground and an idle threshold of zero. v0.2 host limitations remain open.
+
+
 ## Resume
 
 1. Use the [Windows integration protocol](LOCAL_TESTING.md) to repeat v0.1 on the same or another authorized host. Preserve only sanitized results in Git. Raw marker logs and synthetic PSDs stay under ignored run directories.
-2. v0.3 starts with the stage, artist and session models and tests. Validate restricted-mode counting with a visible host, and run native idle and sleep/wake checks before depending on them for automatic pauses.
+2. v0.4 starts with validation and restoration of versioned work logs, durable IDs and local recovery. Validate restricted-mode counting with a visible host, and run native idle and sleep/wake checks before depending on them for automatic pauses.
 3. Preserve the open product questions for the later privacy workflow and release validation. Keep main unchanged and publish only reviewed development commits.
 
 [Adobe UDT workflows](https://developer.adobe.com/uxp/guides/how-to/udt-deep-dive/plugin-workflows) · [UXP XMP library](https://developer.adobe.com/photoshop/uxp/2022/uxp-api/reference-js/modules/uxp/xmp/getting-started/xmp) · [Photoshop PSD format](https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/)

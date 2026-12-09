@@ -12,6 +12,14 @@ Proposed local-first Adobe Photoshop UXP plugin in JavaScript. Validate host sup
 ## Data model (draft)
 Document: schema version, stable document ID, shared stages, artists, sessions and privacy/billing settings. Stage: ID, label, order, tracking policy. Artist: ID, display name (optional/pseudonymous), optional rate settings. Session: unique ID, artist ID, stage ID, UTC start/end (if retained), active duration in integer milliseconds, optional currency and rate snapshot. Corrections should reference a session or stage/artist and remain auditable. Aggregate on read. Use versioned schema and collision-resistant IDs; validate untrusted metadata before parsing/rendering. Never execute embedded content.
 
+## Work logs and attribution
+
+A v0.3 work log is scoped to a caller-provided stable document ID. A Photoshop document ID only identifies the open document for the lifetime of a timer. Local artist profiles are shared across logs and identified independently of display names. Each work log lists the relevant artists, its ordered stages with tracking policies, and completed sessions with one artist ID, one stage ID and elapsed milliseconds.
+
+A single session tracker coordinates the timer across logs. Starting a session freezes its artist, stage and policy. To change artist or stage, stop the current session and start another. The tracker records the final elapsed time when it observes a stop and drops zero-duration sessions. A stage with history is archived to preserve its sessions and can be restored later. Stages with zero sessions and no running timer may be removed.
+
+The v0.3 objects live in memory. Their versioned snapshots contain the portable document ID and exclude transient Photoshop IDs. The caller supplies a collision-resistant ID generator for real records. Generating durable IDs, loading and validating data from disk, and recovery are v0.4 integration work.
+
 ## Timing
 
 `plugin/core/timer.js` tracks a single document at a time and accumulates intervals in integer milliseconds. It receives a clock, so tests can control time precisely. The Photoshop adapter uses the runtime's monotonic `performance.now()`. Paused intervals accrue zero time, independent of refresh frequency. A backward sample from an injected clock is bounded by the last observation.

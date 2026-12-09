@@ -1,6 +1,8 @@
 const photoshop = require("photoshop");
 const { app, core } = photoshop;
 const { connectPhotoshopTimer } = require("./host/photoshop-timer.js");
+const { createArtistProfiles, createWorkLog } = require("./core/work-log.js");
+const { createSessionTracker } = require("./core/session-tracker.js");
 const { assertEmpty } = require("./safety.js");
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -12,6 +14,20 @@ function check(condition, message) {
 function makeTimerObservation(emit, lifecycle) {
   let timer;
   let freeElapsedMs;
+  let counter = 0;
+  const newId = () => "fixture-id-" + (++counter);
+  const profiles = createArtistProfiles(newId);
+  const artistA = profiles.create("Synthetic artist A");
+  const artistB = profiles.create("Synthetic artist B");
+  const workLog = createWorkLog({ documentId: "synthetic-document-a", newId, profiles });
+  workLog.addArtist(artistA.id);
+  workLog.addArtist(artistB.id);
+  const draft = workLog.addStage("Draft");
+  const review = workLog.addStage("Review");
+
+  function start(documentId, artistId, stageId) {
+    return timer.start({ workLog, hostDocumentId: documentId, artistId, stageId });
+  }
 
   function fixtureState() {
     const state = lifecycle.fixtureSnapshot();
@@ -28,13 +44,13 @@ function makeTimerObservation(emit, lifecycle) {
   async function connect() {
     assertEmpty(app);
     check(!timer, "The timer observation already has a connection.");
-    timer = await connectPhotoshopTimer(photoshop);
+    timer = createSessionTracker(await connectPhotoshopTimer(photoshop));
     return { idleSeconds: await core.getUserIdleTime() };
   }
 
   async function exerciseFree() {
     const { id } = targetA(fixtureState());
-    await timer.start({ documentId: id, mode: "free" });
+    await start(id, artistA.id, draft.id);
     await wait(80);
     const paused = timer.pause();
     await wait(80);
@@ -57,10 +73,26 @@ function makeTimerObservation(emit, lifecycle) {
     check(state.active === "b" && free.documentId === id && free.state === "active"
       && free.elapsedMs > freeElapsedMs, "Free mode lost attribution or paused when B became active.");
     timer.stop();
-    const waiting = await timer.start({ documentId: id, mode: "document" });
+    await start(id, artistB.id, review.id);
+    await wait(80);
+    timer.stop();
+
+    const [first, second] = workLog.snapshot().sessions;
+    check(first?.artistId === artistA.id && first.stageId === draft.id && first.elapsedMs >= free.elapsedMs,
+      "The first session lost its elapsed time or attribution.");
+    check(second?.artistId === artistB.id && second.stageId === review.id && second.elapsedMs > 0,
+      "The second session was not assigned to the new artist and stage.");
+    workLog.setStageArchived(draft.id, true);
+    workLog.moveStage(review.id, 0);
+    workLog.updateStagePolicy(review.id, { mode: "document" });
+    const waiting = await start(id, artistB.id, review.id);
     check(waiting.state === "auto-paused" && waiting.pauseReasons.includes("document-inactive"),
       "Document mode did not pause with B active.");
-    return { freeMs: free.elapsedMs, documentPauseReasons: waiting.pauseReasons };
+    return {
+      freeMs: free.elapsedMs, documentPauseReasons: waiting.pauseReasons,
+      artistStageSessions: [{ artist: "A", stage: "Draft", elapsedMs: first.elapsedMs },
+        { artist: "B", stage: "Review", elapsedMs: second.elapsedMs }]
+    };
   }
 
   async function exerciseReactivation() {
@@ -92,7 +124,12 @@ function makeTimerObservation(emit, lifecycle) {
     const closed = timer?.snapshot();
     await timer?.disconnect();
     timer = null;
-    return { stopReason: closed?.stopReason ?? null, openDocuments: 0 };
+    const { sessions, stages } = workLog.snapshot();
+    return {
+      stopReason: closed?.stopReason ?? null, openDocuments: 0, sessionCount: sessions.length,
+      archivedStageRetained: stages.some((stage) => stage.id === draft.id && stage.archived)
+        && sessions.some((session) => session.stageId === draft.id && session.artistId === artistA.id)
+    };
   }
 
   const operations = { connect, exerciseFree, exerciseSwitch, exerciseReactivation, finish };
