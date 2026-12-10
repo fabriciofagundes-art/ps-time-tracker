@@ -120,3 +120,7 @@ Early runs found that the synthetic UXP checkbox click did not expose the option
 3. Preserve the open product questions for the later privacy workflow and release validation. Keep main unchanged and publish only reviewed development commits.
 
 [Adobe UDT workflows](https://developer.adobe.com/uxp/guides/how-to/udt-deep-dive/plugin-workflows) · [UXP XMP library](https://developer.adobe.com/photoshop/uxp/2022/uxp-api/reference-js/modules/uxp/xmp/getting-started/xmp) · [Photoshop PSD format](https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/)
+
+## Native focus follow-up — 2026-12-10
+
+Added guarded terminal commands to start and sample a Document timer without injecting foreground state. Photoshop 27.11.2 connected, the empty-session preflight passed, and generated fixture A opened. Both initial and post-activation samples remained at zero milliseconds with foreground-unconfirmed. The native minimize attempt failed with coordinate input geometry unavailable. A refreshed screenshot showed a Lazy Nezumi update dialog above Photoshop. Attempting to inspect that app ended with an expired node_repl continuation. Native minimize/restore acceptance remains BLOCKED. The terminal cleanup closed only the identified saved fixture, reported zero documents and unloaded the disposable harness.

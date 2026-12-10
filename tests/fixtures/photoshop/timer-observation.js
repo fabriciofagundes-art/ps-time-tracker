@@ -109,6 +109,18 @@ function makeTimerObservation(emit, lifecycle) {
     return { state: observed.state, elapsedMs: observed.elapsedMs, pauseReasons: observed.pauseReasons };
   }
 
+  async function focusStart() {
+    const { id } = targetA(fixtureState());
+    if (timer.snapshot().state !== "idle") timer.stop();
+    workLog.updateStagePolicy(review.id, { mode: "document" });
+    return start(id, artistA.id, review.id);
+  }
+
+  function focusSample() {
+    fixtureState();
+    return timer.snapshot();
+  }
+
   async function finish() {
     const current = fixtureState();
     if (current.docs.length > 0) await core.executeAsModal(async () => {
@@ -132,7 +144,7 @@ function makeTimerObservation(emit, lifecycle) {
     };
   }
 
-  const operations = { connect, exerciseFree, exerciseSwitch, exerciseReactivation, finish,
+  const operations = { focusStart, focusSample, connect, exerciseFree, exerciseSwitch, exerciseReactivation, finish,
     ...require("./storage-observation.js").makeStorageObservation(lifecycle) };
   return async function observe(operation, request) {
     try {

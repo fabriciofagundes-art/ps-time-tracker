@@ -29,6 +29,8 @@ async function readLogs(version, runId, command) {
     "--storage-write": "storageWrite",
     "--storage-recover": "storageRecover",
     "--storage-verify": "storageVerify",
+    "--timer-focus-start": "focusStart",
+    "--timer-focus-sample": "focusSample",
     "--timer-connect": "connect",
     "--timer-free": "exerciseFree",
     "--timer-switch": "exerciseSwitch",

@@ -132,3 +132,12 @@ Keep the demo panel visible for both measurements. Drag a native border or corne
 
 ## Evidence template
 For each run record date, branch/commit, host/tool versions (if known), scenario, expected and observed result, command or method, PASS/FAIL/BLOCKED/NOT RUN, and limitations. Keep raw output in ignored logs/; publish only sanitized summaries. A failed or unavailable host check does not prevent safe pure code work but prevents claiming host compatibility or readiness. No stable release until required acceptance gates pass.
+
+### Sampling a native focus transition
+
+For an already loaded timer harness with an empty-session preflight and fixture A open, use the following commands with its generated run ID.
+
+    node scripts/read-uxp-logs.cjs 27.11.2 run-… --timer-focus-start
+    node scripts/read-uxp-logs.cjs 27.11.2 run-… --timer-focus-sample
+
+The first command starts a Document-mode session attributed to A. The sample returns state, elapsed milliseconds and pause reasons without injecting foreground evidence. Activate, minimize and restore the native Photoshop window and sample each state. Two samples while paused must match exactly. Returning to the target document and foreground must resume accrual. A PASS marker means the observation completed. Assess the returned state separately. Finish with the existing guarded `--timer-finish` command and unload the test harness.
