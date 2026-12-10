@@ -37,4 +37,8 @@
 - Added local defaults, optional remembered artist, save status and a choice to recover local sessions or keep the PSD history.
 - Added a guarded hands-on demo and automated Photoshop panel checks.
 
+## Unreleased — v0.5.1 panel sizing
+- Share the floating and docked sizing configuration between the development panel and the guarded demo.
+- Keep all controls reachable through vertical scrolling in a short panel.
+
 No installable release yet.

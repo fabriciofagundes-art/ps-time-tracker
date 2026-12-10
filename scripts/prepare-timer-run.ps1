@@ -23,8 +23,11 @@ if ($Panel) {
 $manifestPath = Join-Path $plugin 'manifest.json'
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -AsHashtable
 if ($Panel) {
-    $manifest.entrypoints = @($manifest.entrypoints[0])
-    $manifest.entrypoints[0].label = 'PS Time Tracker - Teste pratico'
+    $developmentManifest = Get-Content -LiteralPath (Join-Path $repo 'plugin/manifest.json') -Raw | ConvertFrom-Json -AsHashtable
+    $panelEntry = $developmentManifest.entrypoints | Where-Object { $_.id -eq 'diagnostics' }
+    $panelEntry.id = 'hostTest'
+    $panelEntry.label = 'PS Time Tracker - Teste pratico'
+    $manifest.entrypoints = @($panelEntry)
     $manifest.Remove('requiredPermissions')
 }
 $manifest.host.data = @{ loadEvent = 'startup' }

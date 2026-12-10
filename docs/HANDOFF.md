@@ -77,6 +77,10 @@ Windows, Photoshop 27.11.2, UXP 9.4.1, UDT 2.4.0.2, local Adobe CLI 1.2.0.
 
 The demo and automated tests share the development panel markup, CSS and controller. A fixture-only adapter verifies the document identity and uses the test XMP namespace. See the [Portuguese walkthrough](pt-BR/TESTE-DO-PAINEL.md).
 
+## v0.5.1 panel sizing follow-up
+
+The owner reported difficulty resizing the pop-up. Inspection found that the disposable demo panel did not receive the development panel's size hints. The demo now uses the same panel sizing configuration with its own entrypoint, and the content scrolls within a viewport-height container. A generated demo manifest had all four size declarations identical to the development manifest. Adobe's CLI validated both manifests against Photoshop 27.11.2. The 43 local tests passed. Dragging and scrolling with a pointer were not exercised in this follow-up. See the [Portuguese resize instructions](pt-BR/TESTE-DO-PAINEL.md#ajustar-o-tamanho-do-painel).
+
 ## Resume
 
 1. Use the [Windows integration protocol](LOCAL_TESTING.md) to repeat v0.1 on the same or another authorized host. Preserve only sanitized results in Git. Raw marker logs and synthetic PSDs stay under ignored run directories.

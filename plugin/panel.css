@@ -1,5 +1,7 @@
-body { padding: 0; margin: 0; color: var(--uxp-host-text-color); }
-main { height: 100%; overflow: auto; padding: 14px; }
+html, body { height: 100%; margin: 0; }
+body { color: var(--uxp-host-text-color); }
+#panel-scroll { height: 100%; overflow-y: auto; }
+main { padding: 14px; }
 h1 { font-size: 15px; font-weight: 600; margin: 0 0 8px; }
 h2 { font-size: 14px; margin: 10px 0 4px; }
 .clock { font-size: 32px; font-weight: 600; }
