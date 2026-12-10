@@ -9,14 +9,22 @@ Use a sessão de teste com o Photoshop 27.11.2 e o UXP Developer Tool abertos. S
 2. No menu **Plugins**, abra **PS Time Tracker Host Test → PS Time Tracker - Teste pratico**. Clique em **Agora não** para experimentar a recusa. O arquivo deve continuar sem alterações.
 3. Clique em **Acompanhar documento**. Use um pseudônimo ou deixe o nome em branco. Digite **Esboço** como nome da etapa e escolha **Livre**. Clique em **Iniciar sessão**.
 4. Espere alguns segundos. Clique em **Pausar**, aguarde e confira se o tempo parou. Clique em **Retomar**, espere mais um pouco e clique em **Encerrar sessão**. O tempo encerrado aparece em **Histórico**.
-5. Salve o PSD de teste com **Ctrl+S**. O painel deve mostrar **Histórico salvo no PSD**. Antes de salvar, o tempo já pode estar no documento aberto e na cópia local de recuperação.
+5. Salve o PSD de teste com **Ctrl+S**. O painel deve mostrar **Histórico salvo no PSD**. Antes de salvar, o histórico pode estar no documento aberto e na cópia local de recuperação. Feche e reabra **o mesmo PSD** para conferir. O painel mostra **Tempo registrado** automaticamente, com três casas decimais. **Recuperação disponível** aparece quando existe uma cópia local mais recente do que a versão do PSD.
 6. Em **Configurações**, você pode mudar o modo inicial das próximas etapas. O modo **Livre** conta mesmo com outra janela ativa. Nos modos **Photoshop em primeiro plano** e **Documento ativo**, a contagem depende da confirmação de foco pelo Photoshop.
 
 ## Ajustar o tamanho do painel
 
-Se o painel aparecer junto à coluna de ícones, arraste a **aba com o nome do plugin** para uma área livre do Photoshop. Com o painel flutuando, arraste a borda ou o canto inferior direito para ajustar o tamanho. Se preferir deixá-lo encaixado na lateral, arraste a divisória entre a coluna de painéis e a área da imagem para alargar a coluna. Quando faltar altura, role dentro do painel para chegar aos controles. [Guia de painéis da Adobe](https://helpx.adobe.com/photoshop/desktop/get-started/learn-the-basics/stack-floating-panels.html)
+Procure a alça no **canto inferior direito**. Se o painel estiver aberto a partir de uma coluna recolhida, arraste o **ícone do plugin na coluna** para uma área livre do Photoshop ou encaixe-o junto a **Camadas**. Para alargar um painel encaixado, arraste a divisória entre a coluna e a imagem. Os controles também ficam acessíveis pela rolagem interna. [Painéis recolhidos no Photoshop](https://helpx.adobe.com/photoshop/desktop/get-started/learn-the-basics/collapse-expand-icons.html)
 
 Se a demonstração já estava aberta antes da atualização, encerre a sessão, feche o PSD sintético e execute o comando de descarregamento que apareceu no terminal. Rode `-Demo` novamente com o Photoshop vazio para gerar uma demonstração com as dimensões atualizadas.
+
+## Reabrir um teste anterior com o painel atualizado
+
+Se o PSD era de uma demonstração anterior, use o identificador `run-…` que apareceu no comando de descarregamento ou no nome do PSD. Descarregue a demonstração anterior e comece com o Photoshop vazio. Depois execute o comando, trocando `run-…` pelo identificador completo:
+
+    .\scripts\test-timer-host.ps1 -PhotoshopVersion 27.11.2 -Demo -FromRun 'run-…'
+
+A demonstração abre uma cópia do PSD sintético já salvo. O PSD anterior é preservado, e a cópia leva o histórico gravado no arquivo. A recuperação local pertence à execução original.
 
 Para terminar, encerre qualquer sessão, feche o PSD sintético e execute no PowerShell o comando de descarregamento que a demonstração imprimiu. Cada execução usa seu próprio arquivo e identificador. Use somente dados inventados no teste.
 

@@ -9,7 +9,13 @@
   <div id="panel-scroll">
     <main>
       <h1 id="doc-title">Tempo de trabalho</h1>
-      <div class="clock" id="elapsed" aria-label="Tempo da sessão">00:00:00</div>
+      <section id="history-summary" aria-live="polite">
+        <h2>Tempo registrado</h2>
+        <div class="clock" id="history"></div>
+        <p id="session-count"></p>
+      </section>
+      <div class="clock" id="elapsed" aria-label="Tempo da sessão"></div>
+      <p id="storage" aria-live="polite"></p>
       <p id="activity" aria-live="polite">Abra ou crie um documento para começar.</p>
       <section id="welcome">
         <sp-button id="inspect" variant="cta">Acompanhar documento</sp-button>
@@ -44,8 +50,6 @@
         <sp-button id="pause">Pausar</sp-button><sp-button id="resume">Retomar</sp-button>
         <sp-button id="stop">Encerrar sessão</sp-button>
       </section>
-      <p id="history"></p>
-      <p id="storage" aria-live="polite"></p>
       <sp-button id="retry">Rever gravação</sp-button>
       <p id="error" role="alert"></p>
       <div class="footer"><sp-button id="options">Configurações</sp-button></div>

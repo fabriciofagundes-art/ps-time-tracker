@@ -7,10 +7,11 @@ const { openWorkLogStore } = require("./storage/work-log-store.js");
 
 const modes = new Map([["free", "Livre"], ["photoshop", "Photoshop em primeiro plano"], ["document", "Documento ativo"]]);
 const states = { active: "Contando tempo", "manual-paused": "Pausa manual", "auto-paused": "Pausa automática" };
-function clock(ms) {
+function clock(ms, exact = false) {
   const seconds = Math.floor(ms / 1000);
-  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+  const time = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
     .map((part) => String(part).padStart(2, "0")).join(":");
+  return exact ? time + "," + String(ms % 1000).padStart(3, "0") : time;
 }
 
 function lastStage(data, artistId) {
@@ -32,10 +33,24 @@ function stagePolicy(mode, idle, autoResume) {
   return { mode, idleAfterSeconds: seconds, autoResumeAfterIdle: seconds !== null && autoResume };
 }
 
+async function showResizeGripper(core, panelId) {
+  try {
+    if (typeof core?.suppressResizeGripper !== "function") return false;
+    await core.suppressResizeGripper({ type: "panel", target: panelId, value: false });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false }) {
   const { app } = photoshop;
   const byId = (id) => document.getElementById(id);
-  const show = (id, visible) => { byId(id).style.display = visible ? "block" : "none"; };
+  function show(id, visible) {
+    const { style } = byId(id);
+    const display = visible ? "block" : "none";
+    if (style.display !== display) style.display = display;
+  }
   const say = (id, text) => { if (byId(id).textContent !== text) byId(id).textContent = text; };
   const active = () => app.documents.length ? app.activeDocument.id : null;
   const entries = new Map();
@@ -136,10 +151,12 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
 
   function checkHistory(id) {
     if (inspected.has(id)) return;
-    inspected.set(id, "reading");
-    documentHost(id).read().then(({ text }) => {
-      if (inspected.has(id)) inspected.set(id, text === null ? "empty" : "existing");
-    }).catch(() => { if (inspected.has(id)) inspected.set(id, "unreadable"); });
+    const preview = { status: "reading", data: null };
+    inspected.set(id, preview);
+    Promise.resolve().then(() => documentHost(id).read()).then(({ text, saved }) => {
+      preview.data = text === null ? null : decodeWorkLog(text);
+      preview.status = preview.data ? saved ? "saved" : "pending-save" : "empty";
+    }).catch(() => { preview.status = "unreadable"; }).finally(refresh);
   }
 
   function render() {
@@ -163,6 +180,8 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     const entry = entries.get(id);
     const changed = shownId !== id;
     if (changed) { shownId = id; formEntry = null; say("error", ""); }
+    if (activeId !== null && !entries.has(activeId)) checkHistory(activeId);
+    const preview = inspected.get(id);
     const reviewing = !!entry?.store.recoveryText;
     const setup = !!entry && !tracking && !reviewing;
     show("welcome", id != null && !entry);
@@ -176,13 +195,14 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     if (setup && formEntry !== entry) populate(entry);
     const doc = id == null ? null : target(id);
     say("doc-title", doc?.name ?? "Tempo de trabalho");
-    say("elapsed", clock(tracking ? timer.elapsedMs : 0));
+    show("elapsed", !!tracking);
+    if (tracking) say("elapsed", clock(timer.elapsedMs, true));
     let activity = "Abra ou crie um documento para começar.";
     if (doc) activity = skipped.has(id) ? "Acompanhamento desativado neste documento." : "Deseja registrar tempo neste documento?";
     if (doc && !entry && !skipped.has(id)) {
-      checkHistory(id);
-      if (inspected.get(id) === "existing") activity = "Histórico encontrado. Deseja continuar neste documento?";
-      if (inspected.get(id) === "unreadable") activity = "Histórico indisponível. Verifique o documento antes de iniciar.";
+      if (preview?.status === "reading") activity = "Lendo histórico do documento…";
+      if (preview?.data) activity = "Deseja iniciar uma nova sessão neste documento?";
+      if (preview?.status === "unreadable") activity = "Não foi possível ler o histórico deste documento.";
     }
     if (entry) activity = reviewing ? "Escolha o histórico para continuar." : "Escolha o artista e a etapa da sessão.";
     if (tracking) {
@@ -198,20 +218,25 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
       entry.store.confirmSaved().catch((error) => say("error", error.message)).finally(() => { entry.confirming = false; });
     }
     if (entry && !doc.saved) entry.checkedClean = false;
-    const sessions = entry?.data?.sessions;
-    say("history", sessions?.length ? "Histórico · " + sessions.length + " sessão(ões) · "
-      + clock(sessions.reduce((total, session) => total + session.elapsedMs, 0)) : "");
+    const sessions = (entry?.data ?? preview?.data)?.sessions;
+    show("history-summary", !!sessions?.length);
+    if (sessions?.length) {
+      say("history", clock(sessions.reduce((total, session) => total + session.elapsedMs, 0), true));
+      say("session-count", sessions.length + (sessions.length === 1 ? " sessão" : " sessões"));
+    }
     if (reviewing) {
       const count = decodeWorkLog(entry.store.recoveryText).sessions.length;
       say("recovery-summary", "Sessões no PSD: " + entry.data.sessions.length + ". Na cópia local: " + count + ".");
     }
-    let storageText = "";
+    let storageText = preview?.data
+      ? preview.status === "saved" && doc.saved ? "Histórico salvo no PSD." : "Histórico no documento aberto."
+      : "";
     if (entry) {
       if (entry.needsRetry) storageText = "Gravação pendente. Tente novamente.";
       else if (entry.store.status === "pending-save") storageText = "Histórico no documento. Salve o PSD para gravá-lo no arquivo.";
       else if (entry.store.status === "saved" && doc.saved) storageText = "Histórico salvo no PSD.";
       else if (entry.store.embeddedText) storageText = "O documento contém histórico de trabalho.";
-      if (tracking) storageText += " Cópia local a cada 15 s. Encerre a sessão antes de salvar e fechar.";
+      if (tracking) storageText = "Encerre a sessão e salve o PSD para gravar o tempo completo.";
     }
     say("storage", storageText);
   }
@@ -265,6 +290,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     async leave(id, entry) {
       if (entry.needsRetry) throw new Error("Conclua a gravação pendente antes de sair.");
       entries.delete(id);
+      inspected.delete(id);
       skipped.add(id);
       formEntry = null;
     },
@@ -351,4 +377,4 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
   } };
 }
 
-module.exports = { mountPanel, lastStage, clock, stagePolicy };
+module.exports = { mountPanel, lastStage, clock, stagePolicy, showResizeGripper };

@@ -41,4 +41,9 @@
 - Share the floating and docked sizing configuration between the development panel and the guarded demo.
 - Keep all controls reachable through vertical scrolling in a short panel.
 
+## Unreleased — v0.5.2 automatic history preview
+- Show the exact cumulative tracking time directly from XMP when the document becomes active.
+- Request the host's native resize gripper on the development and demo panels.
+- Let a new demo use a verified copy of a previously saved synthetic PSD.
+
 No installable release yet.

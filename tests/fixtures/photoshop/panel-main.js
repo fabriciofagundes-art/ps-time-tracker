@@ -1,5 +1,6 @@
 const { entrypoints, host, versions } = require("uxp");
-const { app } = require("photoshop");
+const { app, core } = require("photoshop");
+const { showResizeGripper } = require("./panel.js");
 const { makeLifecycleProbe } = require("./lifecycle.js");
 const { makePanelObservation } = require("./panel-observation.js");
 const { runId } = require("./config.js");
@@ -20,7 +21,9 @@ globalThis.psttTimer = async (operation, request) => {
 };
 entrypoints.setup({
   plugin: { create: () => emit({ phase: "loaded", openDocuments: app.documents.length }) },
-  panels: { hostTest: { show: () => emit({ phase: "panel-shown" }) } }
+  panels: { hostTest: { async show() {
+    emit({ phase: "panel-shown", gripperRequested: await showResizeGripper(core, "hostTest") });
+  } } }
 });
 document.getElementById("probe").addEventListener("click", () => {
   document.getElementById("status").textContent = "Photoshop " + host.version + " · UXP " + versions.uxp;

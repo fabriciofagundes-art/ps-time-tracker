@@ -28,7 +28,9 @@ function showPanel() {
   report("panel-show");
   if (!panel) {
     try {
-      panel = require("./panel.js").mountPanel({ photoshop, xmp: uxp.xmp, cache: window.localStorage });
+      const { mountPanel, showResizeGripper } = require("./panel.js");
+      panel = mountPanel({ photoshop, xmp: uxp.xmp, cache: window.localStorage });
+      void showResizeGripper(photoshop.core, "diagnostics");
     } catch (error) { document.getElementById("error").textContent = error.message; }
   }
 }

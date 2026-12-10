@@ -4,14 +4,19 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$PhotoshopVersion,
     [switch]$Storage,
     [switch]$Panel,
-    [switch]$Demo
+    [switch]$Demo,
+    [ValidatePattern('^run-[0-9a-f]{32}$')][string]$FromRun
 )
 
 $ErrorActionPreference = 'Stop'
+if ($FromRun -and -not $Demo) { throw '-FromRun requires -Demo.' }
 if ($Demo) { $Panel = $true }
 $demoReady = $false
+$watchReady = $false
 if ($Panel -and $Storage) { throw 'Select one integration scenario.' }
-$run = & (Join-Path $PSScriptRoot 'prepare-timer-run.ps1') -Panel:$Panel | ConvertFrom-Json
+$prepare = @{ Panel = [bool]$Panel }
+if ($FromRun) { $prepare.FromRun = $FromRun }
+$run = & (Join-Path $PSScriptRoot 'prepare-timer-run.ps1') @prepare | ConvertFrom-Json
 $uxp = Join-Path $PSScriptRoot 'uxp.ps1'
 $reader = Join-Path $PSScriptRoot 'read-uxp-logs.cjs'
 $opener = Join-Path $PSScriptRoot 'open-xmp-fixture.ps1'
@@ -38,6 +43,7 @@ try {
     if (-not $watch.safe -or @($watch.open).Count -ne 0) {
         throw 'The Photoshop fixture observer did not confirm an empty test session.'
     }
+    $watchReady = $true
     if ($Panel) {
         $ready = Invoke-TimerCommand '--panel-connect'
         if (-not $ready.empty) { throw 'Expected empty panel.' }
@@ -45,6 +51,7 @@ try {
             & $opener -HostRun $run.runId -PhotoshopVersion $PhotoshopVersion -Fixture a
             $demoReady = $true
             Write-Output 'Abra Plugins > PS Time Tracker Host Test > PS Time Tracker - Teste pratico.'
+            Write-Output ('PSD desta demonstracao: ' + (Join-Path $run.fixtures ($run.runId + '-a.psd')))
             Write-Output 'Para terminar, encerre a sessao no painel e feche o PSD sintetico.'
             Write-Output ('.\scripts\uxp.ps1 Unload -PhotoshopVersion ' + $PhotoshopVersion + ' -HostRun ' + $run.runId)
             return
@@ -86,8 +93,8 @@ try {
     $reactivated = Invoke-TimerCommand '--timer-reactivate'
 } finally {
     try {
-        if ($Panel -and -not $demoReady) { $cleanup = Invoke-TimerCommand '--panel-cleanup' }
-        if (-not ($Storage -or $Panel)) { $finished = Invoke-TimerCommand '--timer-finish' }
+        if ($Panel -and $watchReady -and -not $demoReady) { $cleanup = Invoke-TimerCommand '--panel-cleanup' }
+        if ($watchReady -and -not ($Storage -or $Panel)) { $finished = Invoke-TimerCommand '--timer-finish' }
     } finally {
         if (-not $demoReady) {
             & $uxp Unload -PhotoshopVersion $PhotoshopVersion -HostRun $run.runId

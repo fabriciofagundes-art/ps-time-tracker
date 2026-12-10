@@ -81,6 +81,19 @@ The demo and automated tests share the development panel markup, CSS and control
 
 The owner reported difficulty resizing the pop-up. Inspection found that the disposable demo panel did not receive the development panel's size hints. The demo now uses the same panel sizing configuration with its own entrypoint, and the content scrolls within a viewport-height container. A generated demo manifest had all four size declarations identical to the development manifest. Adobe's CLI validated both manifests against Photoshop 27.11.2. The 43 local tests passed. Dragging and scrolling with a pointer were not exercised in this follow-up. See the [Portuguese resize instructions](pt-BR/TESTE-DO-PAINEL.md#ajustar-o-tamanho-do-painel).
 
+## v0.5.2 automatic history and resize follow-up
+
+The panel now renders the total read from document XMP before the user opts in, with millisecond precision and no clock start or metadata write. A new host regression compares the displayed milliseconds to the exact recorded session after a Photoshop save and reopen. The demo accepts an earlier synthetic run ID to start with a byte-identical PSD copy. Its isolated recovery cache belongs to the original run. Both panel entrypoints request the native corner resize gripper using the documented Photoshop core API.
+
+| Scenario | Observed | Result |
+| --- | --- | --- |
+| `node --test` | 45 tests passed, including exact read-only preview under a document switch and the resize gripper call scoped to this panel. | PASS |
+| `prepare-timer-run.ps1 -Panel -FromRun ...` | A prior harness PSD and the prepared copy had identical SHA-256 hashes. | PASS |
+| Adobe CLI manifest validation | Photoshop 27.11.2 accepted the development manifest. | PASS |
+| Photoshop re-open, resize grip and physical drag | The fixture preflight found a document outside the new run. The runner refused to proceed. No document was saved or closed by the test. The new native acceptance scenario remains pending. | BLOCKED |
+
+[Adobe Photoshop core resize API](https://github.com/AdobeDocs/uxp-photoshop/blob/main/src/pages/ps-reference/media/photoshopcore.md#suppressresizegripper)
+
 ## Resume
 
 1. Use the [Windows integration protocol](LOCAL_TESTING.md) to repeat v0.1 on the same or another authorized host. Preserve only sanitized results in Git. Raw marker logs and synthetic PSDs stay under ignored run directories.

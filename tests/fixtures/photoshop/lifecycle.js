@@ -1,5 +1,5 @@
 const { action, app } = require("photoshop");
-const { assertEmpty, samePath } = require("./safety.js");
+const { samePath } = require("./safety.js");
 
 const observedEvents = ["open", "close", "select"];
 const fixtureLabels = ["a", "b"];
@@ -50,7 +50,10 @@ function makeLifecycleProbe(config, emit) {
 
   async function start(request) {
     if (watching) throw new Error("The fixture observer is already active.");
-    assertEmpty(app);
+    if (app.documents.length !== 0) {
+      emit({ phase: "watching", request, safe: false, count: app.documents.length, open: [] });
+      return;
+    }
     recorded.length = 0;
     known.clear();
     await action.addNotificationListener(observedEvents, record);

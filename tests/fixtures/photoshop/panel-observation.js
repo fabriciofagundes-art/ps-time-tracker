@@ -6,6 +6,7 @@ const { assertEmpty } = require("./safety.js");
 
 function makePanelObservation(lifecycle) {
   let panel;
+  let firstElapsedMs;
   const prefix = require("./config.js").runId + ".";
   const cache = {
     getItem: (key) => window.localStorage.getItem(prefix + key),
@@ -70,6 +71,7 @@ function makePanelObservation(lifecycle) {
     await click("stop", () => visible("setup"));
     const data = JSON.parse((await host(id).read()).text);
     check(data.sessions.length === 1 && data.sessions[0].elapsedMs > 0 && !target(id).saved, "Expected one pending timed session.");
+    firstElapsedMs = data.sessions[0].elapsedMs;
     await save(id);
     await until(() => el("storage").textContent === "Histórico salvo no PSD.", "saved");
     await click("options", () => visible("settings"));
@@ -83,7 +85,12 @@ function makePanelObservation(lifecycle) {
   async function panelNext() {
     const id = photoshop.app.activeDocument.id;
     target(id);
-    await until(() => visible("welcome"), "reopen");
+    await until(() => visible("history-summary") && el("storage").textContent === "Histórico salvo no PSD.", "automatic saved history");
+    const parts = /^(\d+):(\d{2}):(\d{2}),(\d{3})$/.exec(el("history").textContent);
+    check(parts && ((Number(parts[1]) * 60 + Number(parts[2])) * 60 + Number(parts[3])) * 1000
+      + Number(parts[4]) === firstElapsedMs, "Automatic preview lost recorded milliseconds.");
+    check(visible("welcome") && !visible("transport") && !visible("recovery") && target(id).saved,
+      "Reading saved time started tracking, offered recovery or modified the file.");
     await click("inspect", () => visible("setup"));
     await click("start", () => visible("transport"));
     await wait(120);
@@ -91,12 +98,12 @@ function makePanelObservation(lifecycle) {
     const data = JSON.parse((await host(id).read()).text);
     check(data.sessions.length === 2 && data.artists.length === 1 && data.stages.length === 1, "Reopened selection differs.");
     await close(id);
-    return { reusedArtistAndStage: true, discardedPendingEdit: true };
+    return { autoDisplayedMs: firstElapsedMs, reusedArtistAndStage: true, discardedPendingEdit: true };
   }
   async function panelRecover() {
     const id = photoshop.app.activeDocument.id;
     target(id);
-    await until(() => visible("welcome"), "reopen after reload");
+    await until(() => visible("history-summary"), "automatic saved history after reload");
     check(cache.getItem("pstt.default-mode.v1") === "document", "Stored setting unavailable after reload.");
     await click("options", () => visible("settings"));
     check(el("default-mode").value === "document", "Default mode did not survive reload.");

@@ -1,6 +1,9 @@
 # Prepare a startup-loaded development harness and terminal-generated fixtures.
 [CmdletBinding()]
-param([switch]$Panel)
+param(
+    [switch]$Panel,
+    [ValidatePattern('^run-[0-9a-f]{32}$')][string]$FromRun
+)
 
 $ErrorActionPreference = 'Stop'
 $run = & (Join-Path $PSScriptRoot 'prepare-xmp-run.ps1') | ConvertFrom-Json
@@ -35,6 +38,8 @@ $manifest.host.data = @{ loadEvent = 'startup' }
 
 $config = [pscustomobject]@{ runId = $run.runId; fixtures = $run.fixtures; timer = $true } | ConvertTo-Json -Compress
 [IO.File]::WriteAllText((Join-Path $plugin 'config.js'), "module.exports = $config;")
-& node (Join-Path $repo 'tests/fixtures/write-timer-psds.cjs') $run.runId
+$generatorArgs = @($run.runId)
+if ($FromRun) { $generatorArgs += $FromRun }
+& node (Join-Path $repo 'tests/fixtures/write-timer-psds.cjs') @generatorArgs
 if ($LASTEXITCODE -ne 0) { throw 'Could not generate disposable PSDs.' }
 $run | ConvertTo-Json -Compress

@@ -40,7 +40,7 @@ test("the probe reports the host and count without reading document identities",
           entrypoints: { setup: (entries) => { entrypoints = entries; } }
         };
       }
-      if (name === "./panel.js") return { mountPanel: () => ({}) };
+      if (name === "./panel.js") return { mountPanel: () => ({}), showResizeGripper: () => {} };
       assert.equal(name, "photoshop");
       return { app: { documents } };
     },
