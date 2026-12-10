@@ -117,6 +117,14 @@ For hands-on practice, replace `-Panel` with `-Demo`. This opens fixture A and l
 
 The development plugin uses the product XMP namespace and appears under **Plugins → PS Time Tracker Dev**. Its connection probe is now under **Configurações**. Use the guarded demo for practice.
 
+### Measuring the floating panel
+
+After the desktop is available in an authorized synthetic session, start the guarded demo. Use the run ID in the unload command to measure the panel's scroll viewport before and after a native mouse drag:
+
+    node scripts/read-uxp-logs.cjs 27.11.2 run-… --panel-layout
+
+Keep the demo panel visible for both measurements. Drag a native border or corner and compare the `width` and `height` markers. A changed viewport verifies native resizing in that workspace. A successful gripper request confirms only that the API accepted the request.
+
 ## Test tiers
 - Unit: pure JS logic, deterministic clock and fake storage adapters. Run without Photoshop; record command/exit code.
 - Host integration: real UXP/Photoshop with synthetic files and explicit safety checks. A mock is not an integration pass.

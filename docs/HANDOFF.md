@@ -94,6 +94,10 @@ The panel now renders the total read from document XMP before the user opts in, 
 
 [Adobe Photoshop core resize API](https://github.com/AdobeDocs/uxp-photoshop/blob/main/src/pages/ps-reference/media/photoshopcore.md#suppressresizegripper)
 
+## Floating-panel resize reproduction
+
+The owner's screenshot shows the development panel floating and its scroll viewport active, with no visible resize grip. Two isolated Photoshop 27.11.2 preflights reported an open document. The host accepted the fixture panel's gripper request, and the harness unloaded itself before editing any document. The new `--panel-layout` diagnostic reports viewport width and height to verify the effect of a real pointer drag. After a restart, the empty-session check passed and a 32 × 32 fixture opened. An unrelated update dialog blocked the first measurement. After the owner dismissed it, the UXP reload and two window activation attempts timed out. A drag begun while the dialog was blocking did not change the visible bounds and is inconclusive. Native resize remains unverified.
+
 ## Resume
 
 1. Use the [Windows integration protocol](LOCAL_TESTING.md) to repeat v0.1 on the same or another authorized host. Preserve only sanitized results in Git. Raw marker logs and synthetic PSDs stay under ignored run directories.

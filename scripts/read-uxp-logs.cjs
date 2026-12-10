@@ -20,6 +20,7 @@ async function readLogs(version, runId, command) {
   };
   const timerOperations = {
     "--panel-cleanup": "panelCleanup",
+    "--panel-layout": "panelLayout",
     "--panel-keep": "panelKeep",
     "--panel-connect": "panelConnect",
     "--panel-first": "panelFirst",

@@ -52,6 +52,12 @@ function makePanelObservation(lifecycle) {
     panel = mountPanel({ photoshop, xmp, cache, requireDocument: target, synthetic: true });
     return { empty: !visible("welcome") };
   }
+  function panelLayout() {
+    const state = lifecycle.fixtureSnapshot();
+    check(state.safe, "Panel layout test requires the dedicated synthetic session.");
+    const bounds = el("panel-scroll").getBoundingClientRect();
+    return { width: Math.round(bounds.width), height: Math.round(bounds.height) };
+  }
   async function panelFirst() {
     const id = photoshop.app.activeDocument.id;
     target(id);
@@ -142,6 +148,6 @@ function makePanelObservation(lifecycle) {
     cache.removeItem("pstt.remembered-artist.v1");
     return { openDocuments: 0 };
   }
-  return { panelConnect, panelFirst, panelNext, panelRecover, panelKeep, panelCleanup };
+  return { panelConnect, panelLayout, panelFirst, panelNext, panelRecover, panelKeep, panelCleanup };
 }
 module.exports = { makePanelObservation };
