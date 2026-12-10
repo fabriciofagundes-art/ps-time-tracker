@@ -5,7 +5,7 @@ const { connectPhotoshopTimer } = require("./host/photoshop-timer.js");
 const { createWorkLogXmp } = require("./storage/work-log-xmp.js");
 const { openWorkLogStore } = require("./storage/work-log-store.js");
 
-const modes = new Map([["free", "Livre"], ["photoshop", "Photoshop em primeiro plano"], ["document", "Documento ativo"]]);
+const modes = new Map([["free", "Contínuo"], ["photoshop", "Janela ativa"], ["document", "Documento ativo"]]);
 const states = { active: "Contando tempo", "manual-paused": "Pausa manual", "auto-paused": "Pausa automática" };
 function clock(ms, exact = false) {
   const seconds = Math.floor(ms / 1000);
@@ -24,11 +24,11 @@ function lastStage(data, artistId) {
 }
 
 function stagePolicy(mode, idle, autoResume) {
-  if (!modes.has(mode)) throw new Error("Escolha um modo de acompanhamento.");
+  if (!modes.has(mode)) throw new Error("Escolha um modo de registro.");
   const text = idle.trim();
-  const seconds = mode !== "free" && text ? Number(text) : null;
-  if (seconds !== null && (!/^\d+$/.test(text) || !Number.isSafeInteger(seconds) || seconds <= 0)) {
-    throw new Error("Informe a inatividade em segundos inteiros maiores que zero.");
+  const seconds = text ? Math.round(Number(text.replace(",", ".")) * 60) : null;
+  if (seconds !== null && (!/^\d+(?:[.,]\d+)?$/.test(text) || !Number.isSafeInteger(seconds) || seconds <= 0)) {
+    throw new Error("Informe um número de minutos positivo, equivalente a pelo menos um segundo.");
   }
   return { mode, idleAfterSeconds: seconds, autoResumeAfterIdle: seconds !== null && autoResume };
 }
@@ -67,6 +67,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     remembered = JSON.parse(storedArtist);
     profiles.importArtist(remembered);
   }
+  let adapter;
   let tracker;
   let tracking;
   let shownId;
@@ -105,9 +106,10 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     show("stage-fields", !stage);
     const policy = stage?.policy ?? { mode };
     byId("mode").selectedIndex = [...modes.keys()].indexOf(policy.mode);
-    byId("idle").value = policy.idleAfterSeconds == null ? "" : String(policy.idleAfterSeconds);
+    const enabled = policy.idleAfterSeconds != null;
+    byId("enable-idle").checked = enabled;
+    byId("idle").value = enabled ? String(Number((policy.idleAfterSeconds / 60).toFixed(6))).replace(".", ",") : "5";
     byId("auto-resume").checked = policy.autoResumeAfterIdle === true;
-    show("idle-fields", policy.mode !== "free");
   }
   function artistFields() {
     const artist = artistChoice();
@@ -190,9 +192,10 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     show("setup", setup);
     show("transport", !!tracking);
     show("pause", !!tracking && timer.state !== "manual-paused");
-    show("resume", !!tracking && timer.state === "manual-paused");
+    show("resume", !!tracking && (timer.state === "manual-paused" || timer.pauseReasons.includes("inactive")));
     show("retry", !!entry?.needsRetry || (!!entry?.written && !tracking && entry.store.status === "pending-save"));
     if (setup && formEntry !== entry) populate(entry);
+    if (setup) show("idle-fields", byId("enable-idle").checked);
     const doc = id == null ? null : target(id);
     say("doc-title", doc?.name ?? "Tempo de trabalho");
     show("elapsed", !!tracking);
@@ -207,6 +210,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     if (entry) activity = reviewing ? "Escolha o histórico para continuar." : "Escolha o artista e a etapa da sessão.";
     if (tracking) {
       activity = states[timer.state] + " · " + tracking.attribution;
+      if (timer.pauseReasons.includes("inactive")) activity += " · Pausado por inatividade.";
       if (activeId !== id) activity += " · O cronômetro pertence ao documento indicado acima.";
       if (timer.pauseReasons?.includes("foreground-unconfirmed")) activity += " · Aguardando confirmação de foco.";
     }
@@ -257,17 +261,24 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     skipped.delete(id);
   }
 
-  async function start(entry) {
+  async function start(entry, fromPanelClick) {
     const name = byId("stage-name").value.trim();
     const chosenStage = stageChoice();
     if (!chosenStage && !name) throw new Error("Digite o nome da etapa para iniciar.");
-    if (!tracker) tracker = createSessionTracker(await connectPhotoshopTimer(photoshop));
+    if (!tracker) {
+      adapter = await connectPhotoshopTimer(photoshop, { initialForeground: fromPanelClick ? true : null });
+      tracker = createSessionTracker(adapter);
+    } else if (fromPanelClick) {
+      adapter.confirmForeground();
+    }
     if (active() !== entry.id) throw new Error("Selecione novamente o documento para iniciar.");
     target(entry.id);
     const work = createWorkLog({ documentId: entry.documentId, profiles, storedText: JSON.stringify(entry.work.snapshot()) });
     const artist = artistChoice() ?? profiles.create(byId("artist-name").value.trim() || null);
     work.addArtist(artist.id);
-    const policy = stagePolicy(byId("mode").value, byId("idle").value, byId("auto-resume").checked);
+    const idle = byId("enable-idle").checked ? byId("idle").value.trim() : "";
+    if (byId("enable-idle").checked && !idle) throw new Error("Informe após quantos minutos deseja pausar.");
+    const policy = stagePolicy(byId("mode").value, idle, byId("auto-resume").checked);
     const stage = chosenStage ?? work.addStage(name, policy);
     if (chosenStage) work.updateStagePolicy(stage.id, policy);
     await tracker.start({ workLog: work, hostDocumentId: entry.id, artistId: artist.id, stageId: stage.id });
@@ -300,7 +311,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
       await write(entry);
     },
     keep(id, entry) { entry.store.discardRecovery(); },
-    start(id, entry) { return start(entry); },
+    start(id, entry, event) { return start(entry, event?.isTrusted === true); },
     pause() { tracker.pause(); },
     resume() { tracker.resume(); },
     async stop(id, entry) {
@@ -312,7 +323,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     retry(id, entry) { return entry.needsRetry ? write(entry) : entry.store.confirmSaved(); }
   };
   for (const [button, action] of Object.entries(actions)) {
-    byId(button).addEventListener("click", async () => {
+    byId(button).addEventListener("click", async (event) => {
       if (busy || disposed) return;
       const id = shownId;
       const liveId = tracking?.id ?? active();
@@ -324,17 +335,16 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
       say("error", "");
       try {
         target(id);
-        await action(id, entries.get(id));
+        await action(id, entries.get(id), event);
       } catch (error) {
-        say("error", error.message.includes("idle notification threshold")
-          ? "O intervalo de inatividade difere do informado pelo Photoshop. Ajuste os segundos ou deixe o campo vazio." : error.message);
+        say("error", error.message);
       }
       finally { busy = false; complete(); refresh(); }
     });
   }
   byId("artist").addEventListener("change", artistFields);
   byId("stage").addEventListener("change", stageFields);
-  byId("mode").addEventListener("change", () => show("idle-fields", byId("mode").value !== "free"));
+  byId("enable-idle").addEventListener("change", () => show("idle-fields", byId("enable-idle").checked));
   byId("forget").addEventListener("click", () => {
     try {
       cache.removeItem(artistKey);

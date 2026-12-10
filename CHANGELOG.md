@@ -46,4 +46,8 @@
 - Request the host's native resize gripper on the development and demo panels.
 - Let a new demo use a verified copy of a previously saved synthetic PSD.
 
+## Unreleased — v0.5.3 recording modes
+- Rename the three panel choices and add an optional idle pause in minutes to each one.
+- Keep the stored policy format compatible with earlier PSDs and expose Resume after an idle pause.
+
 No installable release yet.

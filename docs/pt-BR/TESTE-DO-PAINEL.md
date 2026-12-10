@@ -7,10 +7,11 @@ Use a sessão de teste com o Photoshop 27.11.2 e o UXP Developer Tool abertos. S
        .\scripts\test-timer-host.ps1 -PhotoshopVersion 27.11.2 -Demo
 
 2. No menu **Plugins**, abra **PS Time Tracker Host Test → PS Time Tracker - Teste pratico**. Clique em **Agora não** para experimentar a recusa. O arquivo deve continuar sem alterações.
-3. Clique em **Acompanhar documento**. Use um pseudônimo ou deixe o nome em branco. Digite **Esboço** como nome da etapa e escolha **Livre**. Clique em **Iniciar sessão**.
+3. Clique em **Acompanhar documento**. Use um pseudônimo ou deixe o nome em branco. Digite **Esboço** como nome da etapa e escolha **Contínuo** em **Modo de registro**. Clique em **Iniciar sessão**.
 4. Espere alguns segundos. Clique em **Pausar**, aguarde e confira se o tempo parou. Clique em **Retomar**, espere mais um pouco e clique em **Encerrar sessão**. O tempo encerrado aparece em **Histórico**.
 5. Salve o PSD de teste com **Ctrl+S**. O painel deve mostrar **Histórico salvo no PSD**. Antes de salvar, o histórico pode estar no documento aberto e na cópia local de recuperação. Feche e reabra **o mesmo PSD** para conferir. O painel mostra **Tempo registrado** automaticamente, com três casas decimais. **Recuperação disponível** aparece quando existe uma cópia local mais recente do que a versão do PSD.
-6. Em **Configurações**, você pode mudar o modo inicial das próximas etapas. O modo **Livre** conta mesmo com outra janela ativa. Nos modos **Photoshop em primeiro plano** e **Documento ativo**, a contagem depende da confirmação de foco pelo Photoshop.
+6. Para comparar os modos, encerre a sessão antes de escolher outro. Em **Contínuo**, o tempo continua ao trocar para o navegador. Em **Janela ativa**, o contador pausa ao trocar de aplicativo ou minimizar o Photoshop e retoma ao voltar. Em **Documento ativo**, selecionar outro PSD também pausa a sessão e voltar ao PSD original a retoma. Em **Configurações**, você pode escolher o modo de registro para novas etapas.
+7. Para testar **Pausar por inatividade**, marque a opção em qualquer modo e digite **1**. Inicie a sessão e deixe o Photoshop em primeiro plano por um minuto sem interagir. O painel deve indicar **Pausado por inatividade**. Se marcou **Retomar ao voltar à atividade**, volte a interagir com o Photoshop. Caso contrário, clique em **Retomar**. Uma pausa feita com o botão **Pausar** sempre exige retomada manual.
 
 ## Ajustar o tamanho do painel
 

@@ -103,9 +103,9 @@ test("when idle auto-resume is off, an explicit resume is still required after a
   assert.equal(timer.snapshot().elapsedMs, 3_000);
 });
 
-test("Free counts across focus, document and Photoshop idle changes but excludes sleep", () => {
+test("Continuous without optional idle pause counts across focus and document changes but excludes sleep", () => {
   const { timer, at } = fixture();
-  timer.start({ documentId: 7, mode: "free", idleAfterSeconds: 2 });
+  timer.start({ documentId: 7, mode: "free" });
   at(2_000);
   const workingElsewhere = timer.updateContext({ idle: true, foreground: false, activeDocumentId: 9 });
   assert.equal(workingElsewhere.state, "active");

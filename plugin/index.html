@@ -35,11 +35,13 @@
         <label for="stage">Etapa</label>
         <select id="stage"></select>
         <div id="stage-fields"><label for="stage-name">Nome da nova etapa</label><input id="stage-name" type="text" placeholder="Ex. Esboço"></div>
-        <label for="mode">Modo da etapa</label>
-        <select id="mode"><option value="free">Livre</option><option value="photoshop">Photoshop em primeiro plano</option><option value="document">Documento ativo</option></select>
+        <label for="mode">Modo de registro</label>
+        <select id="mode"><option value="free">Contínuo</option><option value="photoshop">Janela ativa</option><option value="document">Documento ativo</option></select>
+        <label><input type="checkbox" id="enable-idle"> Pausar por inatividade</label>
         <div id="idle-fields">
-          <label for="idle">Pausar por inatividade após (segundos, opcional)</label>
-          <input id="idle" type="text" placeholder="Desativado">
+          <label for="idle">Minutos sem atividade no Photoshop</label>
+          <input id="idle" type="text" inputmode="decimal" placeholder="Ex. 5">
+          <p>A detecção funciona enquanto o Photoshop está em primeiro plano.</p>
           <label><input type="checkbox" id="auto-resume"> Retomar ao voltar à atividade</label>
         </div>
         <p>O artista, a etapa e o tempo acompanham o PSD quando você o salva.</p>
@@ -54,9 +56,9 @@
       <p id="error" role="alert"></p>
       <div class="footer"><sp-button id="options">Configurações</sp-button></div>
       <section id="settings">
-        <label for="default-mode">Modo para novas etapas</label>
+        <label for="default-mode">Modo de registro para novas etapas</label>
         <select id="default-mode">
-          <option value="free">Livre</option><option value="photoshop">Photoshop em primeiro plano</option><option value="document">Documento ativo</option>
+          <option value="free">Contínuo</option><option value="photoshop">Janela ativa</option><option value="document">Documento ativo</option>
         </select>
         <sp-button id="save-settings">Aplicar configuração</sp-button>
         <sp-button id="forget">Esquecer artista lembrado</sp-button>

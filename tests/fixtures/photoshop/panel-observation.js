@@ -68,6 +68,10 @@ function makePanelObservation(lifecycle) {
     await click("options", () => visible("settings"));
     el("default-mode").selectedIndex = 0;
     await click("save-settings", () => !visible("settings"));
+    check(!el("enable-idle").checked, "Inactivity should default to off.");
+    el("enable-idle").checked = true;
+    await until(() => visible("idle-fields"), "inactivity options in Continuous mode");
+    el("idle").value = "1";
     el("artist-name").value = "Synthetic panel artist";
     el("stage-name").value = "Layout";
     await click("start", () => visible("transport"));
@@ -77,6 +81,7 @@ function makePanelObservation(lifecycle) {
     await click("stop", () => visible("setup"));
     const data = JSON.parse((await host(id).read()).text);
     check(data.sessions.length === 1 && data.sessions[0].elapsedMs > 0 && !target(id).saved, "Expected one pending timed session.");
+    check(data.stages[0].policy.idleAfterSeconds === 60, "Expected one minute saved as 60 seconds.");
     firstElapsedMs = data.sessions[0].elapsedMs;
     await save(id);
     await until(() => el("storage").textContent === "Histórico salvo no PSD.", "saved");
@@ -98,13 +103,26 @@ function makePanelObservation(lifecycle) {
     check(visible("welcome") && !visible("transport") && !visible("recovery") && target(id).saved,
       "Reading saved time started tracking, offered recovery or modified the file.");
     await click("inspect", () => visible("setup"));
+    check(el("enable-idle").checked && el("idle").value === "1", "Expected one minute on reopen.");
+    const originalThreshold = await photoshop.core.getUserIdleTime();
+    el("idle").value = "0,05";
     await click("start", () => visible("transport"));
-    await wait(120);
+    check(await photoshop.core.getUserIdleTime() === 3, "Expected three seconds for 0.05 minutes.");
+    await wait(4500);
+    panel.refresh();
+    const observedIdle = el("activity").textContent.includes("Pausado por inatividade");
+    if (observedIdle) {
+      const elapsed = el("elapsed").textContent;
+      await wait(300);
+      panel.refresh();
+      check(el("elapsed").textContent === elapsed && visible("resume"), "Idle pause did not freeze the timer or expose Resume.");
+    }
     await click("stop", () => visible("setup"));
     const data = JSON.parse((await host(id).read()).text);
+    check(await photoshop.core.getUserIdleTime() === originalThreshold, "Idle threshold was not restored.");
     check(data.sessions.length === 2 && data.artists.length === 1 && data.stages.length === 1, "Reopened selection differs.");
     await close(id);
-    return { autoDisplayedMs: firstElapsedMs, reusedArtistAndStage: true, discardedPendingEdit: true };
+    return { autoDisplayedMs: firstElapsedMs, observedIdle, idleThresholdRestored: true, reusedArtistAndStage: true, discardedPendingEdit: true };
   }
   async function panelRecover() {
     const id = photoshop.app.activeDocument.id;

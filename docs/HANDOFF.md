@@ -98,6 +98,21 @@ The panel now renders the total read from document XMP before the user opts in, 
 
 The owner's screenshot shows the development panel floating and its scroll viewport active, with no visible resize grip. Two isolated Photoshop 27.11.2 preflights reported an open document. The host accepted the fixture panel's gripper request, and the harness unloaded itself before editing any document. The new `--panel-layout` diagnostic reports viewport width and height to verify the effect of a real pointer drag. After a restart, the empty-session check passed and a 32 × 32 fixture opened. An unrelated update dialog blocked the first measurement. After the owner dismissed it, the UXP reload and two window activation attempts timed out. A drag begun while the dialog was blocking did not change the visible bounds and is inconclusive. Native resize remains unverified.
 
+## v0.5.3 recording modes
+
+The panel uses **Modo de registro** with **Contínuo**, **Janela ativa** and **Documento ativo**. Each mode offers an optional idle pause in minutes. Stored mode IDs and second-based thresholds remain compatible with existing PSDs. Adobe reports idle while Photoshop is in the foreground. The plugin does not monitor input in other applications.
+
+| Scenario | Observed | Result |
+| --- | --- | --- |
+| Local suite, Windows | 50 tests passed. All three modes accept a selected threshold. Tests cover focus changes, document attribution, idle pause, manual pause precedence and cleanup. | PASS |
+| Photoshop 27.11.2, synthetic panel save and reopen | One minute in Continuous mode was saved as 60 seconds and reopened as one minute. The panel displayed the exact 364 ms recorded in the first session before opting back in. | PASS |
+| Photoshop 27.11.2, native idle | The host accepted 0.05 minutes as three seconds, emitted an idle notification, and the elapsed display stayed frozen with Resume available. The original notification threshold was restored at stop. | PASS |
+| Photoshop 27.11.2, two synthetic documents | Switching to B paused the Document timer for A. Returning to A cleared the document restriction. Foreground was still unconfirmed, so this run did not demonstrate resumed counting. Cleanup reported zero documents. | PARTIAL |
+| Development panel load after restarting Photoshop 27.11.2 | After the guarded probe verified an empty session, the Adobe CLI validated and loaded the development manifest. The plugin reported both load and panel show with zero documents and UXP 9.4.1. The temporary probe was unloaded. | PASS |
+| Physical minimization and return, external activity, physical checkbox click and floating resize | The automated panel test drives the form through UXP. Native pointer and minimization checks remain open. | NOT VERIFIED |
+
+Early runs found that the synthetic UXP checkbox click did not expose the options and constructing a synthetic change event failed. The panel refresh now also reads the checkbox state. The harness sets that state through the DOM and checks the visible controls and the resulting PSD policy.
+
 ## Resume
 
 1. Use the [Windows integration protocol](LOCAL_TESTING.md) to repeat v0.1 on the same or another authorized host. Preserve only sanitized results in Git. Raw marker logs and synthetic PSDs stay under ignored run directories.

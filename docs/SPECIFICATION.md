@@ -18,11 +18,12 @@ Record the creative process without requiring billing or online services. Suppor
 Artists use local profiles, with stable identifiers independent of display names. Stages are shared by the document, but sessions are associated with exactly one artist and one stage. A user may return to any stage. Sequential transfer between machines is required; concurrent edits of separate PSD copies and history merging are deferred.
 
 ## Tracking policy
-Each stage can have a configurable tracking mode:
-- Free: count even while another application is active (research, planning); manual pauses remain available.
-- Photoshop: count only while Photoshop is foreground/active.
-- Document: count only while the corresponding document and Photoshop are active.
-Automatic inactivity pause is optional, with customizable threshold, and automatic resume is optional. A manual pause must never be overridden by auto-resume. In free mode, system-wide inactivity detection is not assumed available through UXP; do not silently treat absence of Photoshop edits as absence of work. Validate foreground and idle notifications in the host. Decide exact grace-period accounting and default settings during prototyping. Stop or checkpoint on document/app shutdown; never count time while the host is closed.
+The panel calls the stage setting **Modo de registro**.
+- **Contínuo** counts across application and document switches until the session is paused or ended.
+- **Janela ativa** pauses when Photoshop loses foreground (including minimization) and resumes when Photoshop returns, regardless of the selected document.
+- **Documento ativo** also pauses when another document is selected and resumes when the original document is active again. The session stays assigned to its original document, artist and stage.
+
+Every mode offers an optional idle pause in minutes and optional resume on activity. New stages have idle pause off. Count the grace period and exclude time spent paused. Manual pause always requires explicit resume. Photoshop provides foreground idle notifications. Continuous mode can count research outside Photoshop without monitoring the other application. Stop or checkpoint on document/app shutdown; never count time while the host is closed.
 
 ## Optional financial tracking
 Enable or disable per document; when disabled hide financial UI and omit financial fields from new records and reports. Rates may default from local settings, with artist/document overrides. Support BRL and USD without implicit currency conversion. Preserve historical rate/currency for billed sessions if billing is enabled; rate change behavior requires validation. Do not sum mixed currencies into a single amount. Disabling billing is not the same as removing previously embedded financial data: provide explicit removal.

@@ -11,10 +11,12 @@ function photoshopFixture() {
     async addNotificationListener(events, handler) { documentHandlers.add(handler); },
     async removeNotificationListener(events, handler) { documentHandlers.delete(handler); }
   };
+  let threshold = 3;
   const core = {
     async addNotificationListener(group, events, handler) { coreHandlers.set(group, handler); },
     async removeNotificationListener(group) { coreHandlers.delete(group); },
-    async getUserIdleTime() { return 3; }
+    async getUserIdleTime() { return threshold; },
+    async setUserIdleTime(seconds) { threshold = seconds; }
   };
   const eventTarget = {
     addEventListener(name, handler) { windowHandlers.set(name, handler); },
@@ -77,8 +79,6 @@ test("adapter verifies an opt-in idle threshold and consumes Photoshop's idle-en
   const f = photoshopFixture();
   const timer = await f.connect();
   f.focus(true);
-  await assert.rejects(timer.start({ documentId: 1, mode: "photoshop", idleAfterSeconds: 5 }), /threshold/);
-  assert.equal(timer.snapshot().state, "idle");
   await timer.start({ documentId: 1, mode: "photoshop", idleAfterSeconds: 3, autoResumeAfterIdle: true });
   f.at(3_000);
   f.idle(false);
@@ -91,12 +91,70 @@ test("adapter verifies an opt-in idle threshold and consumes Photoshop's idle-en
   await timer.disconnect();
 });
 
+for (const mode of ["free", "photoshop", "document"]) {
+  test(mode + " applies a chosen minute, pauses, resumes and restores the host threshold", async () => {
+    const f = photoshopFixture();
+    const timer = await f.connect();
+    f.focus(true);
+    await timer.start({ documentId: 1, mode, idleAfterSeconds: 60, autoResumeAfterIdle: true });
+    assert.equal(await f.core.getUserIdleTime(), 60);
+    f.at(60_000);
+    f.idle(false);
+    f.at(70_000);
+    assert.deepEqual(timer.snapshot().pauseReasons, ["inactive"]);
+    assert.equal(timer.snapshot().elapsedMs, 60_000);
+    f.focus(false);
+    f.idle(false);
+    f.at(80_000);
+    assert.equal(timer.snapshot().elapsedMs, mode === "free" ? 70_000 : 60_000);
+    f.focus(true);
+    f.idle(true);
+    assert.equal(timer.snapshot().state, "active");
+    timer.stop();
+    await timer.start({ documentId: 1, mode });
+    assert.equal(await f.core.getUserIdleTime(), 3);
+    await timer.disconnect();
+  });
+}
+
+test("closing the target restores its idle threshold and preserves later external changes", async () => {
+  const f = photoshopFixture();
+  const timer = await f.connect();
+  await timer.start({ documentId: 1, mode: "free", idleAfterSeconds: 60 });
+  f.notifyDoc("close", { documentID: 1 });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(await f.core.getUserIdleTime(), 3);
+  await timer.start({ documentId: 2, mode: "free", idleAfterSeconds: 120 });
+  await f.core.setUserIdleTime(8);
+  await timer.disconnect();
+  assert.equal(await f.core.getUserIdleTime(), 8);
+});
+
+test("a target closed during idle configuration rolls back before another session starts", async () => {
+  const f = photoshopFixture();
+  const timer = await f.connect();
+  const set = f.core.setUserIdleTime;
+  f.core.setUserIdleTime = async (seconds) => {
+    await set(seconds);
+    if (seconds === 60) {
+      f.app.documents.shift();
+      f.app.activeDocument = { id: 2 };
+    }
+  };
+  await assert.rejects(timer.start({ documentId: 1, mode: "free", idleAfterSeconds: 60 }), /must be open/);
+  assert.equal(timer.snapshot().state, "idle");
+  assert.equal(await f.core.getUserIdleTime(), 3);
+  await timer.start({ documentId: 2, mode: "free" });
+  await timer.disconnect();
+});
+
 test("an asynchronous host start cannot override a later stop", async () => {
   const f = photoshopFixture();
   let resolveIdle;
   f.core.getUserIdleTime = () => new Promise((resolve) => { resolveIdle = resolve; });
   const timer = await f.connect();
   const starting = timer.start({ documentId: 1, mode: "photoshop", idleAfterSeconds: 3 });
+  await new Promise((resolve) => setImmediate(resolve));
   timer.stop();
   resolveIdle(3);
   await assert.rejects(starting, /cancelled/);

@@ -41,9 +41,9 @@ function createTimer(now) {
       if (session.mode === "document" && context.activeDocumentId !== session.documentId) {
         reasons.push("document-inactive");
       }
-      if (session.idleAfterSeconds !== null && (context.idle || session.idleResumeRequired)) {
-        reasons.push("inactive");
-      }
+    }
+    if (session.idleAfterSeconds !== null && (context.idle || session.idleResumeRequired)) {
+      reasons.push("inactive");
     }
     return reasons;
   }
@@ -85,11 +85,10 @@ function createTimer(now) {
     if (!isDocumentId(documentId)) throw new TypeError("Invalid Photoshop document ID.");
     const { mode, idleAfterSeconds, autoResumeAfterIdle } = readTrackingPolicy(policy);
     return transition(() => {
-      const idleEnabled = mode !== "free" && idleAfterSeconds !== null;
       session = {
         documentId, mode, autoResumeAfterIdle,
-        idleAfterSeconds: idleEnabled ? idleAfterSeconds : null,
-        idleResumeRequired: idleEnabled && context.idle && !autoResumeAfterIdle,
+        idleAfterSeconds,
+        idleResumeRequired: idleAfterSeconds !== null && context.idle && !autoResumeAfterIdle,
         manuallyPaused: false, activeSince: null, elapsedMs: 0, stopReason: null
       };
     });

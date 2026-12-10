@@ -13,11 +13,14 @@ test("artist selection prefers that artist's latest available stage", () => {
   assert.equal(lastStage({ stages: [], sessions: [] }, "new"), undefined);
 });
 
-test("stage settings accept positive integer seconds and ignore Photoshop idle in Free", () => {
-  assert.deepEqual(stagePolicy("document", " 12 ", true), { mode: "document", idleAfterSeconds: 12, autoResumeAfterIdle: true });
-  assert.deepEqual(stagePolicy("free", "5", true), { mode: "free", idleAfterSeconds: null, autoResumeAfterIdle: false });
-  assert.deepEqual(stagePolicy("photoshop", "", true), { mode: "photoshop", idleAfterSeconds: null, autoResumeAfterIdle: false });
-  for (const invalid of ["0", "-1", "1.5", "3e2"]) assert.throws(() => stagePolicy("document", invalid, false));
+test("all recording modes use optional minutes while work logs retain seconds", () => {
+  for (const mode of ["free", "photoshop", "document"]) {
+    assert.deepEqual(stagePolicy(mode, " 2 ", true), { mode, idleAfterSeconds: 120, autoResumeAfterIdle: true });
+    assert.deepEqual(stagePolicy(mode, "", true), { mode, idleAfterSeconds: null, autoResumeAfterIdle: false });
+    assert.equal(stagePolicy(mode, "0,5", false).idleAfterSeconds, 30);
+    assert.equal(stagePolicy(mode, "0,016667", false).idleAfterSeconds, 1);
+  }
+  for (const invalid of ["0", "-1", "0.001", "3e2", "NaN"]) assert.throws(() => stagePolicy("document", invalid, false));
   assert.throws(() => stagePolicy("unknown", "", false));
 });
 
