@@ -102,6 +102,11 @@ async function connectPhotoshopTimer({ app, action, core }, { eventTarget = glob
   function onPanelInput(event) {
     if (!connected || event?.isTrusted === false) return;
     lastPanelInput = now();
+    // Real input inside our panel proves the restored panel is interactive.
+    if (event?.isTrusted === true) {
+      minimized = false;
+      foreground = true;
+    }
     refresh();
   }
 
@@ -139,8 +144,12 @@ async function connectPhotoshopTimer({ app, action, core }, { eventTarget = glob
   const listeners = [
     [action, [documentEvents], onDocuments],
     [core, ["OS", ["activationChanged"]], onForeground],
-    [core, ["UI", ["userIdle", "minimizeAppWindow"]], (event, descriptor) => {
+    [core, ["UI", ["userIdle", "minimizeAppWindow", "activationChanged"]], (event, descriptor) => {
       if (event === "minimizeAppWindow") onMinimize(event);
+      else if (event === "activationChanged") {
+        // Workspace activation is a restore fallback, not an OS focus-loss signal.
+        if (minimized && descriptor?.active === true) onForeground(event, descriptor);
+      }
       else onIdle(event, descriptor);
     }]
   ];

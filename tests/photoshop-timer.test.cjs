@@ -31,6 +31,7 @@ function photoshopFixture() {
     focus(active) { coreHandlers.get("OS")("activationChanged", { active }); },
     idle(end) { coreHandlers.get("UI")("userIdle", { idleEnd: end }); },
     minimize() { coreHandlers.get("UI")("minimizeAppWindow", {}); },
+    workspaceFocus(active) { coreHandlers.get("UI")("activationChanged", { active }); },
     input(event) { windowHandlers.get(event)({ isTrusted: true }); },
     power(event) { windowHandlers.get(event)(); },
     observerCount() { return documentHandlers.size + coreHandlers.size + windowHandlers.size; }
@@ -241,3 +242,34 @@ test("minimizing leaves Continuous counting", async () => {
   assert.equal(timer.snapshot().state, "active");
   await timer.disconnect();
 });
+
+for (const restore of ["workspace", "panel-input"]) {
+  test("restoration through " + restore + " clears the minimize latch while respecting document and manual pauses", async () => {
+    const f = photoshopFixture();
+    const timer = await f.connect();
+    f.focus(true);
+    await timer.start({ documentId: 1, mode: "document" });
+    f.at(100);
+    f.minimize();
+    f.at(1000);
+    const restoreWindow = () => {
+      if (restore === "workspace") f.workspaceFocus(true);
+      if (restore === "panel-input") f.input("mousemove");
+    };
+    restoreWindow();
+    f.at(1100);
+    assert.equal(timer.snapshot().state, "active");
+    assert.equal(timer.snapshot().elapsedMs, 200);
+    timer.pause();
+    f.minimize();
+    restoreWindow();
+    assert.equal(timer.snapshot().state, "manual-paused");
+    timer.resume();
+    f.app.activeDocument = { id: 2 };
+    f.notifyDoc("select");
+    f.minimize();
+    restoreWindow();
+    assert.deepEqual(timer.snapshot().pauseReasons, ["document-inactive"]);
+    await timer.disconnect();
+  });
+}

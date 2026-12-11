@@ -54,4 +54,8 @@
 - Observe the Photoshop minimization event and reject stale idle-end signals while minimized.
 - Supplement native idle notifications with panel cursor and keyboard activity, retaining only the latest activity timestamp.
 
+## Unreleased — v0.5.5 restore handling
+- Consume UI activation notifications alongside OS activation to release the minimization pause.
+- Use trusted panel input as additional evidence of an interactive restored panel, preserving manual pause and document attribution.
+
 No installable release yet.

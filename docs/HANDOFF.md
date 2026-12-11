@@ -134,3 +134,9 @@ Local regressions cover minimization without an OS activation event in both rest
 The plugin panel now observes input in capture phase and retains only its last timestamp. Expiration requires native idle evidence to avoid mistaking painting outside the panel for inactivity. These panel listeners do not establish global cursor or keyboard coverage.
 
 The final local suite passed 55 tests. The development manifest v0.5.4 validated and loaded on Photoshop 27.11.2 / UXP 9.4.1, with plugin-load and panel-show markers and zero open documents. The desktop helper exposed no Explorer or taskbar window for a scoped taskbar click, so physical reproduction was unavailable in this run.
+
+## v0.5.5 restore regression — 2026-12-10
+
+The owner reported that Alt+Tab always resumes but restoring a minimized window sometimes leaves the timer paused after v0.5.4. The latch previously cleared only through OS activation or an explicit new-session confirmation. The adapter now subscribes to the documented UI activationChanged event as well. Positive activation and trusted panel input release the latch. Tests cover restoration without an OS activation event, manual pause precedence and an inactive original document. The local suite passed 57 tests. Physical minimize/restore acceptance still requires native evidence after this change.
+
+An initial panel integration stopped at panel-next after the debugger failed to acknowledge the command. A fresh guarded status confirmed zero documents. A repeat passed exact saved-time preview at 378 ms, settings reload and recovery. The UI activation fallback was subsequently restricted to positive activation while minimized, so workspace deactivation cannot introduce another focus-loss gate. Local tests passed after that refinement. Native restoration through the taskbar remains unverified.

@@ -63,3 +63,7 @@ Active window and Active document also observe the native UI/minimizeAppWindow e
 Native Photoshop userIdle notifications remain the inactivity source for the application. Trusted mousemove, pointermove, mousedown and keydown events inside the plugin panel complement that source by postponing an idle pause until the configured interval since the latest panel input expires. The adapter retains a monotonic timestamp only. Input content and cursor coordinates are discarded. Manual pause remains in effect.
 
 Panel DOM events cover the plugin panel. Direct pointer and key observation over the canvas and native Photoshop panels requires further host validation. A panel-only inactivity timeout would falsely pause while the user paints, so expiration uses native idle evidence as well. [Adobe events](https://developer.adobe.com/photoshop/uxp/2022/ps-reference/media/eventcodes) · [Adobe keyboard scope](https://developer.adobe.com/uxp/migration-center/uxp-for-cep-devs/technical-migration-guide/)
+
+### Restore evidence
+
+OS activationChanged updates foreground state. A positive UI activationChanged is an additional restore signal while the minimization latch is set. A positive activation clears the minimization latch. Trusted input in the plugin panel also confirms that it is interactive again. Manual pause and the original-document constraint remain independent gates. Native idle-end notifications alone cannot release the latch.
