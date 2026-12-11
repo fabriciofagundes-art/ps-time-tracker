@@ -33,9 +33,11 @@ function xmpResource(bytes) {
   throw new Error("The PSD contains no XMP resource.");
 }
 
-function checkDisk(runId) {
+function checkDisk(runId, variant) {
   if (!/^run-[0-9a-f]{32}$/.test(runId ?? "")) throw new Error("Invalid fixture run ID.");
-  const file = path.resolve(__dirname, "../sandbox", runId, "fixtures", runId + "-a.psd");
+  if (variant !== undefined && variant !== "--delivery") throw new Error("Expected an optional --delivery selector.");
+  const suffix = variant === "--delivery" ? "-delivery.psd" : "-a.psd";
+  const file = path.resolve(__dirname, "../sandbox", runId, "fixtures", runId + suffix);
   if (path.relative(file, fs.realpathSync(file)) !== "") throw new Error("The fixture path is redirected.");
   const status = fs.lstatSync(file);
   if (!status.isFile() || status.size > 1024 * 1024) throw new Error("Expected a small regular fixture file.");
@@ -47,7 +49,7 @@ function checkDisk(runId) {
 
 if (require.main === module) {
   try {
-    const result = checkDisk(process.argv[2]);
+    const result = checkDisk(process.argv[2], process.argv[3]);
     console.log(JSON.stringify(result));
     if (result.result !== "PASS") process.exitCode = 1;
   } catch (error) {

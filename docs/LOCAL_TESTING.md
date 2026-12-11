@@ -123,6 +123,10 @@ The development plugin uses the product XMP namespace and appears under **Plugin
 
 The guarded runner seeds a saved history, then writes an unrelated label and a second test-namespace property. It opens the privacy dialog, returns the erase choice, and checks that the active timer stopped, the recovery key was removed and the entire tracker namespace is absent. It saves and reopens the synthetic PSD, then uses the independent PSD parser to verify that the namespace is absent on disk and the unrelated label remains. For the separate native close warning, use a saved synthetic demo with history, run `--panel-watch-privacy`, close the one verified fixture with Ctrl+W and dismiss the alert. The `--panel-close-warning` sample records the open-document count at display.
 
+The same runner checks that a duplicate keeps the fixture layers and unrelated XMP while the original XMP and unsaved state remain intact. For the save dialog, use a fresh guarded demo with history and run `--panel-preview-delivery`, then `--panel-save-delivery`. Save only to `sandbox/<run-id>/fixtures/<run-id>-delivery.psd`. Run `node scripts/check-psd-xmp.cjs <run-id> --delivery` to independently check the resulting file.
+
+To test the full reopen flow, run `--panel-watch-privacy`, close the verified saved source through Photoshop and use `--panel-choose-reopen` in the alert. Select the exact generated fixture in Photoshop's Open dialog. `--panel-close-warning` reports the follow-up review. The `--panel-confirm-reopened` command confirms deletion only for the identified synthetic PSD.
+
 ### Measuring the floating panel
 
 After the desktop is available in an authorized synthetic session, start the guarded demo. Use the run ID in the unload command to measure the panel's scroll viewport before and after a native mouse drag:

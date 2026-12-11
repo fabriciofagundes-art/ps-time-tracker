@@ -3,16 +3,19 @@ const { xmp } = require("uxp");
 const { mountPanel } = require("./panel.js");
 const { createWorkLogXmp } = require("./storage/work-log-xmp.js");
 const { createXmpAdapter } = require("./storage/xmp.js");
-const { assertEmpty } = require("./safety.js");
+const { assertEmpty, samePath } = require("./safety.js");
 const { observePrivacyCloses } = require("./host/close-privacy.js");
-const { requestPrivacyChoice, cancelPrivacyChoice } = require("./privacy-dialog.js");
+const { reviewAfterNativeClose, cancelPrivacyChoice } = require("./privacy-dialog.js");
 
 function makePanelObservation(lifecycle) {
   let panel;
   let firstElapsedMs;
   let privacyWatcher;
   let closeWarning;
-  const prefix = require("./config.js").runId + ".";
+  let deliveryCopy;
+  const config = require("./config.js");
+  const prefix = config.runId + ".";
+  const deliveryPath = config.fixtures + "\\" + config.runId + "-delivery.psd";
   const cache = {
     getItem: (key) => window.localStorage.getItem(prefix + key),
     setItem: (key, value) => window.localStorage.setItem(prefix + key, value),
@@ -50,7 +53,7 @@ function makePanelObservation(lifecycle) {
   async function close(id) {
     await photoshop.core.executeAsModal(() => target(id).closeWithoutSaving(), { commandName: "Close synthetic panel fixture" });
     assertEmpty(photoshop.app);
-    panel.refresh();
+    panel?.refresh();
   }
   async function panelConnect() {
     assertEmpty(photoshop.app);
@@ -190,11 +193,10 @@ function makePanelObservation(lifecycle) {
     await close(id);
     return { preservedSessions: 2, openDocuments: 0 };
   }
-  async function panelErase() {
-    const id = photoshop.app.activeDocument.id;
-    target(id);
+  async function seedPrivacyTest(id, withLayer = false) {
     const adapter = createXmpAdapter(photoshop.action, xmp);
     await photoshop.core.executeAsModal(async () => {
+      if (withLayer) await target(id).createLayer({ name: "Synthetic delivery layer" });
       target(id);
       const meta = await adapter.read(id);
       adapter.seedUnrelated(meta, "Synthetic label for PS Time Tracker");
@@ -202,6 +204,58 @@ function makePanelObservation(lifecycle) {
       target(id);
       await adapter.write(id, meta);
     }, { commandName: "Seed synthetic privacy metadata" });
+    return adapter;
+  }
+  async function panelCopy(keepOpen = false) {
+    const id = photoshop.app.activeDocument.id;
+    const source = target(id);
+    const adapter = await seedPrivacyTest(id, true);
+    const before = (await adapter.read(id)).serialize();
+    const layers = source.layers.length;
+    const { id: copyId, name } = await host(id).duplicateClean();
+    function copyTarget() {
+      const docs = Array.from(photoshop.app.documents);
+      const result = docs.find((doc) => doc.id === copyId);
+      check(docs.length === 2 && docs.some((doc) => doc.id === id) && result
+        && (result.saved ? samePath(result.path, deliveryPath) : result.name === name)
+        && name === source.name.replace(/\.psd$/i, "") + " - entrega",
+      "Expected only the synthetic source and the newly generated delivery copy.");
+      return result;
+    }
+    try {
+      const copied = copyTarget();
+      check(copied.layers.length === layers && layers > 1 && copied.width === 32 && copied.height === 32,
+        "The delivery copy did not preserve the layered fixture.");
+      const copyMetadata = createWorkLogXmp({ photoshop, xmp, documentId: copyId, requireDocument: copyTarget, synthetic: true });
+      check(!(await copyMetadata.privacyStatus()).present, "The delivery copy contains tracker data.");
+      check(adapter.values(await adapter.read(copyId)).unrelated === "Synthetic label for PS Time Tracker",
+        "The delivery copy lost unrelated metadata.");
+      check((await adapter.read(id)).serialize() === before && !source.saved,
+        "Copying modified or saved the source.");
+      if (keepOpen) deliveryCopy = { copyTarget, sourceId: id };
+    } finally {
+      if (!deliveryCopy) {
+        await photoshop.core.executeAsModal(() => copyTarget().closeWithoutSaving(), { commandName: "Close synthetic delivery copy" });
+      }
+    }
+    if (!deliveryCopy) await close(id);
+    return { copyTrackerAbsent: true, sourceIntact: true, layersPreserved: layers, unrelatedPreserved: true };
+  }
+  async function panelSaveDelivery() {
+    check(deliveryCopy, "Expected the guarded delivery copy.");
+    const { copyTarget, sourceId } = deliveryCopy;
+    await photoshop.core.executeAsModal(() => copyTarget().save(),
+      { commandName: "Save the synthetic delivery copy", interactive: true });
+    check(copyTarget().saved, "Expected the synthetic delivery PSD to be saved.");
+    await photoshop.core.executeAsModal(() => copyTarget().close(), { commandName: "Close saved synthetic delivery copy" });
+    deliveryCopy = undefined;
+    await close(sourceId);
+    return { deliverySaved: true, openDocuments: 0 };
+  }
+  async function panelErase() {
+    const id = photoshop.app.activeDocument.id;
+    target(id);
+    const adapter = await seedPrivacyTest(id);
     await click("inspect", () => visible("setup"));
     await click("start", () => visible("transport"));
     const { documentId } = JSON.parse((await host(id).read()).text);
@@ -238,17 +292,47 @@ function makePanelObservation(lifecycle) {
     check(target(id).saved && (await host(id).privacyStatus()).present, "Expected a saved fixture containing tracker data.");
     privacyWatcher = await observePrivacyCloses(photoshop, (docId) => host(docId).privacyStatus(), async () => {
       const openDocuments = photoshop.app.documents.length;
-      const answer = await requestPrivacyChoice({ closed: true });
-      closeWarning = { openDocuments, dismissedWithoutReopening: answer !== "reopen" };
+      try {
+        const result = await reviewAfterNativeClose(photoshop, async (reopenedId) => {
+          check(target(reopenedId).saved && (await host(reopenedId).privacyStatus()).present,
+            "The reopened document did not match the saved synthetic fixture.");
+          closeWarning = { openDocuments, reopened: true, awaitingChoice: true };
+          const outcome = await panel.reviewReopened(reopenedId);
+          return { reopened: true, outcome: outcome ?? "cancel" };
+        });
+        closeWarning = { openDocuments, ...(result ?? { reopened: false }) };
+      } catch (error) {
+        closeWarning = { openDocuments, error: String(error?.message ?? error) };
+      }
     });
     await wait(300);
     return { watching: true };
   }
   function panelCloseWarning() {
-    check(closeWarning, "No dismissed native close warning was observed.");
+    check(closeWarning, "No native close warning result was observed.");
+    check(!closeWarning.error, closeWarning.error);
     return closeWarning;
   }
+  function panelChooseReopen() {
+    assertEmpty(photoshop.app);
+    check(el("privacy-reopen").style.display === "inline-block", "Expected the native close warning.");
+    el("privacy-dialog").close("reopen");
+    return { openingPicker: true };
+  }
+  function panelConfirmReopened() {
+    const id = photoshop.app.activeDocument.id;
+    check(closeWarning?.awaitingChoice && target(id).saved, "Expected a privacy review for the reopened synthetic PSD.");
+    check(el("privacy-message").textContent.includes(config.runId + "-a.psd")
+      && el("privacy-erase").style.display === "inline-block", "The privacy review is not showing the expected fixture.");
+    el("privacy-dialog").close("erase");
+    return { reviewingFixture: true };
+  }
   async function panelCleanup() {
+    if (deliveryCopy) {
+      await photoshop.core.executeAsModal(() => deliveryCopy.copyTarget().closeWithoutSaving(),
+        { commandName: "Close synthetic delivery copy" });
+      deliveryCopy = undefined;
+    }
     const state = lifecycle.fixtureSnapshot();
     check(state.safe && state.docs.every((doc) => doc.label === "a"), "Test cleanup refused an unknown document.");
     cancelPrivacyChoice();
@@ -262,7 +346,8 @@ function makePanelObservation(lifecycle) {
     cache.removeItem("pstt.remembered-artist.v1");
     return { openDocuments: 0 };
   }
-  return { panelConnect, panelLayout, panelFirst, panelNext, panelRecover, panelKeep, panelErase, panelVerifyErase,
-    panelWatchPrivacy, panelCloseWarning, panelCleanup };
+  return { panelConnect, panelLayout, panelFirst, panelNext, panelRecover, panelKeep, panelCopy, panelErase,
+    panelVerifyErase, panelWatchPrivacy, panelCloseWarning, panelChooseReopen, panelConfirmReopened, panelCleanup,
+    panelPreviewDelivery: () => panelCopy(true), panelSaveDelivery };
 }
 module.exports = { makePanelObservation };

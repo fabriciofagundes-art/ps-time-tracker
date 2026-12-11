@@ -59,9 +59,9 @@ try {
             return
         }
         $operations = if ($Privacy) {
-            @('--panel-first','--panel-erase','--panel-verify-erase')
+            @('--panel-first','--panel-copy','--panel-erase','--panel-verify-erase')
         } else {
-            @('--panel-first','--panel-next','--panel-recover','--panel-keep','--panel-erase','--panel-verify-erase')
+            @('--panel-first','--panel-next','--panel-recover','--panel-keep','--panel-copy','--panel-erase','--panel-verify-erase')
         }
         foreach ($operation in $operations) {
             if ($operation -eq '--panel-recover') {

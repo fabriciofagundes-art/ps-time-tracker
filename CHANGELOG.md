@@ -81,4 +81,8 @@
 - Remove the tracker XMP namespace and linked recovery journal, and verify cleanup after saving.
 - Preserve unrelated XMP and keep the PSD open for an explicit save after cleanup.
 
+## Unreleased — v0.7.1 clean delivery copy
+- Duplicate the Photoshop document with its layers, clear tracker metadata in the copy and leave it open for an explicit save.
+- Reopen for privacy review through Photoshop's native Open dialog.
+
 No installable release yet.

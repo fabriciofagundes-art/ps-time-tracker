@@ -239,7 +239,16 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       privacyChecks.set(id, { status: "saved" });
       closePrivacy?.cleared(id);
     }
-    const choice = await requestPrivacyChoice({ name: target(id).name, offerClose, offerErase: present || !!entry?.written });
+    const choice = await requestPrivacyChoice({
+      name: target(id).name, offerClose, offerErase: present || !!entry?.written, offerCopy: present && offerClose
+    });
+    if (choice === "copy" && present && offerClose) {
+      const copy = await host.duplicateClean();
+      privacyChecks.set(copy.id, { status: "removed" });
+      closePrivacy?.cleared(copy.id);
+      await app.showAlert("A cópia “" + copy.name + "” está sem dados do tracker. Salve essa aba como um novo PSD para entregar.");
+      return;
+    }
     if (choice === "keep" && offerClose) {
       if (tracking && tracking === entry) await stopTracking(entry);
       const close = () => photoshop.core.executeAsModal(() => target(id).close(),

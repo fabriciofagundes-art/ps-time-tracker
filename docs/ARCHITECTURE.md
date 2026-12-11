@@ -50,6 +50,10 @@ The privacy command binds the choice to a Photoshop document ID and keeps the do
 
 The startup observer records presence by host document ID and coalesces native close notices. On the measured Photoshop host, close notifications arrived after the document had left the open list. The resulting modal can prompt the user to reopen a file for explicit privacy review. The panel's own privacy command is the pre-close choice. [Adobe event codes](https://developer.adobe.com/photoshop/uxp/2022/ps-reference/media/eventcodes)
 
+Clean copy duplicates the source with its layers in one Photoshop modal operation. The adapter verifies the new document ID, registers that copy for automatic cleanup on failure or cancellation, and releases it after successful XMP readback. The duplicate stays open for an explicit save to a new path. The original's XMP, timer and recovery entry stay intact. [Adobe document duplication](https://developer.adobe.com/photoshop/uxp/ps_reference/classes/document/#duplicate) · [Adobe modal document cleanup](https://developer.adobe.com/photoshop/uxp/2022/ps-reference/media/executeasmodal#automatic-document-closing)
+
+The reopen choice uses Photoshop's native Open command via BatchPlay with its dialog displayed. It captures document IDs on both sides of the command and opens the privacy confirmation for a single newly opened document. [Adobe BatchPlay dialog options](https://developer.adobe.com/photoshop/uxp/2022/ps-reference/media/batchplay/)
+
 UXP localStorage is best-effort storage and may be cleared or reach a quota. A failed cache write prevents the corresponding XMP update. A failed XMP write leaves the candidate available for retry. A crash may lose time since the last successful checkpoint. [Adobe localStorage reference](https://developer.adobe.com/photoshop/uxp/2022/uxp/reference-js/Global%20Members/Data%20Storage/LocalStorage/) · [Adobe XMPMeta reference](https://developer.adobe.com/photoshop/uxp/2022/uxp-api/reference-js/modules/uxp/xmp/xmp-classes/xmp-meta)
 
 ## Interactive panel

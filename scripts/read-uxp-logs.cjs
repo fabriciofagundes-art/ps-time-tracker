@@ -22,10 +22,15 @@ async function readLogs(version, runId, command) {
     "--panel-cleanup": "panelCleanup",
     "--panel-layout": "panelLayout",
     "--panel-keep": "panelKeep",
+    "--panel-copy": "panelCopy",
     "--panel-erase": "panelErase",
     "--panel-verify-erase": "panelVerifyErase",
     "--panel-watch-privacy": "panelWatchPrivacy",
     "--panel-close-warning": "panelCloseWarning",
+    "--panel-choose-reopen": "panelChooseReopen",
+    "--panel-confirm-reopened": "panelConfirmReopened",
+    "--panel-preview-delivery": "panelPreviewDelivery",
+    "--panel-save-delivery": "panelSaveDelivery",
     "--panel-connect": "panelConnect",
     "--panel-first": "panelFirst",
     "--panel-next": "panelNext",
@@ -78,12 +83,13 @@ async function readLogs(version, runId, command) {
     let sent = false;
     let received = false;
     const longCommand = command === "--storage-write" || command?.startsWith("--panel-");
+    const timeoutMs = command === "--panel-save-delivery" ? 120000 : longCommand ? 35000 : 2000;
     const timeout = setTimeout(() => {
       socket.close();
       if (command && !started) reject(new Error("The plugin did not acknowledge the start command."));
       else if (!markers.size) reject(new Error("No project markers received from Photoshop."));
       else resolve([...markers]);
-    }, longCommand ? 35000 : 2000);
+    }, timeoutMs);
     socket.addEventListener("open", () => {
       socket.send(JSON.stringify({ id: 1, method: "Runtime.enable" }));
     });

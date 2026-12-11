@@ -26,6 +26,8 @@ Clique em **Aplicar valores do projeto**, inicie uma sessão e acompanhe o custo
 3. Salve o PSD. Aguarde **Remoção do histórico confirmada no PSD salvo** e confira ao reabrir que o painel não mostra tempo nem valores.
 4. Se fechar normalmente pelo X da aba ou por **Ctrl+W**, o aviso de um PSD acompanhado aparece depois do fechamento. Use **Reabrir para apagar…**, selecione o PSD e confirme a limpeza.
 
+Para preservar o histórico de trabalho, abra **Fechar com privacidade… → Criar cópia limpa**. O Photoshop abre a duplicata com **- entrega** no nome. Salve essa aba como um **novo PSD** e aguarde a confirmação da limpeza antes de enviar. Use a aba original para continuar registrando tempo.
+
 ## Ajustar o tamanho do painel
 
 Procure a alça no **canto inferior direito**. Se o painel estiver aberto a partir de uma coluna recolhida, arraste o **ícone do plugin na coluna** para uma área livre do Photoshop ou encaixe-o junto a **Camadas**. Para alargar um painel encaixado, arraste a divisória entre a coluna e a imagem. Os controles também ficam acessíveis pela rolagem interna. [Painéis recolhidos no Photoshop](https://helpx.adobe.com/photoshop/desktop/get-started/learn-the-basics/collapse-expand-icons.html)

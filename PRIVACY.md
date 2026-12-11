@@ -6,7 +6,9 @@ Embedded metadata can travel with a PSD and be read by recipients without the pl
 
 Before sharing a PSD, use **Fechar com privacidade… → Apagar dados** and save the PSD. This removes the tracker namespace containing elapsed time, artists, stages, sessions, rates and the budget. It also stops the document's current session and removes that history's matching local recovery entry when its identity can be validated. Other XMP and the local artist preference stay available. A pending reminder stays visible until saving and readback succeed. The v0.7 fixture checks a saved PSD independently for the absent namespace and a preserved unrelated label.
 
-The plugin's command prompts before the document closes. Photoshop's native Close event provides a post-close notice for known tracked documents while the plugin is loaded. **Reabrir para apagar…** opens Photoshop's file chooser and presents the deletion choice for the PSD selected there. Application shutdown can end the plugin runtime before the alert can appear. Creating a separate cleaned copy and removing individual categories are follow-ups.
+Use **Fechar com privacidade… → Criar cópia limpa** to prepare a separate delivery document. Photoshop duplicates the open document with its layers, and the plugin verifies that the tracker namespace is absent in the duplicate. Save that separate tab as a new PSD. This flow preserves the original document's history and local recovery.
+
+The plugin's command prompts before the document closes. Photoshop's native Close event provides a post-close notice for known tracked documents while the plugin is loaded. **Reabrir para apagar…** invokes Photoshop's native Open command and presents the deletion choice for the single newly opened PSD. Application shutdown can end the plugin runtime before the alert can appear.
 
 Never publish real client PSDs, personal work logs, names, rates, credentials or private recovery data in this public repository. Use synthetic fixtures. No security or privacy guarantees are made until implementation and testing are complete.
 

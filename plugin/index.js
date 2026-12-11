@@ -3,7 +3,7 @@ const { app } = photoshop;
 const uxp = require("uxp");
 const { observePrivacyCloses } = require("./host/close-privacy.js");
 const { createWorkLogXmp } = require("./storage/work-log-xmp.js");
-const { requestPrivacyChoice, cancelPrivacyChoice } = require("./privacy-dialog.js");
+const { reviewAfterNativeClose, cancelPrivacyChoice } = require("./privacy-dialog.js");
 
 const instance = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
 
@@ -49,11 +49,7 @@ function ensurePanel() {
 
 async function warnAfterClose() {
   try {
-    if (await requestPrivacyChoice({ closed: true }) !== "reopen") return;
-    const doc = await photoshop.core.executeAsModal(() => app.open(),
-      { commandName: "Open a PSD for privacy review", interactive: true });
-    if (!doc) return;
-    const result = await ensurePanel().reviewReopened(doc.id);
+    const result = await reviewAfterNativeClose(photoshop, (id) => ensurePanel().reviewReopened(id));
     if (result === "removed") await app.showAlert("Dados do tracker apagados do documento aberto. Salve o PSD antes de compartilhar.");
   } catch {
     await app.showAlert("Antes de compartilhar, reabra o PSD e use Fechar com privacidade no painel do PS Time Tracker.");

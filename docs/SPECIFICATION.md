@@ -30,7 +30,7 @@ Enable or disable per document. Accept one project hourly rate and one project b
 
 ## Persistence and privacy
 Store history automatically in a dedicated XMP namespace without replacing unrelated metadata. Maintain a periodic local recovery cache (initial proposal: 15 seconds). Reconcile without duplicate sessions, handle failed writes, and report pending vs persisted metadata honestly. Normal document saving is needed for portable persistence; do not force-save artwork unexpectedly. Preserve undo/history where possible.
-Remove all PS Time Tracker data from a delivery PSD, including elapsed time, artists, stages, sessions, rates and project budget. Strip only the plugin-owned namespace, prevent local recovery from re-inserting the removed history, and confirm cleanup on disk. Preserve unrelated XMP. A separate clean-copy command and individual category controls remain planned. No telemetry, network transfer, mandatory account or collection of image content.
+Remove all PS Time Tracker data from a delivery PSD, including elapsed time, artists, stages, sessions, rates and project budget. Strip only the plugin-owned namespace, prevent local recovery from re-inserting the removed history, and confirm cleanup on disk. Preserve unrelated XMP. Offer a separate layered copy for delivery while retaining the original history and recovery. No telemetry, network transfer, mandatory account or collection of image content.
 
 ## Reporting (bonus)
 - Global view: consolidated time across all artists for every stage, donut/pie chart showing stage shares, totals and percentages. Time is summed person-hours, not elapsed project duration.

@@ -215,3 +215,17 @@ The owner requested complete removal before delivery, including tracked time, ar
 | Development panel | The Adobe CLI accepted the v0.7 manifest and the debugger observed reload and panel-show with zero open documents. | PASS |
 
 The host's close notification arrived after the document became unavailable for editing. The panel command provides a pre-close prompt. A production warning after native close offers selection and review of a reopened PSD. A dedicated clean-copy command remains a follow-up.
+
+## v0.7.1 clean copy and native reopening — 2026-12-11
+
+**Criar cópia limpa** duplicates the open document with its layers, clears the tracker namespace in the duplicate, and leaves it open for a normal save to a new PSD. The original document and recovery remain available. The native close alert invokes Photoshop's Open command and requests privacy review for the one newly opened document.
+
+| Scenario | Observed | Result |
+| --- | --- | --- |
+| Local tests | 69 tests passed. The new regressions verify that only the duplicate receives XMP writes, an existing ID is rejected, and a failed cleanup discards the temporary duplicate. | PASS |
+| Photoshop 27.11.2, UXP 9.4.1, copy and save | A two-layer generated PSD produced a two-layer copy with the unrelated XMP label intact. The original's XMP and unsaved state stayed the same. Photoshop saved the duplicate to a new synthetic PSD. An independent read found no tracker namespace and retained the unrelated label. Cleanup left zero documents. | PASS |
+| Native Ctrl+W and reopening | The initial DOM open call did not display a chooser. With Photoshop's native Open command, selected the exact generated source, received a new privacy prompt, returned Erase for that fixture and verified the namespace was absent in the open document. | PASS on retry |
+| Test transport during initial delivery save | The file was written and verified after the first debugger deadline. The fixture's final refresh expected a mounted panel. The runner now waits longer for the Save As dialog and accepts cleanup without a mounted panel. A fresh run completed all stages. | RECOVERED |
+| Development panel | The Adobe CLI accepted the manifest. The debugger observed v0.7.1 reload and panel-show with zero documents. | PASS |
+
+Native closure during application quit and other host versions remain unverified.
