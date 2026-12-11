@@ -124,3 +124,13 @@ Early runs found that the synthetic UXP checkbox click did not expose the option
 ## Native focus follow-up — 2026-12-10
 
 Added guarded terminal commands to start and sample a Document timer without injecting foreground state. Photoshop 27.11.2 connected, the empty-session preflight passed, and generated fixture A opened. Both initial and post-activation samples remained at zero milliseconds with foreground-unconfirmed. The native minimize attempt failed with coordinate input geometry unavailable. A refreshed screenshot showed a Lazy Nezumi update dialog above Photoshop. Attempting to inspect that app ended with an expired node_repl continuation. Native minimize/restore acceptance remains BLOCKED. The terminal cleanup closed only the identified saved fixture, reported zero documents and unloaded the disposable harness.
+
+## v0.5.4 follow-up — 2026-12-10
+
+The owner confirmed Alt+Tab pause, title-bar minimization pause and successful resume. They reported continued counting after minimizing through the Windows taskbar icon. The adapter now subscribes to UI/minimizeAppWindow in addition to OS activationChanged, and blocks late idle notifications while minimized.
+
+Local regressions cover minimization without an OS activation event in both restricted modes, stale idle-end signals, restoration, manual-pause precedence, Continuous mode and panel mouse/keyboard activity. The Photoshop 27.11.2 panel integration passed opt-out, timer controls, exact save/reopen at 418 ms, restoration of the original idle interval, reload and both recovery choices, ending with zero documents. This run returned observedIdle false. Real taskbar minimization and direct canvas cursor/keyboard inactivity remain NOT VERIFIED. Earlier native idle evidence remains recorded separately.
+
+The plugin panel now observes input in capture phase and retains only its last timestamp. Expiration requires native idle evidence to avoid mistaking painting outside the panel for inactivity. These panel listeners do not establish global cursor or keyboard coverage.
+
+The final local suite passed 55 tests. The development manifest v0.5.4 validated and loaded on Photoshop 27.11.2 / UXP 9.4.1, with plugin-load and panel-show markers and zero open documents. The desktop helper exposed no Explorer or taskbar window for a scoped taskbar click, so physical reproduction was unavailable in this run.

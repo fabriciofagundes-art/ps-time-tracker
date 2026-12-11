@@ -30,6 +30,8 @@ function photoshopFixture() {
     notifyDoc(event, descriptor = {}) { for (const handler of documentHandlers) handler(event, descriptor); },
     focus(active) { coreHandlers.get("OS")("activationChanged", { active }); },
     idle(end) { coreHandlers.get("UI")("userIdle", { idleEnd: end }); },
+    minimize() { coreHandlers.get("UI")("minimizeAppWindow", {}); },
+    input(event) { windowHandlers.get(event)({ isTrusted: true }); },
     power(event) { windowHandlers.get(event)(); },
     observerCount() { return documentHandlers.size + coreHandlers.size + windowHandlers.size; }
   };
@@ -38,7 +40,7 @@ function photoshopFixture() {
 test("host foreground and document signals gate the Document timer", async () => {
   const f = photoshopFixture();
   const timer = await f.connect();
-  assert.equal(f.observerCount(), 5);
+  assert.equal(f.observerCount(), 9);
   assert.equal((await timer.start({ documentId: 1, mode: "document" })).state, "auto-paused");
   f.focus(true);
   f.at(100);
@@ -177,4 +179,65 @@ test("partial registration is rolled back and unplugging stops an active timer",
   assert.equal(stopped.stopReason, "host-unloaded");
   assert.equal(timer.snapshot().elapsedMs, 20);
   await assert.rejects(timer.start({ documentId: 1, mode: "free" }), /disconnected/);
+});
+
+for (const mode of ["photoshop", "document"]) {
+  test(mode + " pauses on minimize without OS activation and rejects a stale idle end", async () => {
+    const f = photoshopFixture();
+    const timer = await f.connect();
+    f.focus(true);
+    await timer.start({ documentId: 1, mode });
+    f.at(100);
+    f.minimize();
+    f.idle(true);
+    f.at(10000);
+    assert.equal(timer.snapshot().elapsedMs, 100);
+    assert.deepEqual(timer.snapshot().pauseReasons, ["photoshop-background"]);
+    f.focus(true);
+    f.at(10100);
+    assert.equal(timer.snapshot().elapsedMs, 200);
+    timer.pause();
+    f.minimize();
+    f.focus(true);
+    assert.equal(timer.snapshot().state, "manual-paused");
+    await timer.disconnect();
+  });
+
+  test(mode + " respects panel mouse and keyboard activity before a native idle notification", async () => {
+    const f = photoshopFixture();
+    const timer = await f.connect();
+    f.focus(true);
+    await timer.start({ documentId: 1, mode, idleAfterSeconds: 3, autoResumeAfterIdle: true });
+    f.at(2000);
+    f.input("mousemove");
+    f.at(3000);
+    f.idle(false);
+    assert.equal(timer.snapshot().state, "active");
+    f.at(4000);
+    f.input("keydown");
+    f.at(6999);
+    assert.equal(timer.snapshot().state, "active");
+    f.at(7000);
+    assert.equal(timer.snapshot().state, "auto-paused");
+    f.at(9000);
+    assert.equal(timer.snapshot().elapsedMs, 7000);
+    f.input("pointermove");
+    assert.equal(timer.snapshot().state, "active");
+    timer.pause();
+    f.input("keydown");
+    assert.equal(timer.snapshot().state, "manual-paused");
+    await timer.disconnect();
+  });
+}
+
+test("minimizing leaves Continuous counting", async () => {
+  const f = photoshopFixture();
+  const timer = await f.connect();
+  await timer.start({ documentId: 1, mode: "free" });
+  f.at(100);
+  f.minimize();
+  f.at(200);
+  assert.equal(timer.snapshot().elapsedMs, 200);
+  assert.equal(timer.snapshot().state, "active");
+  await timer.disconnect();
 });

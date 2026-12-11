@@ -50,4 +50,8 @@
 - Rename the three panel choices and add an optional idle pause in minutes to each one.
 - Keep the stored policy format compatible with earlier PSDs and expose Resume after an idle pause.
 
+## Unreleased — v0.5.4 minimization and input signals
+- Observe the Photoshop minimization event and reject stale idle-end signals while minimized.
+- Supplement native idle notifications with panel cursor and keyboard activity, retaining only the latest activity timestamp.
+
 No installable release yet.

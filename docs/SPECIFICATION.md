@@ -41,3 +41,11 @@ Privacy is a requirement from day one. Warn at close, display embedded-data stat
 
 ## Acceptance gates
 Before public release, test metadata save/reopen across machines, preservation of unrelated XMP, switching documents/artists/stages, manual and automatic pauses, sleep/crash/discard recovery, Save As, cleanup and non-reinsertion, and report arithmetic. All features above are plans, not claims of current capability.
+
+## Minimization and input activity follow-up
+
+Active window and Active document also observe the native UI/minimizeAppWindow event, independently of OS activationChanged. A minimization pauses restricted modes until foreground is confirmed again. Late idle-end signals cannot override minimization. Continuous keeps its existing foreground-independent behavior.
+
+Native Photoshop userIdle notifications remain the inactivity source for the application. Trusted mousemove, pointermove, mousedown and keydown events inside the plugin panel complement that source by postponing an idle pause until the configured interval since the latest panel input expires. The adapter retains a monotonic timestamp only. Input content and cursor coordinates are discarded. Manual pause remains in effect.
+
+Panel DOM events cover the plugin panel. Direct pointer and key observation over the canvas and native Photoshop panels requires further host validation. A panel-only inactivity timeout would falsely pause while the user paints, so expiration uses native idle evidence as well. [Adobe events](https://developer.adobe.com/photoshop/uxp/2022/ps-reference/media/eventcodes) · [Adobe keyboard scope](https://developer.adobe.com/uxp/migration-center/uxp-for-cep-devs/technical-migration-guide/)

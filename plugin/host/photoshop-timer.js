@@ -18,6 +18,10 @@ async function connectPhotoshopTimer({ app, action, core }, { eventTarget = glob
   let disconnecting;
   const unsubscribe = [];
   let foreground = initialForeground;
+  let minimized = false;
+  let hostIdle = false;
+  let lastPanelInput = null;
+  let idleThreshold = null;
   let idleOverride = null;
   let pending = Promise.resolve();
 
@@ -59,7 +63,12 @@ async function connectPhotoshopTimer({ app, action, core }, { eventTarget = glob
       finishDocument(current.documentId);
     }
     const activeDocumentId = app.documents.length ? app.activeDocument?.id ?? null : null;
-    return timer.updateContext({ activeDocumentId, foreground, ...context });
+    const recentInput = lastPanelInput !== null && idleThreshold !== null
+      && now() - lastPanelInput < idleThreshold * 1000;
+    return timer.updateContext({
+      activeDocumentId, foreground: minimized ? false : foreground,
+      idle: hostIdle && !recentInput, ...context
+    });
   }
 
   function onDocuments(event, descriptor) {
@@ -76,20 +85,37 @@ async function connectPhotoshopTimer({ app, action, core }, { eventTarget = glob
     if (event === "activationChanged" && typeof descriptor?.active === "boolean") {
       const changed = foreground !== descriptor.active;
       foreground = descriptor.active;
-      refresh(changed ? { idle: false } : {});
+      if (foreground) minimized = false;
+      if (changed) hostIdle = false;
+      refresh();
     }
+  }
+
+  function onMinimize(event) {
+    if (event !== "minimizeAppWindow") return;
+    minimized = true;
+    foreground = false;
+    hostIdle = false;
+    refresh();
+  }
+
+  function onPanelInput(event) {
+    if (!connected || event?.isTrusted === false) return;
+    lastPanelInput = now();
+    refresh();
   }
 
   function onIdle(event, descriptor) {
-    if (event === "userIdle" && foreground !== false) {
+    if (event === "userIdle" && !minimized && foreground !== false) {
       // Photoshop emits this notification only while it is in the foreground.
       foreground = true;
-      refresh({ idle: descriptor?.idleEnd !== true });
+      hostIdle = descriptor?.idleEnd !== true;
+      refresh();
     }
   }
 
-  function onSleep() { foreground = null; refresh({ suspended: true, idle: false }); }
-  function onWake() { foreground = null; refresh({ suspended: false, idle: false }); }
+  function onSleep() { foreground = null; hostIdle = false; refresh({ suspended: true }); }
+  function onWake() { foreground = null; hostIdle = false; refresh({ suspended: false }); }
 
   function disconnect() {
     if (disconnecting) return disconnecting;
@@ -113,7 +139,10 @@ async function connectPhotoshopTimer({ app, action, core }, { eventTarget = glob
   const listeners = [
     [action, [documentEvents], onDocuments],
     [core, ["OS", ["activationChanged"]], onForeground],
-    [core, ["UI", ["userIdle"]], onIdle]
+    [core, ["UI", ["userIdle", "minimizeAppWindow"]], (event, descriptor) => {
+      if (event === "minimizeAppWindow") onMinimize(event);
+      else onIdle(event, descriptor);
+    }]
   ];
 
   try {
@@ -124,6 +153,10 @@ async function connectPhotoshopTimer({ app, action, core }, { eventTarget = glob
     for (const [event, listener] of [["sleep", onSleep], ["awake", onWake]]) {
       eventTarget.addEventListener(event, listener);
       unsubscribe.push(() => eventTarget.removeEventListener(event, listener));
+    }
+    for (const event of ["mousemove", "pointermove", "keydown", "mousedown"]) {
+      eventTarget.addEventListener(event, onPanelInput, true);
+      unsubscribe.push(() => eventTarget.removeEventListener(event, onPanelInput, true));
     }
     refresh();
   } catch (error) {
@@ -157,7 +190,10 @@ async function connectPhotoshopTimer({ app, action, core }, { eventTarget = glob
             }
           }
           ensureCurrent();
-          refresh({ idle: false });
+          idleThreshold = idleAfterSeconds;
+          lastPanelInput = null;
+          hostIdle = false;
+          refresh();
           return timer.start(policy);
         } catch (error) {
           await restoreIdleThreshold();
@@ -165,7 +201,7 @@ async function connectPhotoshopTimer({ app, action, core }, { eventTarget = glob
         }
       });
     },
-    confirmForeground() { foreground = true; refresh(); },
+    confirmForeground() { minimized = false; foreground = true; hostIdle = false; refresh(); },
     pause() { refresh(); return timer.pause(); },
     resume() { refresh(); return timer.resume(); },
     stop() {

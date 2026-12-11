@@ -18,3 +18,7 @@ Projeto gratuito, de código aberto e funcionamento local para documentar o proc
 A prova de conceito v0.1 validou XMP e eventos do Photoshop em PSDs sintéticos. O protótipo v0.2 implementa o núcleo do cronômetro e os três modos de contagem. As verificações e limitações estão no [relatório de continuidade](../HANDOFF.md). A v0.3 adiciona artistas, etapas e sessões em memória. A v0.4 gravou o histórico num PSD sintético e recuperou uma sessão pendente após recarregar o plugin no Photoshop 27.11.2. O teste pelo terminal está no [guia local](../LOCAL_TESTING.md). A v0.5 permite iniciar, pausar, retomar e encerrar uma sessão no painel, escolher artista e etapa e revisar a recuperação local. Experimente com um PSD sintético no [roteiro prático](TESTE-DO-PAINEL.md).
 
 Documentação complementar: [arquitetura](../ARCHITECTURE.md), [roadmap](../ROADMAP.md), [especificação em inglês](../SPECIFICATION.md). Licença: GNU GPL v3.
+
+## Atualização v0.5.4
+
+Janela ativa e Documento ativo passam a observar também o evento específico de minimização. A inatividade nativa do Photoshop recebe sinais adicionais de movimento do cursor e teclas dentro do painel do plugin. O prazo continua em minutos e a pausa manual tem prioridade. A observação direta desses sinais na tela de pintura e nos painéis nativos ainda precisa de validação.
