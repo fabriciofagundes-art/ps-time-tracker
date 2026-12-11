@@ -141,3 +141,11 @@ For an already loaded timer harness with an empty-session preflight and fixture 
     node scripts/read-uxp-logs.cjs 27.11.2 run-… --timer-focus-sample
 
 The first command starts a Document-mode session attributed to A. The sample returns state, elapsed milliseconds and pause reasons without injecting foreground evidence. Activate, minimize and restore the native Photoshop window and sample each state. Two samples while paused must match exactly. Returning to the target document and foreground must resume accrual. A PASS marker means the observation completed. Assess the returned state separately. Finish with the existing guarded `--timer-finish` command and unload the test harness.
+
+### Observe taskbar focus signals without reloading the panel
+
+With the development panel already loaded, run the following command in the repository.
+
+    node scripts/observe-focus.cjs 27.11.2
+
+Wait for the ready marker. During its 45-second observation window, minimize and restore Photoshop through the Windows taskbar, then switch away and back with Alt+Tab. The observer records only event names, groups, elapsed milliseconds and boolean descriptor fields. It does not access documents, timer sessions, cursor coordinates or key content. It removes its listeners at the end and reports cleanup. A ready and finished pair with zero events is inconclusive unless the interaction timing is independently confirmed. The command uses Adobe's existing loopback debugger and the exact development-plugin identity.
