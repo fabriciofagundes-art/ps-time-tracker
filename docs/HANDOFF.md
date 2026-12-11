@@ -176,4 +176,18 @@ The owner deferred taskbar minimization and requested automatic resume after ina
 | --- | --- | --- |
 | Local timer, panel and storage suite | 59 tests passed. A legacy false flag resumes on activity when the original document is active. Manual pause still takes precedence. | PASS |
 | Adobe CLI 1.2.0 and Photoshop 27.11.2 manifest validation | Adobe accepted the v0.5.7 manifest. | PASS |
-| Synthetic panel and native activity | Photoshop and UDT connected after startup. The prior debugger session was absent. Host mutation awaits confirmation of an empty workspace. | NOT RUN |
+| Synthetic panel and native activity | The previous debugger session was absent after startup. A subsequent read-only check verified an empty session before combined v0.6 validation below. | See v0.6 run |
+
+## v0.6 billing and combined panel validation — 2026-12-11
+
+The Windows Photoshop 27.11.2 session connected to UXP Developer Tool. A read-only COM query against the running Photoshop returned zero documents. This verified the empty session before loading the disposable panel. The runner generated its PSD under the approved sandbox and checked fixture identity before document operations.
+
+| Scenario | Observed | Result |
+| --- | --- | --- |
+| Full local suite | 63 tests passed. Covered legacy idle resume policy, manual pause, integer currency totals, v1-to-v2 recovery and rejection of malformed rates. | PASS |
+| First disposable panel run | The debugger did not acknowledge a command during fixture open. Unload succeeded and a fresh count returned zero documents. | FAIL in test transport |
+| Repeated disposable panel run | Saved one BRL session and reopened its exact 393 ms. Applied a USD override to the next session and displayed separate totals. Reload and recovery preserved both rates. Turning billing off hid totals and the next session had no rate. Keeping the saved copy preserved two sessions. Cleanup reported zero documents and unloaded the disposable plugin. | PASS |
+| Inactivity in the repeated run | A three-second threshold triggered a native idle pause. The display stayed frozen, the manual Resume button stayed hidden, and stopping restored the original threshold. The idle-end transition was covered with a simulated event in the adapter suite. | PASS for native pause; native resume on physical input not run |
+| Development panel | Adobe accepted the v0.6.0 manifest. Load and panel-show were observed with Photoshop 27.11.2, UXP 9.4.1 and zero open documents. | PASS |
+
+Billing activation uses work-log schema v2. Logs without billing stay on v1 until activation, and the v0.6 reader supports both formats. Older builds need updating to read v2 history. The next milestone is v0.7 privacy and selective removal. Taskbar minimization remains deferred. Floating resizing and sleep remain open validation items.

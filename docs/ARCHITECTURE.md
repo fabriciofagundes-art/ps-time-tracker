@@ -34,7 +34,15 @@ The v0.4 storage modules restore versioned work logs and use UXP crypto.randomUU
 ## Storage
 The storage controller accepts a guarded document adapter and a plugin-local key/value cache. Open tracking only after opt-in. Its 15-second scheduler takes a fresh snapshot (use the session tracker's checkpoint while timing), stores recovery data locally, updates one XMP property in an explicit modal document scope, and checks readback. On stop, stop the scheduler and checkpoint the final snapshot. A regular Photoshop save makes embedded history portable. Only a clean document with matching XMP is reported as saved.
 
-The workLog property holds version 1 JSON. The product namespace is https://pstimetracker.org/ns/worklog/1.0/ and synthetic integration uses the isolated test namespace. Both use the same adapter. The schema rejects unknown fields and versions, invalid references, conflicting IDs and inputs above 1,048,576 UTF-16 code units. Unrelated XMP is carried through each edit. Unsupported versions require an explicit migration.
+The workLog property accepts JSON schema versions 1 and 2. The product namespace is https://pstimetracker.org/ns/worklog/1.0/ and synthetic integration uses the isolated test namespace. Both use the same adapter. The schema rejects unknown fields and versions, invalid references, conflicting IDs and inputs above 1,048,576 UTF-16 code units. Unrelated XMP is carried through each edit.
+
+## Optional billing
+
+Enabling billing for a document starts schema version 2. Unbilled version 1 logs stay readable and keep their format until billing is enabled. Older builds that only support version 1 need updating to read a version 2 log. Each document accepts a default hourly rate and artist overrides keyed by the embedded artist ID. An empty artist rate uses the document default. An empty default leaves sessions without a rate unless the artist has an override.
+
+The session snapshots its rate and currency at start. Checkpoint, recovery and final save preserve that snapshot. Changing the rate affects future sessions. Disabling billing hides totals and omits rates from new sessions. Previously embedded rates remain available for the selective removal workflow in v0.7.
+
+Rates are integers in cents per hour. The total for each currency sums its session products of hourly cents and active milliseconds, then divides by 3,600,000 and rounds to the nearest cent with ties up. Integer arithmetic preserves precision. The panel displays separate BRL and USD totals.
 
 A journal contains the exact saved baseline last observed and a candidate snapshot keyed by portable document ID. Recovery offers the candidate only against the matching baseline. When the file already contains the candidate, confirming a save retires the journal. Reapplication uses complete validated snapshots, retaining IDs and preventing repeated sessions. Concurrent cache writers, changed or absent embedded history and corrupt data stop recovery. If the first identifying metadata was never saved, automatic reassociation is unavailable. The v0.5 panel offers explicit acceptance or discard. Cross-copy merging is deferred. A journal may survive a conflict and needs a future privacy-management workflow.
 

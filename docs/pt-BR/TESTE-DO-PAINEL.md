@@ -13,6 +13,12 @@ Use a sessão de teste com o Photoshop 27.11.2 e o UXP Developer Tool abertos. S
 6. Para comparar os modos, encerre a sessão antes de escolher outro. Em **Contínuo**, o tempo continua ao trocar para o navegador. Em **Janela ativa**, o contador pausa ao trocar de aplicativo ou minimizar o Photoshop e retoma ao voltar. Em **Documento ativo**, selecionar outro PSD também pausa a sessão e voltar ao PSD original a retoma. Em **Configurações**, você pode escolher o modo de registro para novas etapas.
 7. Para testar **Pausar por inatividade**, marque a opção em qualquer modo e digite **1**. Inicie a sessão e deixe o Photoshop em primeiro plano por um minuto sem interagir. O painel deve indicar **Pausado por inatividade**. Volte a interagir com o Photoshop e observe se o cronômetro retoma sozinho. Uma pausa feita com o botão **Pausar** sempre exige clicar em **Retomar**.
 
+### Valores por hora
+
+Depois de escolher acompanhar um PSD sintético, marque **Registrar valores por hora neste documento**. Escolha a moeda e preencha o **Valor padrão por hora**. Você pode informar outro valor para o artista selecionado ou deixar esse campo vazio para usar o padrão do documento.
+
+Inicie e encerre uma sessão. O painel mostra o total das sessões encerradas em cada moeda. Ao mudar um valor, a nova tarifa começa na sessão seguinte. Use **Aplicar valores por hora** para gravar a configuração no documento aberto e salve o PSD para persistir as alterações no arquivo. Desmarque a opção e aplique para ocultar os totais e registrar as próximas sessões sem valor. Os valores antigos continuam nos metadados.
+
 ## Ajustar o tamanho do painel
 
 Procure a alça no **canto inferior direito**. Se o painel estiver aberto a partir de uma coluna recolhida, arraste o **ícone do plugin na coluna** para uma área livre do Photoshop ou encaixe-o junto a **Camadas**. Para alargar um painel encaixado, arraste a divisória entre a coluna e a imagem. Os controles também ficam acessíveis pela rolagem interna. [Painéis recolhidos no Photoshop](https://helpx.adobe.com/photoshop/desktop/get-started/learn-the-basics/collapse-expand-icons.html)

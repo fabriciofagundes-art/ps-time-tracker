@@ -2,7 +2,7 @@
 
 These are milestone goals, not release dates or guarantees.
 
-v0.0.1 and v0.1 passed on the Windows Photoshop 27.11.2 test host. The v0.2 timer prototype is implemented and verified for manual control, document selection and closure in that host. The v0.5.3 panel subsequently demonstrated a real foreground idle pause. Physical window minimization and sleep remain validation items. The v0.3 prototype passed in-memory artist, stage and session attribution tests on the same host. The v0.4 storage prototype passed a real 15-second checkpoint, discard, plugin reload, recovery and PSD reopen on this host. The v0.5 panel integrates opt-in, artists, stages, timer controls, settings and recovery. The v0.5.3 follow-up exposes optional idle minutes in all three recording modes. v0.6 optional billing is next. See [verified results and limitations](HANDOFF.md).
+The Windows Photoshop 27.11.2 host passed the environment, XMP, timer, attribution, recovery and interactive panel prototypes. The panel supports an optional idle threshold with automatic resume on activity. The v0.6 build adds optional billing with separate BRL and USD totals. See [verified results and limitations](HANDOFF.md).
 
 | Version | Milestone |
 | --- | --- |
@@ -18,7 +18,7 @@ v0.0.1 and v0.1 passed on the Windows Photoshop 27.11.2 test host. The v0.2 time
 | v0.5.5 | Restore handling through UI activation and trusted panel input. Validate repeated native minimize/restore cycles. |
 | v0.5.6 | Owner verified Alt+Tab and title-bar minimize/restore. Taskbar minimization remains an open issue deferred by the owner. |
 | v0.5.7 | Resume automatically after inactivity in all modes. Preserve explicit manual pause and read existing PSD histories. |
-| v0.6 | Optional per-artist/document billing, BRL/USD |
+| v0.6 | Optional document billing, artist overrides, historical rate snapshots and separate BRL/USD totals. Synthetic save, reopen, recovery and disabling passed on Photoshop 27.11.2. |
 | v0.7 | Privacy warning, selective removal, clean-copy workflow |
 | v0.8 | Manual corrections, stage presets, Save As handling |
 | v0.9 | Consolidated donut chart, artist bar charts, filters and exports |

@@ -66,4 +66,9 @@
 - Resume automatically after inactivity in all recording modes, including for existing stage policies.
 - Keep the inactivity checkbox and duration in minutes. Show Resume only after a manual pause.
 
+## Unreleased — v0.6 optional billing
+- Add document hourly rates and artist overrides in BRL and USD, with separate totals.
+- Keep the rate and currency used at session start through checkpoint, save and recovery.
+- Read existing work logs and use schema v2 when billing is enabled.
+
 No installable release yet.

@@ -4,6 +4,7 @@ const { createSessionTracker } = require("./core/session-tracker.js");
 const { connectPhotoshopTimer } = require("./host/photoshop-timer.js");
 const { createWorkLogXmp } = require("./storage/work-log-xmp.js");
 const { openWorkLogStore } = require("./storage/work-log-store.js");
+const { parseRate, billingTotals, decimalAmount } = require("./core/billing.js");
 
 const modes = new Map([["free", "Contínuo"], ["photoshop", "Janela ativa"], ["document", "Documento ativo"]]);
 const states = { active: "Contando tempo", "manual-paused": "Pausa manual", "auto-paused": "Pausa automática" };
@@ -74,6 +75,8 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
   let formEntry;
   let artistChoices = [];
   let stageChoices = [];
+  let billingSummaryData;
+  let billingSummary = "";
   let busy = false;
   let closedNotice = "";
   let settingsOpen = false;
@@ -101,6 +104,25 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
 
   function artistChoice() { return artistChoices[Number(byId("artist").value)]; }
   function stageChoice() { return stageChoices[Number(byId("stage").value)]; }
+  function fillRate(field, rate) {
+    byId(field + "-currency").selectedIndex = rate?.currency === "USD" ? 1 : 0;
+    byId(field + "-rate").value = rate ? decimalAmount(rate.centsPerHour) : "";
+  }
+  function billingFields() {
+    show("billing-fields", byId("billing-enabled").checked);
+    show("apply-billing", byId("billing-enabled").checked || formEntry?.data.billing?.enabled === true);
+  }
+  function applyBilling(work, artistId) {
+    if (!byId("billing-enabled").checked) {
+      work.setBilling(false);
+      return;
+    }
+    const defaultRate = parseRate(byId("document-currency").value, byId("document-rate").value);
+    const artistRate = parseRate(byId("artist-currency").value, byId("artist-rate").value);
+    if (!artistId && artistRate) throw new Error("Selecione um artista existente ou inicie uma sessão para cadastrar este valor.");
+    work.setBilling(true, defaultRate);
+    if (artistId) work.setArtistRate(artistId, artistRate);
+  }
   function stageFields() {
     const stage = stageChoice();
     show("stage-fields", !stage);
@@ -115,6 +137,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     show("artist-fields", !artist);
     show("remember-fields", !artist || artist.id !== remembered?.id);
     const data = formEntry.work.snapshot();
+    fillRate("artist", data.billing?.artistRates.find(({ artistId }) => artistId === artist?.id)?.rate);
     stageChoices = data.stages.filter((stage) => !stage.archived);
     const preferred = lastStage(data, artist?.id);
     const index = stageChoices.findIndex((stage) => stage.id === preferred);
@@ -132,6 +155,9 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     byId("artist-name").value = "";
     byId("stage-name").value = "";
     byId("remember").checked = false;
+    byId("billing-enabled").checked = data.billing?.enabled === true;
+    fillRate("document", data.billing?.defaultRate);
+    billingFields();
     artistFields();
   }
   function restore(entry, text) {
@@ -194,7 +220,10 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     show("resume", !!tracking && timer.state === "manual-paused");
     show("retry", !!entry?.needsRetry || (!!entry?.written && !tracking && entry.store.status === "pending-save"));
     if (setup && formEntry !== entry) populate(entry);
-    if (setup) show("idle-fields", byId("enable-idle").checked);
+    if (setup) {
+      show("idle-fields", byId("enable-idle").checked);
+      billingFields();
+    }
     const doc = id == null ? null : target(id);
     say("doc-title", doc?.name ?? "Tempo de trabalho");
     show("elapsed", !!tracking);
@@ -221,12 +250,21 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
       entry.store.confirmSaved().catch((error) => say("error", error.message)).finally(() => { entry.confirming = false; });
     }
     if (entry && !doc.saved) entry.checkedClean = false;
-    const sessions = (entry?.data ?? preview?.data)?.sessions;
+    const history = entry?.data ?? preview?.data;
+    const sessions = history?.sessions;
     show("history-summary", !!sessions?.length);
     if (sessions?.length) {
       say("history", clock(sessions.reduce((total, session) => total + session.elapsedMs, 0), true));
       say("session-count", sessions.length + (sessions.length === 1 ? " sessão" : " sessões"));
     }
+    if (history !== billingSummaryData) {
+      billingSummaryData = history;
+      billingSummary = history?.billing?.enabled
+        ? billingTotals(sessions).map(({ currency, cents }) => currency + " " + decimalAmount(cents)).join(" · ")
+        : "";
+    }
+    show("billed-total", !!billingSummary);
+    say("billed-total", billingSummary ? "Valor registrado · " + billingSummary : "");
     if (reviewing) {
       const count = decodeWorkLog(entry.store.recoveryText).sessions.length;
       say("recovery-summary", "Sessões no PSD: " + entry.data.sessions.length + ". Na cópia local: " + count + ".");
@@ -275,6 +313,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     const work = createWorkLog({ documentId: entry.documentId, profiles, storedText: JSON.stringify(entry.work.snapshot()) });
     const artist = artistChoice() ?? profiles.create(byId("artist-name").value.trim() || null);
     work.addArtist(artist.id);
+    applyBilling(work, artist.id);
     const idle = byId("enable-idle").checked ? byId("idle").value.trim() : "";
     if (byId("enable-idle").checked && !idle) throw new Error("Informe após quantos minutos deseja pausar.");
     const policy = stagePolicy(byId("mode").value, idle);
@@ -310,6 +349,16 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
       await write(entry);
     },
     keep(id, entry) { entry.store.discardRecovery(); },
+    async "apply-billing"(id, entry) {
+      if (tracking || !entry || entry.store.recoveryText) return;
+      const work = createWorkLog({ documentId: entry.documentId, profiles, storedText: JSON.stringify(entry.work.snapshot()) });
+      const selectedArtistId = artistChoice()?.id;
+      const artist = entry.data.artists.find(({ id }) => id === selectedArtistId);
+      applyBilling(work, artist?.id);
+      entry.work = work;
+      entry.written = true;
+      await write(entry);
+    },
     start(id, entry, event) { return start(entry, event?.isTrusted === true); },
     pause() { tracker.pause(); },
     resume() { tracker.resume(); },
@@ -344,6 +393,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
   byId("artist").addEventListener("change", artistFields);
   byId("stage").addEventListener("change", stageFields);
   byId("enable-idle").addEventListener("change", () => show("idle-fields", byId("enable-idle").checked));
+  byId("billing-enabled").addEventListener("change", billingFields);
   byId("forget").addEventListener("click", () => {
     try {
       cache.removeItem(artistKey);

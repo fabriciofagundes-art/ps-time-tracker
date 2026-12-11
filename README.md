@@ -18,7 +18,7 @@ No mandatory account, subscription, telemetry or external server is planned.
 
 ## Development
 
-The v0.5 development panel supports per-document opt-in, artist/stage selection, timing controls, settings and local recovery review. Try the guarded [hands-on walkthrough in Brazilian Portuguese](docs/pt-BR/TESTE-DO-PAINEL.md) with a generated PSD. See the handoff for behavior verified on the Windows Photoshop host and the roadmap for upcoming functionality.
+The v0.6 development panel supports per-document opt-in, artist and stage selection, timer controls, local recovery review and optional hourly billing in BRL and USD. Try the guarded hands-on walkthrough with a generated PSD. See the handoff for behavior verified on the Windows Photoshop host and the roadmap for upcoming functionality. [Hands-on walkthrough in Brazilian Portuguese](docs/pt-BR/TESTE-DO-PAINEL.md)
 
 - [Functional specification](docs/SPECIFICATION.md)
 - [Technical architecture](docs/ARCHITECTURE.md)

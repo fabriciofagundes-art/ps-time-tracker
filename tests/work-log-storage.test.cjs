@@ -61,6 +61,54 @@ test("a restored stage and session retain their IDs and stay editable", () => {
   assert.deepEqual(work.snapshot().sessions.map((s) => s.elapsedMs), [25, 30]);
 });
 
+test("v1 PSD recovery accepts v2 billing and preserves the original period rates", async () => {
+  const f = setup();
+  const brl = { currency: "BRL", centsPerHour: 6000 };
+  const usd = { currency: "USD", centsPerHour: 2500 };
+  const store = await f.open();
+  f.work.setBilling(true, brl);
+  const current = f.work.beginSession(f.a.id, f.stage.id);
+  f.work.setArtistRate(f.a.id, usd);
+  assert.deepEqual(current.checkpoint(100).rate, brl);
+  current.complete(200);
+  f.record(300);
+  f.work.setBilling(false);
+  f.record(400);
+  const next = f.work.snapshot();
+  assert.equal(next.schemaVersion, 2);
+  assert.equal(next.billing.enabled, false);
+  assert.deepEqual(next.sessions.map((s) => s.rate), [undefined, brl, usd, undefined]);
+  await store.checkpoint(next);
+  Object.assign(f.state, { text: JSON.stringify(f.first), saved: true });
+  const journal = await f.open();
+  const restored = createWorkLog({ documentId: f.first.documentId, profiles: f.profiles,
+    newId: f.newId, storedText: journal.acceptRecovery() });
+  assert.deepEqual(restored.snapshot(), next);
+  await journal.checkpoint(restored.snapshot());
+  f.state.saved = true;
+  assert.equal(await journal.confirmSaved(), true);
+  assert.deepEqual(decodeWorkLog(f.state.text), next);
+  assert.equal(f.cache.size, 0);
+});
+
+test("billing rejects unknown currencies, fields and duplicate or unknown artist rates", () => {
+  const f = setup();
+  f.work.setBilling(true, { currency: "BRL", centsPerHour: 100 });
+  f.work.setArtistRate(f.a.id, { currency: "USD", centsPerHour: 0 });
+  f.record(100);
+  for (const mutate of [
+    (log) => { log.sessions[1].rate.currency = "EUR"; },
+    (log) => { log.billing.defaultRate.centsPerHour = 2.5; },
+    (log) => { log.billing.artistRates[0].artistId = "unknown"; },
+    (log) => { log.billing.artistRates.push(log.billing.artistRates[0]); },
+    (log) => { log.billing.defaultRate.extra = true; }
+  ]) {
+    const data = f.work.snapshot();
+    mutate(data);
+    assert.throws(() => decodeWorkLog(JSON.stringify(data)));
+  }
+});
+
 test("saved baseline plus recovery survives discard, retry and reopen once", async () => {
   const f = setup();
   const journal = await f.open();

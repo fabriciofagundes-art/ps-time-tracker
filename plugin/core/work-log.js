@@ -1,5 +1,6 @@
 const { readTrackingPolicy } = require("./timer.js");
 const { decodeWorkLog } = require("./work-log-schema.js");
+const { readRate } = require("./billing.js");
 
 function durableId() { return window.crypto.randomUUID(); }
 
@@ -62,10 +63,16 @@ function createWorkLog({ newId = durableId, documentId = newId(), profiles, stor
   const usedIds = new Set();
   const stages = [];
   const sessions = [];
+  let billing = null;
+  const artistRates = new Map();
   let pending = null;
   if (storedText !== undefined) {
     const data = decodeWorkLog(storedText);
     if (data.documentId !== documentId) throw new Error("Stored document identity differs.");
+    if (data.billing) {
+      billing = { enabled: data.billing.enabled, defaultRate: data.billing.defaultRate };
+      for (const { artistId, rate } of data.billing.artistRates) artistRates.set(artistId, rate);
+    }
     for (const artist of data.artists) {
       profiles.importArtist(artist);
       // A local profile must not reintroduce a name removed from a portable document.
@@ -92,11 +99,16 @@ function createWorkLog({ newId = durableId, documentId = newId(), profiles, stor
 
   function snapshot() {
     return {
-      schemaVersion: 1,
+      schemaVersion: billing ? 2 : 1,
       documentId,
       artists: Array.from(artistIds, (id) => ({ ...(embeddedArtists.get(id) ?? profiles.get(id)) })),
       stages: stages.map((stage) => ({ ...stage, policy: { ...stage.policy } })),
-      sessions: sessions.map((session) => ({ ...session }))
+      sessions: sessions.map((session) => session.rate ? { ...session, rate: { ...session.rate } } : { ...session }),
+      ...(billing && { billing: {
+        enabled: billing.enabled,
+        defaultRate: billing.defaultRate && { ...billing.defaultRate },
+        artistRates: Array.from(artistRates, ([artistId, rate]) => ({ artistId, rate: { ...rate } }))
+      } })
     };
   }
 
@@ -104,6 +116,16 @@ function createWorkLog({ newId = durableId, documentId = newId(), profiles, stor
     addArtist(id) {
       profiles.get(id);
       artistIds.add(id);
+    },
+    setBilling(enabled, defaultRate = null) {
+      if (typeof enabled !== "boolean") throw new TypeError("Invalid billing setting.");
+      if (enabled) billing = { enabled, defaultRate: defaultRate === null ? null : readRate(defaultRate) };
+      else if (billing) billing = { ...billing, enabled };
+    },
+    setArtistRate(artistId, rate) {
+      if (!billing?.enabled || !artistIds.has(artistId)) throw new Error("Expected a billed artist in this document.");
+      if (rate === null) artistRates.delete(artistId);
+      else artistRates.set(artistId, readRate(rate));
     },
     addStage(name, policy = { mode: "free" }) {
       const title = label(name);
@@ -147,6 +169,8 @@ function createWorkLog({ newId = durableId, documentId = newId(), profiles, stor
       const stage = stages[stageIndex(stageId)];
       if (stage.archived) throw new Error("Restore the archived stage before tracking it.");
       const entry = { id: allocateId(newId, usedIds), artistId, stageId };
+      const rate = billing?.enabled ? artistRates.get(artistId) ?? billing.defaultRate : null;
+      if (rate) entry.rate = Object.freeze({ ...rate });
       pending = entry;
 
       return {
