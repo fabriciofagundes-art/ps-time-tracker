@@ -154,3 +154,16 @@ After the owner confirmed they would perform the sequence, a new read-only 45-se
 This provides the missing event payload for the v0.5.4/v0.5.5 regression. The old handler interpreted restoration as another minimization. The v0.5.6 handler uses didMinimizeWindow to set the latch and foreground. The 59 local tests passed, including true-to-false restoration without pointer input, manual pause precedence and original-document attribution. Native post-fix acceptance is pending. Before reloading the plugin, a read-only count reported one open document. Reload was deferred while the owner saves and closes it, as required by the host safety policy.
 
 After the owner saved and closed the document, a fresh count confirmed zero open documents. Adobe CLI reloaded the development panel v0.5.6, and both plugin-load and panel-show were observed on Photoshop 27.11.2 / UXP 9.4.1. The corrected panel is available for the owner's post-fix taskbar acceptance sequence.
+
+### v0.5.6 post-reload acceptance — 2026-12-10
+
+| Photoshop 27.11.2 on Windows | Observed result | Status |
+| --- | --- | --- |
+| Owner's physical checks | Alt+Tab and the title-bar minimize button both pause and resume. Clicking the Windows taskbar icon still lets time accrue. | PASS for Alt+Tab and title bar; FAIL for taskbar pause |
+| Guarded synthetic PSD in Active document mode | The native title-bar button minimized the verified Photoshop frame for about 20.5 seconds. Two samples while minimized were identical at 42,000 ms with the background pause reason. Restoring the frame resumed counting to 48,591 ms without panel input. Cleanup closed the saved fixture, confirmed zero documents and unloaded the test harness. | PASS for title bar |
+| Windows shortcut attempt | Windows reported focus loss but the frame stayed unminimized after Win+Down. | Inconclusive for taskbar |
+| Isolated taskbar capture | During the 150-second observation the frame stayed visible and in the foreground and UXP reported no transitions. The automation target list did not expose the taskbar. | Physical click still needed during a measured interval |
+
+The UXP runtime did not expose the browser document focus/visibility queries checked here. An exploratory Photoshop property query raised an unavailable-command dialog. The diagnostic was stopped and its notices dismissed. The repeatable observer uses event listeners and a timer. It compares their timestamps with an independent, read-only Windows frame probe. The generic process main-window handle sometimes resolved to an overlay, so the probe verifies the Photoshop frame class and process before sampling.
+
+The combined command in [local testing](LOCAL_TESTING.md) passed a five-second run. All 59 local tests passed. The production timer remains v0.5.6. Capture one taskbar-only cycle, align the Windows and UXP transitions, then verify frozen elapsed time during the minimized interval on a synthetic PSD.

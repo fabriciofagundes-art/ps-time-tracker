@@ -148,4 +148,10 @@ With the development panel already loaded, run the following command in the repo
 
     node scripts/observe-focus.cjs 27.11.2
 
-Wait for the ready marker. During its 45-second observation window, minimize and restore Photoshop through the Windows taskbar, then switch away and back with Alt+Tab. The observer records only event names, groups, elapsed milliseconds and boolean descriptor fields. It does not access documents, timer sessions, cursor coordinates or key content. It removes its listeners at the end and reports cleanup. A ready and finished pair with zero events is inconclusive unless the interaction timing is independently confirmed. The command uses Adobe's existing loopback debugger and the exact development-plugin identity.
+For a Windows taskbar regression, run the following command from the repository. It starts the frame observer after the UXP listener is ready. Use a dedicated session with the development panel loaded. The window test also works with zero open documents.
+
+    node scripts/observe-focus.cjs 27.11.2 150 --taskbar
+
+Wait for the UXP ready marker and the first Windows sample. Bring Photoshop to the foreground. Click its taskbar icon, leave it minimized for eight seconds, then restore with the same icon. Keep Alt+Tab and title-bar controls in separate trials. Report if Windows opened thumbnail previews instead of minimizing.
+
+Match the UTC millisecond timestamps. The PowerShell probe samples the verified Photoshop frame every 100 ms and reports changes to two flags, minimized and foreground. Overlays can share the process, so its first visible window is an unreliable substitute for the frame. UXP records notification names, boolean descriptor fields and panel focus/blur/visibility signals. It flags callback gaps above one second. A gap by itself cannot establish minimization. Listener cleanup produces a finished marker. Raw observations stay local. Verify the actual elapsed time separately with a synthetic session.
