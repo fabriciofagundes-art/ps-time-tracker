@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 $run = & (Join-Path $PSScriptRoot 'prepare-xmp-run.ps1') | ConvertFrom-Json
 $repo = Split-Path -Parent $PSScriptRoot
 $plugin = Join-Path (Split-Path -Parent $run.fixtures) 'plugin'
-foreach ($module in @('core/timer.js','core/billing.js','core/work-log.js','core/session-tracker.js','host/photoshop-timer.js','core/work-log-schema.js','storage/xmp.js','storage/work-log-xmp.js','storage/work-log-store.js')) {
+foreach ($module in @('core/timer.js','core/billing.js','core/time-corrections.js','core/work-log.js','core/session-tracker.js','host/photoshop-timer.js','core/work-log-schema.js','storage/xmp.js','storage/work-log-xmp.js','storage/work-log-store.js')) {
     $dest = Join-Path $plugin $module
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $dest))
     Copy-Item -LiteralPath (Join-Path $repo "plugin/$module") -Destination $dest

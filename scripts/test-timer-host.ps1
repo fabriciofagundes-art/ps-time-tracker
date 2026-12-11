@@ -5,14 +5,15 @@ param(
     [switch]$Storage,
     [switch]$Panel,
     [switch]$Privacy,
+    [switch]$Corrections,
     [switch]$Demo,
     [ValidatePattern('^run-[0-9a-f]{32}$')][string]$FromRun
 )
 
 $ErrorActionPreference = 'Stop'
 if ($FromRun -and -not $Demo) { throw '-FromRun requires -Demo.' }
-if ($Privacy -and $Demo) { throw '-Privacy runs an automated scenario.' }
-if ($Demo -or $Privacy) { $Panel = $true }
+if (@($Demo, $Privacy, $Corrections).Where({ $_ }).Count -gt 1) { throw 'Select one panel scenario.' }
+if ($Demo -or $Privacy -or $Corrections) { $Panel = $true }
 $demoReady = $false
 $watchReady = $false
 if ($Panel -and $Storage) { throw 'Select one integration scenario.' }
@@ -58,7 +59,9 @@ try {
             Write-Output ('.\scripts\uxp.ps1 Unload -PhotoshopVersion ' + $PhotoshopVersion + ' -HostRun ' + $run.runId)
             return
         }
-        $operations = if ($Privacy) {
+        $operations = if ($Corrections) {
+            @('--panel-first','--panel-correct-time','--panel-verify-corrections','--panel-copy','--panel-erase','--panel-verify-erase')
+        } elseif ($Privacy) {
             @('--panel-first','--panel-copy','--panel-erase','--panel-verify-erase')
         } else {
             @('--panel-first','--panel-next','--panel-recover','--panel-keep','--panel-copy','--panel-erase','--panel-verify-erase')

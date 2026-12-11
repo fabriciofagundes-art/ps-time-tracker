@@ -34,7 +34,13 @@ The v0.4 storage modules restore versioned work logs and use UXP crypto.randomUU
 ## Storage
 The storage controller accepts a guarded document adapter and a plugin-local key/value cache. Open tracking only after opt-in. Its 15-second scheduler takes a fresh snapshot (use the session tracker's checkpoint while timing), stores recovery data locally, updates one XMP property in an explicit modal document scope, and checks readback. On stop, stop the scheduler and checkpoint the final snapshot. A regular Photoshop save makes embedded history portable. Only a clean document with matching XMP is reported as saved.
 
-The workLog property accepts JSON schema versions 1, 2 and 3. The product namespace is https://pstimetracker.org/ns/worklog/1.0/ and synthetic integration uses the isolated test namespace. Both use the same adapter. The schema rejects unknown fields and versions, invalid references, conflicting IDs and inputs above 1,048,576 UTF-16 code units. Unrelated XMP is carried through each edit.
+The workLog property accepts JSON schema versions 1 through 4. The product namespace is https://pstimetracker.org/ns/worklog/1.0/ and synthetic integration uses the isolated test namespace. Both use the same adapter. The schema rejects unknown fields and versions, invalid references, conflicting IDs and inputs above 1,048,576 UTF-16 code units. Unrelated XMP is carried through each edit.
+
+## Manual time corrections
+
+The first correction upgrades the log to schema version 4. Each append-only entry contains a durable ID, artist ID, stage ID, signed millisecond adjustment and reason. Older logs open with their original version until a correction is added. An adjustment leaves timed sessions intact. Correcting an earlier adjustment adds an inverse entry. The model and reader reject a negative adjusted total for any artist and stage. Stages with a correction are kept available for audit, including when archived.
+
+The document total and project cost use the sum of timed sessions and corrections. The existing checkpoint and recovery paths save the complete log, including the list of audit entries. All correction data lives in the tracker namespace and is covered by privacy cleanup and the delivery copy workflow.
 
 ## Project budget and estimated cost
 

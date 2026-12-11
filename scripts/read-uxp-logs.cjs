@@ -23,6 +23,8 @@ async function readLogs(version, runId, command) {
     "--panel-layout": "panelLayout",
     "--panel-keep": "panelKeep",
     "--panel-copy": "panelCopy",
+    "--panel-correct-time": "panelCorrectTime",
+    "--panel-verify-corrections": "panelVerifyCorrections",
     "--panel-erase": "panelErase",
     "--panel-verify-erase": "panelVerifyErase",
     "--panel-watch-privacy": "panelWatchPrivacy",

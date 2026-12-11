@@ -229,3 +229,16 @@ The host's close notification arrived after the document became unavailable for 
 | Development panel | The Adobe CLI accepted the manifest. The debugger observed v0.7.1 reload and panel-show with zero documents. | PASS |
 
 Native closure during application quit and other host versions remain unverified.
+
+## v0.8.0 manual time corrections — 2026-12-11
+
+The panel records a signed duration, an artist, a stage and a reason as a separate correction. Original sessions stay available for audit. The corrected duration feeds the document total and project cost. The first correction upgrades the work log to schema v4. The current reader also opens v1–v3 logs. Older builds need updating to read a corrected PSD.
+
+| Scenario | Observed | Result |
+| --- | --- | --- |
+| Local suite | 71 tests passed, including signed correction recovery, invalid duration and reason, conflicting IDs and rejected negative artist-stage balance. | PASS |
+| Photoshop 27.11.2, UXP 9.4.1, corrections | The guarded panel added 15 minutes and subtracted five for the same artist and stage. It preserved the recorded session, showed both reasons and recalculated the project cost. The saved PSD reopened with a net 600,000 ms addition and the audit history visible. | PASS |
+| Photoshop 27.11.2, UXP 9.4.1, privacy | Copying the corrected PSD preserved the source, both layers and the unrelated label. Erasing the corrected history cleared the linked journal. Independent inspection of the saved fixture verified the tracker namespace was absent, the unrelated XMP remained and the host returned to zero open documents. | PASS |
+| Development panel | Manifest validation, load and panel-show passed in the empty Photoshop session. | PASS |
+
+Stage presets and Save As history handling are the remaining v0.8 work.

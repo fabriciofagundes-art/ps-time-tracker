@@ -5,6 +5,7 @@ const { decodeWorkLog } = require("../plugin/core/work-log-schema.js");
 const { openWorkLogStore } = require("../plugin/storage/work-log-store.js");
 const { createSessionTracker } = require("../plugin/core/session-tracker.js");
 const { createTimer } = require("../plugin/core/timer.js");
+const { parseCorrectionDuration, recordedTime } = require("../plugin/core/time-corrections.js");
 
 function setup() {
   let count = 0;
@@ -59,6 +60,49 @@ test("a restored stage and session retain their IDs and stay editable", () => {
   work.renameStage(f.stage.id, "Paint");
   work.beginSession(f.a.id, f.stage.id).complete(30);
   assert.deepEqual(work.snapshot().sessions.map((s) => s.elapsedMs), [25, 30]);
+});
+
+test("signed time corrections keep sessions intact and recover once after a discarded save", async () => {
+  const f = setup();
+  const store = await f.open();
+  f.work.correctTime(f.a.id, f.stage.id, parseCorrectionDuration("00:15:00"), "Offline sketch");
+  f.work.correctTime(f.a.id, f.stage.id, -parseCorrectionDuration("00:05:00"), "Excluded setup");
+  const next = f.work.snapshot();
+  assert.equal(next.schemaVersion, 4);
+  assert.deepEqual(next.sessions, f.first.sessions);
+  assert.equal(recordedTime(next), 600025n);
+  await store.checkpoint(next);
+  Object.assign(f.state, { text: JSON.stringify(f.first), saved: true });
+  const recovered = await f.open();
+  assert.deepEqual(decodeWorkLog(recovered.acceptRecovery()), next);
+  await recovered.checkpoint(next);
+  f.state.saved = true;
+  assert.equal(await recovered.confirmSaved(), true);
+  assert.equal((await f.open()).recoveryText, null);
+  assert.deepEqual(decodeWorkLog(f.state.text), next);
+});
+
+test("corrections reject invalid durations, reasons and negative balances by assignment", () => {
+  const f = setup();
+  const other = f.work.addStage("Ink");
+  for (const input of ["00:00:00", "00:60:00", "1:00", "-1:20:00", "9007199254740991:00:00"]) {
+    assert.throws(() => parseCorrectionDuration(input), /formato/);
+  }
+  assert.equal(parseCorrectionDuration("25:00:00,375"), 90000375);
+  assert.throws(() => f.work.correctTime(f.a.id, other.id, -1, "Wrong stage"), /excede/);
+  assert.throws(() => f.work.correctTime(f.a.id, other.id, 1, ""), /motivo/);
+  f.work.correctTime(f.a.id, other.id, 10, "Manual addition");
+  f.work.correctTime(f.a.id, other.id, -10, "Undo addition");
+  const corrected = f.work.snapshot();
+  assert.throws(() => f.work.correctTime(f.a.id, other.id, -1, "Below zero"), /excede/);
+  assert.throws(() => f.work.removeStage(other.id), /in use/);
+  assert.deepEqual(f.work.snapshot(), corrected);
+  assert.equal(recordedTime(corrected), 25n);
+  corrected.corrections[1].deltaMs = -11;
+  assert.throws(() => decodeWorkLog(JSON.stringify(corrected)), /excede/);
+  corrected.corrections[1].deltaMs = -10;
+  corrected.corrections[1].id = corrected.sessions[0].id;
+  assert.throws(() => decodeWorkLog(JSON.stringify(corrected)), /Duplicate/);
 });
 
 test("v2 PSD recovery accepts a project budget while preserving the legacy rates and elapsed time", async () => {

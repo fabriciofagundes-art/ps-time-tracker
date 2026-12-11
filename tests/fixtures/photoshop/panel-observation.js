@@ -1,6 +1,6 @@
 const photoshop = require("photoshop");
 const { xmp } = require("uxp");
-const { mountPanel } = require("./panel.js");
+const { mountPanel, clock } = require("./panel.js");
 const { createWorkLogXmp } = require("./storage/work-log-xmp.js");
 const { createXmpAdapter } = require("./storage/xmp.js");
 const { assertEmpty, samePath } = require("./safety.js");
@@ -193,6 +193,51 @@ function makePanelObservation(lifecycle) {
     await close(id);
     return { preservedSessions: 2, openDocuments: 0 };
   }
+  async function panelCorrectTime() {
+    const id = photoshop.app.activeDocument.id;
+    target(id);
+    const before = JSON.parse((await host(id).read()).text);
+    await click("inspect", () => visible("setup"));
+    for (const [operation, duration, reason] of [[0, "00:15:00", "Offline synthetic study"],
+      [1, "00:05:00", "Exclude synthetic setup"]]) {
+      await click("adjust-time", () => visible("correction-form"));
+      el("correction-operation").selectedIndex = operation;
+      el("correction-duration").value = duration;
+      el("correction-reason").value = reason;
+      await click("apply-correction", () => !visible("correction-form") && visible("correction-log"));
+      check(el("correction-items").textContent.includes(reason), "The adjustment is absent from the audit history.");
+    }
+    const data = JSON.parse((await host(id).read()).text);
+    const session = before.sessions[0];
+    check(data.schemaVersion === 4 && JSON.stringify(data.sessions) === JSON.stringify(before.sessions)
+      && data.corrections.length === 2 && data.corrections[0].deltaMs === 900000
+      && data.corrections[1].deltaMs === -300000
+      && data.corrections.every((item) => item.artistId === session.artistId && item.stageId === session.stageId),
+      "The corrections modified original sessions or changed attribution.");
+    const adjusted = firstElapsedMs + 600000;
+    const labor = String(Math.round(adjusted * 12050 / 3600000)).padStart(3, "0");
+    check(el("history").textContent === clock(adjusted, true)
+      && el("project-cost").textContent.endsWith(labor.slice(0, -2) + "," + labor.slice(-2)),
+      "The adjusted time or cost is incorrect.");
+    await save(id);
+    await until(() => el("storage").textContent === "Histórico salvo no PSD.", "saved corrections");
+    await close(id);
+    return { corrections: 2, netAdjustmentMs: 600000, sessionsPreserved: true, costRecalculated: true };
+  }
+  async function panelVerifyCorrections() {
+    const id = photoshop.app.activeDocument.id;
+    target(id);
+    await until(() => visible("correction-history"), "saved corrections preview");
+    check(el("history").textContent === clock(firstElapsedMs + 600000, true)
+      && el("storage").textContent === "Histórico salvo no PSD." && target(id).saved,
+      "The PSD did not reopen with the adjusted duration.");
+    await click("toggle-correction-log", () => visible("correction-log"));
+    check(el("correction-items").textContent.includes("Offline synthetic study")
+      && el("correction-items").textContent.includes("Exclude synthetic setup"),
+      "The two correction reasons did not survive save and reopen.");
+    await close(id);
+    return { adjustedTimeRestored: true, auditRestored: true, openDocuments: 0 };
+  }
   async function seedPrivacyTest(id, withLayer = false) {
     const adapter = createXmpAdapter(photoshop.action, xmp);
     await photoshop.core.executeAsModal(async () => {
@@ -348,6 +393,6 @@ function makePanelObservation(lifecycle) {
   }
   return { panelConnect, panelLayout, panelFirst, panelNext, panelRecover, panelKeep, panelCopy, panelErase,
     panelVerifyErase, panelWatchPrivacy, panelCloseWarning, panelChooseReopen, panelConfirmReopened, panelCleanup,
-    panelPreviewDelivery: () => panelCopy(true), panelSaveDelivery };
+    panelPreviewDelivery: () => panelCopy(true), panelSaveDelivery, panelCorrectTime, panelVerifyCorrections };
 }
 module.exports = { makePanelObservation };

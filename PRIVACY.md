@@ -4,6 +4,8 @@ PS Time Tracker is intended to operate locally, without mandatory accounts, tele
 
 Embedded metadata can travel with a PSD and be read by recipients without the plugin. Depending on the user's choices, it may contain artist names/IDs, stage names, session times and optional hourly rates. Local recovery caches and exported reports may also contain private data.
 
+Correction durations, attribution and reasons are stored in the same tracker metadata and can be included in recovery. Both full cleanup and the delivery copy remove this correction history from the document being prepared for sharing.
+
 Before sharing a PSD, use **Fechar com privacidade… → Apagar dados** and save the PSD. This removes the tracker namespace containing elapsed time, artists, stages, sessions, rates and the budget. It also stops the document's current session and removes that history's matching local recovery entry when its identity can be validated. Other XMP and the local artist preference stay available. A pending reminder stays visible until saving and readback succeed. The v0.7 fixture checks a saved PSD independently for the absent namespace and a preserved unrelated label.
 
 Use **Fechar com privacidade… → Criar cópia limpa** to prepare a separate delivery document. Photoshop duplicates the open document with its layers, and the plugin verifies that the tracker namespace is absent in the duplicate. Save that separate tab as a new PSD. This flow preserves the original document's history and local recovery.

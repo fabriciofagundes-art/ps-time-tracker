@@ -14,6 +14,14 @@
         <div class="clock" id="history"></div>
         <p id="session-count"></p>
       </section>
+      <section id="correction-history" aria-label="Histórico de correções">
+        <sp-button id="toggle-correction-log">Ver correções</sp-button>
+        <div id="correction-log">
+          <div id="correction-items"></div>
+          <sp-button id="newer-corrections">Mais recentes</sp-button>
+          <sp-button id="older-corrections">Mais antigas</sp-button>
+        </div>
+      </section>
       <div class="clock" id="elapsed" aria-label="Tempo da sessão"></div>
       <section id="project-finances" aria-label="Orçamento e custo do projeto">
         <p id="budget-total"></p>
@@ -42,25 +50,38 @@
         <label for="stage">Etapa</label>
         <select id="stage"></select>
         <div id="stage-fields"><label for="stage-name">Nome da nova etapa</label><input id="stage-name" type="text" placeholder="Ex. Esboço"></div>
-        <label for="mode">Modo de registro</label>
-        <select id="mode"><option value="free">Contínuo</option><option value="photoshop">Janela ativa</option><option value="document">Documento ativo</option></select>
-        <label><input type="checkbox" id="enable-idle"> Pausar por inatividade</label>
-        <div id="idle-fields">
-          <label for="idle">Minutos sem atividade no Photoshop</label>
-          <input id="idle" type="text" inputmode="decimal" placeholder="Ex. 5">
-          <p>Ao voltar à atividade no Photoshop, o cronômetro retoma automaticamente.</p>
+        <div id="tracking-setup">
+          <label for="mode">Modo de registro</label>
+          <select id="mode"><option value="free">Contínuo</option><option value="photoshop">Janela ativa</option><option value="document">Documento ativo</option></select>
+          <label><input type="checkbox" id="enable-idle"> Pausar por inatividade</label>
+          <div id="idle-fields">
+            <label for="idle">Minutos sem atividade no Photoshop</label>
+            <input id="idle" type="text" inputmode="decimal" placeholder="Ex. 5">
+            <p>Ao voltar à atividade no Photoshop, o cronômetro retoma automaticamente.</p>
+          </div>
+          <label><input type="checkbox" id="billing-enabled"> Acompanhar orçamento e custo</label>
+          <div id="billing-fields">
+            <label for="document-rate">Valor-hora do projeto</label>
+            <input id="document-rate" type="text" inputmode="decimal" placeholder="0,00">
+            <label for="project-budget">Orçamento do projeto</label>
+            <input id="project-budget" type="text" inputmode="decimal" placeholder="0,00">
+            <p>Use a mesma moeda nos dois campos. O valor-hora e o orçamento acompanham o PSD salvo.</p>
+          </div>
+          <sp-button id="apply-billing">Aplicar valores do projeto</sp-button>
+          <p>O artista, a etapa e o tempo acompanham o PSD quando você o salva.</p>
+          <sp-button id="start" variant="cta">Iniciar sessão</sp-button>
         </div>
-        <label><input type="checkbox" id="billing-enabled"> Acompanhar orçamento e custo</label>
-        <div id="billing-fields">
-          <label for="document-rate">Valor-hora do projeto</label>
-          <input id="document-rate" type="text" inputmode="decimal" placeholder="0,00">
-          <label for="project-budget">Orçamento do projeto</label>
-          <input id="project-budget" type="text" inputmode="decimal" placeholder="0,00">
-          <p>Use a mesma moeda nos dois campos. O valor-hora e o orçamento acompanham o PSD salvo.</p>
+        <sp-button id="adjust-time">Ajustar tempo…</sp-button>
+        <div id="correction-form">
+          <label for="correction-operation">Ação</label>
+          <select id="correction-operation"><option value="add">Adicionar tempo</option><option value="subtract">Subtrair tempo</option></select>
+          <label for="correction-duration">Duração (hh:mm:ss)</label>
+          <input id="correction-duration" type="text" placeholder="00:15:00">
+          <label for="correction-reason">Motivo</label>
+          <input id="correction-reason" type="text" maxlength="200">
+          <sp-button id="apply-correction" variant="cta">Registrar correção</sp-button>
+          <sp-button id="cancel-correction">Cancelar</sp-button>
         </div>
-        <sp-button id="apply-billing">Aplicar valores do projeto</sp-button>
-        <p>O artista, a etapa e o tempo acompanham o PSD quando você o salva.</p>
-        <sp-button id="start" variant="cta">Iniciar sessão</sp-button>
         <sp-button id="leave">Deixar de acompanhar</sp-button>
       </section>
       <section id="transport">

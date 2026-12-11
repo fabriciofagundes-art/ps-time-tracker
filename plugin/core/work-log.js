@@ -1,6 +1,7 @@
 const { readTrackingPolicy } = require("./timer.js");
 const { decodeWorkLog } = require("./work-log-schema.js");
 const { isAmount } = require("./billing.js");
+const { validateCorrection, validateCorrectedBalances } = require("./time-corrections.js");
 
 function durableId() { return window.crypto.randomUUID(); }
 
@@ -63,6 +64,7 @@ function createWorkLog({ newId = durableId, documentId = newId(), profiles, stor
   const usedIds = new Set();
   const stages = [];
   const sessions = [];
+  const corrections = [];
   let legacyBilling;
   let projectBudget;
   let pending = null;
@@ -87,6 +89,10 @@ function createWorkLog({ newId = durableId, documentId = newId(), profiles, stor
       usedIds.add(session.id);
       sessions.push(session);
     }
+    for (const correction of data.corrections ?? []) {
+      usedIds.add(correction.id);
+      corrections.push(correction);
+    }
   }
 
   function stageIndex(id) {
@@ -97,7 +103,7 @@ function createWorkLog({ newId = durableId, documentId = newId(), profiles, stor
 
   function snapshot() {
     return {
-      schemaVersion: projectBudget ? 3 : legacyBilling ? 2 : 1,
+      schemaVersion: corrections.length ? 4 : projectBudget ? 3 : legacyBilling ? 2 : 1,
       documentId,
       artists: Array.from(artistIds, (id) => ({ ...(embeddedArtists.get(id) ?? profiles.get(id)) })),
       stages: stages.map((stage) => ({ ...stage, policy: { ...stage.policy } })),
@@ -107,7 +113,8 @@ function createWorkLog({ newId = durableId, documentId = newId(), profiles, stor
         defaultRate: legacyBilling.defaultRate && { ...legacyBilling.defaultRate },
         artistRates: legacyBilling.artistRates.map(({ artistId, rate }) => ({ artistId, rate: { ...rate } }))
       } }),
-      ...(projectBudget && { projectBudget: { ...projectBudget } })
+      ...(projectBudget && { projectBudget: { ...projectBudget } }),
+      ...(corrections.length > 0 && { corrections: corrections.map((item) => ({ ...item })) })
     };
   }
 
@@ -155,10 +162,20 @@ function createWorkLog({ newId = durableId, documentId = newId(), profiles, stor
     },
     removeStage(id) {
       const index = stageIndex(id);
-      if (pending?.stageId === id || sessions.some((session) => session.stageId === id)) {
+      if (pending?.stageId === id || sessions.some((session) => session.stageId === id)
+          || corrections.some((correction) => correction.stageId === id)) {
         throw new Error("This stage is in use. Stop its timer and archive it to preserve its history.");
       }
       stages.splice(index, 1);
+    },
+    correctTime(artistId, stageId, deltaMs, reason) {
+      if (pending) throw new Error("Encerre a sessão antes de ajustar o tempo.");
+      if (!artistIds.has(artistId)) throw new Error("Escolha um artista deste documento.");
+      stageIndex(stageId);
+      validateCorrection(deltaMs, reason);
+      const correction = { artistId, stageId, deltaMs, reason };
+      validateCorrectedBalances(sessions, [...corrections, correction]);
+      corrections.push({ id: allocateId(newId, usedIds), ...correction });
     },
     beginSession(artistId, stageId) {
       if (pending) throw new Error("This document already has a session in progress.");

@@ -1,5 +1,6 @@
 const { readTrackingPolicy } = require("./timer.js");
 const { isAmount, isLegacyRate } = require("./billing.js");
+const { validateCorrection, validateCorrectedBalances } = require("./time-corrections.js");
 
 // Limit both parser input and the serialized output accepted by this schema.
 const MAX_TEXT = 1024 * 1024;
@@ -22,12 +23,15 @@ function string(value) {
 function decodeWorkLog(text) {
   if (typeof text !== "string" || text.length > MAX_TEXT) throw new Error("Invalid work-log size.");
   const data = JSON.parse(text);
-  if (![1, 2, 3].includes(data?.schemaVersion)) throw new Error("Unsupported work-log schema.");
-  const projectBudget = data.schemaVersion === 3;
-  const legacyBilling = data.schemaVersion === 2 || (projectBudget && Object.prototype.hasOwnProperty.call(data, "billing"));
+  if (![1, 2, 3, 4].includes(data?.schemaVersion)) throw new Error("Unsupported work-log schema.");
+  const corrected = data.schemaVersion === 4;
+  const owns = (key) => Object.prototype.hasOwnProperty.call(data, key);
+  const projectBudget = data.schemaVersion === 3 || (corrected && owns("projectBudget"));
+  const legacyBilling = data.schemaVersion === 2 || (data.schemaVersion >= 3 && owns("billing"));
   const logFields = ["schemaVersion", "documentId", "artists", "stages", "sessions"];
   if (legacyBilling) logFields.push("billing");
   if (projectBudget) logFields.push("projectBudget");
+  if (corrected) logFields.push("corrections");
   fields(data, logFields);
   if (projectBudget) {
     const { projectBudget: budget } = data;
@@ -89,6 +93,18 @@ function decodeWorkLog(text) {
     unique(recordIds, session.id);
     if (!artists.has(session.artistId) || !stages.has(session.stageId)
         || !Number.isSafeInteger(session.elapsedMs) || session.elapsedMs <= 0) throw new Error("Invalid work-log session.");
+  }
+  if (corrected) {
+    if (!Array.isArray(data.corrections) || !data.corrections.length) throw new Error("Invalid time corrections.");
+    for (const correction of data.corrections) {
+      fields(correction, ["id", "artistId", "stageId", "deltaMs", "reason"]);
+      unique(recordIds, correction.id);
+      if (!artists.has(correction.artistId) || !stages.has(correction.stageId)) {
+        throw new Error("Invalid time correction attribution.");
+      }
+      validateCorrection(correction.deltaMs, correction.reason);
+    }
+    validateCorrectedBalances(data.sessions, data.corrections);
   }
   return data;
 }

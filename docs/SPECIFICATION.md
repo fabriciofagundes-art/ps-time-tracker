@@ -10,7 +10,7 @@ Record the creative process without requiring billing or online services. Suppor
 - Automatic startup with Photoshop and document-open detection are intended; validate UXP lifecycle behavior, including hidden panels.
 - A document switch must not misattribute time. Only one active timer per local user is proposed for the first release. Manual pause, resume and stop are required.
 - Allow stage creation, renaming, ordering, deletion with explicit handling of recorded sessions, and reuse via stage presets.
-- Allow manual time additions and corrections, ideally as auditable records rather than silently changing history.
+- Allow signed manual time corrections attributed to an artist and a stage. Record a required reason and keep the original timed sessions available. Prevent an adjustment from making that artist and stage's total negative. Include the adjusted duration in the document total and cost estimate.
 - On Save As, offer to inherit history or start a new record; distinguish a new copy from a renamed original.
 - Offer a privacy prompt before closing through the plugin, with a choice to remove all tracker data or keep it. When a native Photoshop close notification arrives after the tracked document has already closed, offer to reopen a PSD for privacy review. Show a persistent reminder while tracker data is present, and mark removal as saved after Photoshop confirms the save and the namespace is absent.
 

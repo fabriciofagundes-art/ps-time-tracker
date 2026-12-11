@@ -127,6 +127,12 @@ The same runner checks that a duplicate keeps the fixture layers and unrelated X
 
 To test the full reopen flow, run `--panel-watch-privacy`, close the verified saved source through Photoshop and use `--panel-choose-reopen` in the alert. Select the exact generated fixture in Photoshop's Open dialog. `--panel-close-warning` reports the follow-up review. The `--panel-confirm-reopened` command confirms deletion only for the identified synthetic PSD.
 
+### Manual time corrections
+
+    .\scripts\test-timer-host.ps1 -PhotoshopVersion 27.11.2 -Corrections
+
+The guarded panel fixture saves a timed session, adds fifteen minutes and subtracts five for the same artist and stage. It checks the unchanged session, both reasons and the recomputed cost, then saves and reopens the PSD. The remaining phases verify privacy cleanup for the corrected log and a clean layered delivery copy. Local tests also exercise underflow, invalid attribution and recovery from a discarded save.
+
 ### Measuring the floating panel
 
 After the desktop is available in an authorized synthetic session, start the guarded demo. Use the run ID in the unload command to measure the panel's scroll viewport before and after a native mouse drag:

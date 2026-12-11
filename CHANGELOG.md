@@ -85,4 +85,9 @@
 - Duplicate the Photoshop document with its layers, clear tracker metadata in the copy and leave it open for an explicit save.
 - Reopen for privacy review through Photoshop's native Open dialog.
 
+## Unreleased — v0.8 manual time corrections
+- Add or subtract time for an assigned artist and stage with a recorded reason.
+- Save corrections alongside the original timed sessions and use the adjusted total for project cost.
+- Show correction history in the panel and include it in tracker privacy cleanup.
+
 No installable release yet.

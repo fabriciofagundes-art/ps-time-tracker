@@ -16,4 +16,6 @@ sp-button { margin: 3px 4px 3px 0; }
 #privacy-status { font-weight: 600; }
 .privacy-dialog-body { padding: 10px 16px 16px; }
 #privacy { display: none; }
+#correction-form, #correction-history, #correction-log { display: none; }
+#correction-items p { overflow-wrap: break-word; }
 #history-summary, #elapsed, #project-finances, #welcome, #recovery, #setup, #transport, #retry, #settings { display: none; }
