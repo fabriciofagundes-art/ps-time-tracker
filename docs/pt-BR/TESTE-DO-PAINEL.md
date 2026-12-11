@@ -19,6 +19,13 @@ Depois de escolher acompanhar um PSD sintético, marque **Acompanhar orçamento 
 
 Clique em **Aplicar valores do projeto**, inicie uma sessão e acompanhe o custo estimado. O cálculo usa o tempo acumulado do PSD e o da sessão em andamento. Com valor-hora de **80,00**, orçamento de **1000,00** e **10 horas** de trabalho, o painel mostra custo de **800,00** e folga de **200,00**. Com **13 horas**, o custo fica em **1040,00** e excede o orçamento em **40,00**. Salve o PSD para persistir as alterações.
 
+### Privacidade antes da entrega
+
+1. Com um PSD de teste acompanhado, clique em **Fechar com privacidade…**. **Cancelar** volta ao documento e **Fechar mantendo dados** usa o fechamento do Photoshop.
+2. Clique em **Apagar dados** para remover todo o histórico do tracker. Se houver uma sessão em andamento, o painel a encerra e apaga sua recuperação local identificada.
+3. Salve o PSD. Aguarde **Remoção do histórico confirmada no PSD salvo** e confira ao reabrir que o painel não mostra tempo nem valores.
+4. Se fechar normalmente pelo X da aba ou por **Ctrl+W**, o aviso de um PSD acompanhado aparece depois do fechamento. Use **Reabrir para apagar…**, selecione o PSD e confirme a limpeza.
+
 ## Ajustar o tamanho do painel
 
 Procure a alça no **canto inferior direito**. Se o painel estiver aberto a partir de uma coluna recolhida, arraste o **ícone do plugin na coluna** para uma área livre do Photoshop ou encaixe-o junto a **Camadas**. Para alargar um painel encaixado, arraste a divisória entre a coluna e a imagem. Os controles também ficam acessíveis pela rolagem interna. [Painéis recolhidos no Photoshop](https://helpx.adobe.com/photoshop/desktop/get-started/learn-the-basics/collapse-expand-icons.html)

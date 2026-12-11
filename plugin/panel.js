@@ -3,8 +3,9 @@ const { decodeWorkLog } = require("./core/work-log-schema.js");
 const { createSessionTracker } = require("./core/session-tracker.js");
 const { connectPhotoshopTimer } = require("./host/photoshop-timer.js");
 const { createWorkLogXmp } = require("./storage/work-log-xmp.js");
-const { openWorkLogStore } = require("./storage/work-log-store.js");
+const { openWorkLogStore, removeWorkLogRecovery } = require("./storage/work-log-store.js");
 const { parseAmount, estimateProject, decimalAmount } = require("./core/billing.js");
+const { requestPrivacyChoice, cancelPrivacyChoice } = require("./privacy-dialog.js");
 
 const modes = new Map([["free", "Contínuo"], ["photoshop", "Janela ativa"], ["document", "Documento ativo"]]);
 const states = { active: "Contando tempo", "manual-paused": "Pausa manual", "auto-paused": "Pausa automática" };
@@ -44,7 +45,7 @@ async function showResizeGripper(core, panelId) {
   }
 }
 
-function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false }) {
+function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false, closePrivacy }) {
   const { app } = photoshop;
   const byId = (id) => document.getElementById(id);
   function show(id, visible) {
@@ -57,6 +58,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
   const entries = new Map();
   const skipped = new Set();
   const inspected = new Map();
+  const privacyChecks = new Map();
   const profiles = createArtistProfiles();
   const modeKey = "pstt.default-mode.v1";
   const artistKey = "pstt.remembered-artist.v1";
@@ -180,6 +182,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
 
   async function write(entry) {
     entry.needsRetry = true;
+    closePrivacy?.mark(entry.id);
     await entry.store.checkpoint(tracker ? tracker.checkpoint(entry.work) : entry.work.snapshot());
     entry.needsRetry = false;
     entry.data = entry.work.snapshot();
@@ -199,6 +202,71 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     }).catch(() => { preview.status = "unreadable"; }).finally(refresh);
   }
 
+  function privacyNotice(id, entry, preview, doc) {
+    const check = privacyChecks.get(id);
+    if (check) {
+      if (check.status === "removed" && doc.saved) {
+        check.status = "verifying";
+        documentHost(id).privacyStatus().then(({ present, saved }) => {
+          if (privacyChecks.get(id) !== check) return;
+          if (present) {
+            privacyChecks.delete(id);
+            closePrivacy?.mark(id);
+            inspected.delete(id);
+          } else if (saved) {
+            check.status = "saved";
+            closePrivacy?.cleared(id);
+          } else check.status = "removed";
+        }).catch(() => { check.status = "unverified"; }).finally(refresh);
+      }
+      if (check.status === "saved" && !doc.saved) check.status = "removed";
+      if (check.status === "saved") return "Remoção do histórico confirmada no PSD salvo.";
+      if (check.status === "unverified") return "Não foi possível confirmar a limpeza. Abra a opção de privacidade para conferir.";
+      return "Dados apagados do documento aberto. Salve o PSD antes de compartilhar.";
+    }
+    if (entry?.written || preview?.data) return "Este documento contém dados do tracker. Revise a privacidade antes de compartilhar.";
+    if (preview?.status === "unreadable") return "Não foi possível verificar o histórico. Revise a privacidade antes de compartilhar.";
+    return "";
+  }
+
+  async function reviewPrivacy(id, entry, offerClose = true) {
+    const host = documentHost(id);
+    const { present, saved: alreadySaved } = await host.privacyStatus();
+    if (present) {
+      privacyChecks.delete(id);
+      closePrivacy?.mark(id);
+    } else if (alreadySaved && privacyChecks.has(id)) {
+      privacyChecks.set(id, { status: "saved" });
+      closePrivacy?.cleared(id);
+    }
+    const choice = await requestPrivacyChoice({ name: target(id).name, offerClose, offerErase: present || !!entry?.written });
+    if (choice === "keep" && offerClose) {
+      if (tracking && tracking === entry) await stopTracking(entry);
+      const close = () => photoshop.core.executeAsModal(() => target(id).close(),
+        { commandName: "Close Photoshop document", interactive: true });
+      await (closePrivacy ? closePrivacy.closeWithDisclosure(id, close) : close());
+    }
+    if (choice !== "erase" || (!present && !entry?.written)) return;
+    if (tracking === entry && tracking) {
+      tracker.stop();
+      tracking = null;
+    }
+    if (entry) await entry.store.stopPeriodic();
+    entries.delete(id);
+    inspected.delete(id);
+    privacyChecks.delete(id);
+    formEntry = null;
+    const knownId = entry?.documentId;
+    const { saved } = await host.erase((portableId) => {
+      if (knownId && portableId && portableId !== knownId) throw new Error("O histórico mudou. Abra a opção de privacidade novamente.");
+      if (portableId ?? knownId) removeWorkLogRecovery(cache, portableId ?? knownId);
+    });
+    privacyChecks.set(id, { status: saved ? "saved" : "removed" });
+    if (saved) closePrivacy?.cleared(id);
+    else closePrivacy?.mark(id);
+    return saved ? "saved" : "removed";
+  }
+
   function render() {
     if (disposed || busy) return;
     const activeId = active();
@@ -206,6 +274,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     const ids = new Set(Array.from(app.documents, (doc) => doc.id));
     for (const id of inspected.keys()) if (!ids.has(id)) inspected.delete(id);
     for (const id of skipped) if (!ids.has(id)) skipped.delete(id);
+    for (const id of privacyChecks.keys()) if (!ids.has(id)) privacyChecks.delete(id);
     for (const [id, entry] of entries) {
       if (!ids.has(id)) {
         entry.store.stopPeriodic();
@@ -239,6 +308,8 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     }
     const doc = id == null ? null : target(id);
     say("doc-title", doc?.name ?? "Tempo de trabalho");
+    show("privacy", !!doc);
+    say("privacy-status", doc ? privacyNotice(id, entry, preview, doc) : "");
     show("elapsed", !!tracking);
     if (tracking) say("elapsed", clock(timer.elapsedMs, true));
     let activity = "Abra ou crie um documento para começar.";
@@ -330,6 +401,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     const stage = chosenStage ?? work.addStage(name, policy);
     if (chosenStage) work.updateStagePolicy(stage.id, policy);
     await tracker.start({ workLog: work, hostDocumentId: entry.id, artistId: artist.id, stageId: stage.id });
+    privacyChecks.delete(entry.id);
     entry.work = work;
     entry.attribution = (artist.displayName || "Artista sem nome") + " · " + stage.name;
     tracking = entry;
@@ -343,8 +415,16 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     }
   }
 
+  async function stopTracking(entry) {
+    tracker.stop();
+    await entry.store.stopPeriodic();
+    tracking = null;
+    await write(entry);
+  }
+
   const actions = {
     inspect,
+    privacy: (id, entry) => reviewPrivacy(id, entry),
     skip(id) { skipped.add(id); },
     async leave(id, entry) {
       if (entry.needsRetry) throw new Error("Conclua a gravação pendente antes de sair.");
@@ -363,6 +443,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
       if (tracking || !entry || entry.store.recoveryText) return;
       const work = createWorkLog({ documentId: entry.documentId, profiles, storedText: JSON.stringify(entry.work.snapshot()) });
       applyBilling(work);
+      privacyChecks.delete(id);
       entry.work = work;
       entry.written = true;
       await write(entry);
@@ -370,20 +451,11 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     start(id, entry, event) { return start(entry, event?.isTrusted === true); },
     pause() { tracker.pause(); },
     resume() { tracker.resume(); },
-    async stop(id, entry) {
-      tracker.stop();
-      await entry.store.stopPeriodic();
-      tracking = null;
-      await write(entry);
-    },
+    stop(id, entry) { return stopTracking(entry); },
     retry(id, entry) { return entry.needsRetry ? write(entry) : entry.store.confirmSaved(); }
   };
-  for (const [button, action] of Object.entries(actions)) {
-    byId(button).addEventListener("click", async (event) => {
+  async function runAction(id, action, event) {
       if (busy || disposed) return;
-      const id = shownId;
-      const liveId = tracking?.id ?? active();
-      if (id == null || id !== liveId || !Array.from(app.documents).some((doc) => doc.id === id)) { refresh(); return; }
       busy = true;
       let complete;
       actionDone = new Promise((resolve) => { complete = resolve; });
@@ -391,11 +463,18 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
       say("error", "");
       try {
         target(id);
-        await action(id, entries.get(id), event);
+        return await action(id, entries.get(id), event);
       } catch (error) {
         say("error", error.message);
       }
       finally { busy = false; complete(); refresh(); }
+  }
+  for (const [button, action] of Object.entries(actions)) {
+    byId(button).addEventListener("click", (event) => {
+      const id = shownId;
+      const liveId = tracking?.id ?? active();
+      if (id == null || id !== liveId || !Array.from(app.documents).some((doc) => doc.id === id)) { refresh(); return; }
+      return runAction(id, action, event);
     });
   }
   byId("artist").addEventListener("change", artistFields);
@@ -440,9 +519,10 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
   });
   refresh();
   const interval = setInterval(refresh, 750);
-  return { refresh, async dispose() {
+  return { refresh, reviewReopened: (id) => runAction(id, (targetId, entry) => reviewPrivacy(targetId, entry, false)), async dispose() {
     disposed = true;
     clearInterval(interval);
+    cancelPrivacyChoice();
     await actionDone;
     try {
       if (tracking) {

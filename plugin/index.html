@@ -21,6 +21,8 @@
         <p id="budget-status"></p>
       </section>
       <p id="storage" aria-live="polite"></p>
+      <p id="privacy-status" aria-live="polite"></p>
+      <sp-button id="privacy">Fechar com privacidade…</sp-button>
       <p id="activity" aria-live="polite">Abra ou crie um documento para começar.</p>
       <section id="welcome">
         <sp-button id="inspect" variant="cta">Acompanhar documento</sp-button>
@@ -80,6 +82,16 @@
       </section>
     </main>
   </div>
+  <dialog id="privacy-dialog">
+    <div class="privacy-dialog-body">
+      <h2 id="privacy-message"></h2>
+      <p id="privacy-details"></p>
+      <sp-button id="privacy-erase" variant="negative">Apagar dados</sp-button>
+      <sp-button id="privacy-keep">Fechar mantendo dados</sp-button>
+      <sp-button id="privacy-reopen" variant="cta">Reabrir para apagar…</sp-button>
+      <sp-button id="privacy-cancel">Cancelar</sp-button>
+    </div>
+  </dialog>
   <script src="index.js"></script>
 </body>
 </html>

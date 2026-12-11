@@ -117,6 +117,12 @@ For hands-on practice, replace `-Panel` with `-Demo`. This opens fixture A and l
 
 The development plugin uses the product XMP namespace and appears under **Plugins → PS Time Tracker Dev**. Its connection probe is now under **Configurações**. Use the guarded demo for practice.
 
+### Privacy cleanup
+
+    .\scripts\test-timer-host.ps1 -PhotoshopVersion 27.11.2 -Privacy
+
+The guarded runner seeds a saved history, then writes an unrelated label and a second test-namespace property. It opens the privacy dialog, returns the erase choice, and checks that the active timer stopped, the recovery key was removed and the entire tracker namespace is absent. It saves and reopens the synthetic PSD, then uses the independent PSD parser to verify that the namespace is absent on disk and the unrelated label remains. For the separate native close warning, use a saved synthetic demo with history, run `--panel-watch-privacy`, close the one verified fixture with Ctrl+W and dismiss the alert. The `--panel-close-warning` sample records the open-document count at display.
+
 ### Measuring the floating panel
 
 After the desktop is available in an authorized synthetic session, start the guarded demo. Use the run ID in the unload command to measure the panel's scroll viewport before and after a native mouse drag:

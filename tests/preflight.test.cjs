@@ -41,6 +41,8 @@ test("the probe reports the host and count without reading document identities",
         };
       }
       if (name === "./panel.js") return { mountPanel: () => ({}), showResizeGripper: () => {} };
+      if (name === "./host/close-privacy.js") return { observePrivacyCloses: async () => ({}) };
+      if (name === "./storage/work-log-xmp.js" || name === "./privacy-dialog.js") return {};
       assert.equal(name, "photoshop");
       return { app: { documents } };
     },

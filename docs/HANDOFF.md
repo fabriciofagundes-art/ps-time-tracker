@@ -201,3 +201,17 @@ The owner requested one hourly amount and one quoted project price. Both use two
 | Local suite | 64 tests passed. Covered all three comparison outcomes, exact cents, blank and zero amounts, old logs and recovery. | PASS |
 | Photoshop 27.11.2, UXP 9.4.1, guarded synthetic panel | Entered and formatted both amounts, saved the PSD and reopened its exact 347 ms. The updated hourly rate applied to both recorded sessions. The panel displayed a remaining budget and later an overrun. Reload, recovery, turning comparison off and keeping saved history all passed. Cleanup returned to zero documents. | PASS |
 | Development panel | Adobe accepted the manifest. Reload and panel-show completed with zero open documents. | PASS |
+
+## v0.7 full tracker cleanup and close warnings — 2026-12-11
+
+The owner requested complete removal before delivery, including tracked time, artist and stage information, sessions, rates and budget. The panel's privacy prompt offers erasure or explicit close with history. Erasure drains running writes, removes the identified local recovery key and strips the tracker namespace. It leaves the PSD open for a normal save and confirms the absence of tracker data after the save.
+
+| Scenario | Observed | Result |
+| --- | --- | --- |
+| Local tests | 67 tests passed, including grouped native notices, explicit close with disclosure, cancellation and stale scan handling. | PASS |
+| First guarded privacy dialog attempt | Simulated button activation did not reach cleanup. The harness was unloaded and then reattached only to the identified fixture for cleanup. | FAIL in dialog automation |
+| Photoshop 27.11.2, UXP 9.4.1, guarded privacy run | Used the Adobe dialog response API for the erase choice. Erase stopped the active timer and removed the recovery key, historical log and a second synthetic property in the tracker namespace. The save, reopen and independent PSD read confirmed the namespace was absent and the unrelated label remained. | PASS |
+| Native Ctrl+W, same host | Closed one saved synthetic PSD and saw the real privacy dialog when Photoshop already reported zero documents. Esc dismissed it. The file chooser path after selecting Reopen and alert behavior during application quit were not exercised. | PASS for the post-close notice |
+| Development panel | The Adobe CLI accepted the v0.7 manifest and the debugger observed reload and panel-show with zero open documents. | PASS |
+
+The host's close notification arrived after the document became unavailable for editing. The panel command provides a pre-close prompt. A production warning after native close offers selection and review of a reopened PSD. A dedicated clean-copy command remains a follow-up.

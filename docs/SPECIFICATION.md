@@ -12,7 +12,7 @@ Record the creative process without requiring billing or online services. Suppor
 - Allow stage creation, renaming, ordering, deletion with explicit handling of recorded sessions, and reuse via stage presets.
 - Allow manual time additions and corrections, ideally as auditable records rather than silently changing history.
 - On Save As, offer to inherit history or start a new record; distinguish a new copy from a renamed original.
-- On closing every tracked document, show a privacy reminder before closure wherever technically possible. If pre-close interception is unavailable, provide a clear persistent warning and a dedicated safe-close/share workflow. Never imply that metadata has been saved if the user discarded changes.
+- Offer a privacy prompt before closing through the plugin, with a choice to remove all tracker data or keep it. When a native Photoshop close notification arrives after the tracked document has already closed, offer to reopen a PSD for privacy review. Show a persistent reminder while tracker data is present, and mark removal as saved after Photoshop confirms the save and the namespace is absent.
 
 ## Artists and stages
 Artists use local profiles, with stable identifiers independent of display names. Stages are shared by the document, but sessions are associated with exactly one artist and one stage. A user may return to any stage. Sequential transfer between machines is required; concurrent edits of separate PSD copies and history merging are deferred.
@@ -30,7 +30,7 @@ Enable or disable per document. Accept one project hourly rate and one project b
 
 ## Persistence and privacy
 Store history automatically in a dedicated XMP namespace without replacing unrelated metadata. Maintain a periodic local recovery cache (initial proposal: 15 seconds). Reconcile without duplicate sessions, handle failed writes, and report pending vs persisted metadata honestly. Normal document saving is needed for portable persistence; do not force-save artwork unexpectedly. Preserve undo/history where possible.
-Privacy is a requirement from day one. Warn at close, display embedded-data status, offer removal of financial data, names/identifiers, session dates or full plugin history; allow creating a clean copy while retaining original history. Strip only plugin-owned fields, prevent local recovery from re-inserting intentionally removed data, and confirm cleanup on disk. No telemetry, network transfer, mandatory account or collection of image content.
+Remove all PS Time Tracker data from a delivery PSD, including elapsed time, artists, stages, sessions, rates and project budget. Strip only the plugin-owned namespace, prevent local recovery from re-inserting the removed history, and confirm cleanup on disk. Preserve unrelated XMP. A separate clean-copy command and individual category controls remain planned. No telemetry, network transfer, mandatory account or collection of image content.
 
 ## Reporting (bonus)
 - Global view: consolidated time across all artists for every stage, donut/pie chart showing stage shares, totals and percentages. Time is summed person-hours, not elapsed project duration.

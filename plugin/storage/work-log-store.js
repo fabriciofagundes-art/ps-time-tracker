@@ -1,11 +1,16 @@
 const { decodeWorkLog, MAX_TEXT } = require("../core/work-log-schema.js");
 
 const CHECKPOINT_MS = 15000;
+const recoveryKey = (documentId) => "pstt.recovery.v1." + documentId;
+
+function removeWorkLogRecovery(cache, documentId) {
+  cache.removeItem(recoveryKey(documentId));
+}
 
 // host.read() reads the open document; host.replace() compares and edits it in one modal scope.
 // saved is true only when Photoshop also reports that the document is clean.
 async function openWorkLogStore({ documentId, host, cache }) {
-  const key = "pstt.recovery.v1." + documentId;
+  const key = recoveryKey(documentId);
   function validate(text) {
     if (decodeWorkLog(text).documentId !== documentId) throw new Error("Work-log document identity differs.");
   }
@@ -139,4 +144,4 @@ async function openWorkLogStore({ documentId, host, cache }) {
   };
 }
 
-module.exports = { openWorkLogStore, CHECKPOINT_MS };
+module.exports = { openWorkLogStore, removeWorkLogRecovery, CHECKPOINT_MS };

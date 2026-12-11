@@ -18,6 +18,8 @@ Copy-Item -LiteralPath (Join-Path $repo 'tests/fixtures/photoshop/timer-observat
 Copy-Item -LiteralPath (Join-Path $repo 'tests/fixtures/photoshop/storage-observation.js') -Destination $plugin
 if ($Panel) {
     Copy-Item -LiteralPath (Join-Path $repo 'plugin/panel.js') -Destination $plugin
+    Copy-Item -LiteralPath (Join-Path $repo 'plugin/privacy-dialog.js') -Destination $plugin
+    Copy-Item -LiteralPath (Join-Path $repo 'plugin/host/close-privacy.js') -Destination (Join-Path $plugin 'host')
     Copy-Item -LiteralPath (Join-Path $repo 'plugin/panel.css') -Destination $plugin
     Copy-Item -LiteralPath (Join-Path $repo 'tests/fixtures/photoshop/panel-observation.js') -Destination $plugin
     Copy-Item -LiteralPath (Join-Path $repo 'plugin/index.html') -Destination $plugin

@@ -2,11 +2,16 @@ const photoshop = require("photoshop");
 const { xmp } = require("uxp");
 const { mountPanel } = require("./panel.js");
 const { createWorkLogXmp } = require("./storage/work-log-xmp.js");
+const { createXmpAdapter } = require("./storage/xmp.js");
 const { assertEmpty } = require("./safety.js");
+const { observePrivacyCloses } = require("./host/close-privacy.js");
+const { requestPrivacyChoice, cancelPrivacyChoice } = require("./privacy-dialog.js");
 
 function makePanelObservation(lifecycle) {
   let panel;
   let firstElapsedMs;
+  let privacyWatcher;
+  let closeWarning;
   const prefix = require("./config.js").runId + ".";
   const cache = {
     getItem: (key) => window.localStorage.getItem(prefix + key),
@@ -185,9 +190,69 @@ function makePanelObservation(lifecycle) {
     await close(id);
     return { preservedSessions: 2, openDocuments: 0 };
   }
+  async function panelErase() {
+    const id = photoshop.app.activeDocument.id;
+    target(id);
+    const adapter = createXmpAdapter(photoshop.action, xmp);
+    await photoshop.core.executeAsModal(async () => {
+      target(id);
+      const meta = await adapter.read(id);
+      adapter.seedUnrelated(meta, "Synthetic label for PS Time Tracker");
+      adapter.setProbe(meta, "Extra synthetic tracker property");
+      target(id);
+      await adapter.write(id, meta);
+    }, { commandName: "Seed synthetic privacy metadata" });
+    await click("inspect", () => visible("setup"));
+    await click("start", () => visible("transport"));
+    const { documentId } = JSON.parse((await host(id).read()).text);
+    const key = "pstt.recovery.v1." + documentId;
+    check(cache.getItem(key) !== null, "Expected a pending checkpoint before erasure.");
+    el("privacy").click();
+    await until(() => visible("transport") && el("privacy-erase").style.display === "inline-block", "privacy dialog");
+    await wait(250);
+    el("privacy-dialog").close("erase");
+    await until(() => el("privacy-status").textContent.includes("Salve o PSD"), "unsaved erasure");
+    check(!visible("transport") && !visible("history-summary") && !visible("project-finances"), "Erasure left tracking active.");
+    check(cache.getItem(key) === null, "Erasure left a matching recovery checkpoint.");
+    check(!(await host(id).privacyStatus()).present && !target(id).saved, "Erasure did not clear the unsaved document.");
+    const remaining = adapter.values(await adapter.read(id));
+    check(remaining.probe === undefined && remaining.unrelated === "Synthetic label for PS Time Tracker",
+      "Erasure did not preserve unrelated XMP or left an extra tracker property.");
+    await save(id);
+    await until(() => el("privacy-status").textContent.includes("confirmada"), "verified save");
+    await close(id);
+    return { privacyDialog: true, trackingStopped: true, recoveryRemoved: true, namespaceRemoved: true };
+  }
+  async function panelVerifyErase() {
+    const id = photoshop.app.activeDocument.id;
+    target(id);
+    check(!(await host(id).privacyStatus()).present, "Saved tracker metadata reappeared.");
+    await click("inspect", () => visible("setup"));
+    check(!visible("recovery") && !visible("history-summary") && !visible("project-finances"),
+      "Clean PSD offered deleted tracker information.");
+    await close(id);
+    return { reopenedWithoutTracker: true, recoveryAbsent: true, openDocuments: 0 };
+  }
+  async function panelWatchPrivacy() {
+    const id = photoshop.app.activeDocument.id;
+    check(target(id).saved && (await host(id).privacyStatus()).present, "Expected a saved fixture containing tracker data.");
+    privacyWatcher = await observePrivacyCloses(photoshop, (docId) => host(docId).privacyStatus(), async () => {
+      const openDocuments = photoshop.app.documents.length;
+      const answer = await requestPrivacyChoice({ closed: true });
+      closeWarning = { openDocuments, dismissedWithoutReopening: answer !== "reopen" };
+    });
+    await wait(300);
+    return { watching: true };
+  }
+  function panelCloseWarning() {
+    check(closeWarning, "No dismissed native close warning was observed.");
+    return closeWarning;
+  }
   async function panelCleanup() {
     const state = lifecycle.fixtureSnapshot();
     check(state.safe && state.docs.every((doc) => doc.label === "a"), "Test cleanup refused an unknown document.");
+    cancelPrivacyChoice();
+    await privacyWatcher?.dispose();
     await panel?.dispose();
     for (const { id } of state.docs) {
       await photoshop.core.executeAsModal(() => target(id).closeWithoutSaving(), { commandName: "Close generated panel fixture" });
@@ -197,6 +262,7 @@ function makePanelObservation(lifecycle) {
     cache.removeItem("pstt.remembered-artist.v1");
     return { openDocuments: 0 };
   }
-  return { panelConnect, panelLayout, panelFirst, panelNext, panelRecover, panelKeep, panelCleanup };
+  return { panelConnect, panelLayout, panelFirst, panelNext, panelRecover, panelKeep, panelErase, panelVerifyErase,
+    panelWatchPrivacy, panelCloseWarning, panelCleanup };
 }
 module.exports = { makePanelObservation };

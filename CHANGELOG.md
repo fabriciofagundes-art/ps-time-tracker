@@ -76,4 +76,9 @@
 - Compare the cost of all recorded project time with the budget, including the active session.
 - Read legacy work logs and preserve earlier rates when saving the new budget settings.
 
+## Unreleased — v0.7 privacy before delivery
+- Offer a privacy dialog before closing through the tracker panel and a reopen option after a native tracked-document close.
+- Remove the tracker XMP namespace and linked recovery journal, and verify cleanup after saving.
+- Preserve unrelated XMP and keep the PSD open for an explicit save after cleanup.
+
 No installable release yet.

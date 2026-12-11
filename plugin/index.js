@@ -1,6 +1,9 @@
 const photoshop = require("photoshop");
 const { app } = photoshop;
 const uxp = require("uxp");
+const { observePrivacyCloses } = require("./host/close-privacy.js");
+const { createWorkLogXmp } = require("./storage/work-log-xmp.js");
+const { requestPrivacyChoice, cancelPrivacyChoice } = require("./privacy-dialog.js");
 
 const instance = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
 
@@ -24,19 +27,63 @@ function report(stage) {
 }
 
 let panel;
-function showPanel() {
-  report("panel-show");
+let privacyObserver;
+let privacyReady;
+function target(id) {
+  return Array.from(app.documents).find((doc) => doc.id === id);
+}
+function ensurePanel() {
   if (!panel) {
-    try {
-      const { mountPanel, showResizeGripper } = require("./panel.js");
-      panel = mountPanel({ photoshop, xmp: uxp.xmp, cache: window.localStorage });
-      void showResizeGripper(photoshop.core, "diagnostics");
-    } catch (error) { document.getElementById("error").textContent = error.message; }
+    const { mountPanel } = require("./panel.js");
+    panel = mountPanel({
+      photoshop, xmp: uxp.xmp, cache: window.localStorage,
+      closePrivacy: {
+        mark: (id) => privacyObserver?.mark(id),
+        cleared: (id) => privacyObserver?.cleared(id),
+        closeWithDisclosure: (id, close) => privacyObserver ? privacyObserver.closeWithDisclosure(id, close) : close()
+      }
+    });
+  }
+  return panel;
+}
+
+async function warnAfterClose() {
+  try {
+    if (await requestPrivacyChoice({ closed: true }) !== "reopen") return;
+    const doc = await photoshop.core.executeAsModal(() => app.open(),
+      { commandName: "Open a PSD for privacy review", interactive: true });
+    if (!doc) return;
+    const result = await ensurePanel().reviewReopened(doc.id);
+    if (result === "removed") await app.showAlert("Dados do tracker apagados do documento aberto. Salve o PSD antes de compartilhar.");
+  } catch {
+    await app.showAlert("Antes de compartilhar, reabra o PSD e use Fechar com privacidade no painel do PS Time Tracker.");
   }
 }
 
+function showPanel() {
+  report("panel-show");
+  try {
+    ensurePanel();
+    void require("./panel.js").showResizeGripper(photoshop.core, "diagnostics");
+  } catch (error) { document.getElementById("error").textContent = error.message; }
+}
+
 uxp.entrypoints.setup({
-  plugin: { create: () => report("plugin-load"), destroy: () => panel?.dispose() },
+  plugin: {
+    create() {
+      report("plugin-load");
+      privacyReady = observePrivacyCloses(photoshop, (documentId) =>
+        createWorkLogXmp({ photoshop, xmp: uxp.xmp, documentId, requireDocument: target }).privacyStatus(), warnAfterClose)
+        .then((observer) => { privacyObserver = observer; })
+        .catch(() => { console.warn("[PS Time Tracker] Native close privacy alerts are unavailable."); });
+    },
+    async destroy() {
+      await privacyReady;
+      cancelPrivacyChoice();
+      try { await panel?.dispose(); }
+      finally { await privacyObserver?.dispose(); }
+    }
+  },
   panels: { diagnostics: { show: showPanel } }
 });
 

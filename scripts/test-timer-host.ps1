@@ -4,13 +4,15 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$PhotoshopVersion,
     [switch]$Storage,
     [switch]$Panel,
+    [switch]$Privacy,
     [switch]$Demo,
     [ValidatePattern('^run-[0-9a-f]{32}$')][string]$FromRun
 )
 
 $ErrorActionPreference = 'Stop'
 if ($FromRun -and -not $Demo) { throw '-FromRun requires -Demo.' }
-if ($Demo) { $Panel = $true }
+if ($Privacy -and $Demo) { throw '-Privacy runs an automated scenario.' }
+if ($Demo -or $Privacy) { $Panel = $true }
 $demoReady = $false
 $watchReady = $false
 if ($Panel -and $Storage) { throw 'Select one integration scenario.' }
@@ -56,7 +58,12 @@ try {
             Write-Output ('.\scripts\uxp.ps1 Unload -PhotoshopVersion ' + $PhotoshopVersion + ' -HostRun ' + $run.runId)
             return
         }
-        foreach ($operation in @('--panel-first','--panel-next','--panel-recover','--panel-keep')) {
+        $operations = if ($Privacy) {
+            @('--panel-first','--panel-erase','--panel-verify-erase')
+        } else {
+            @('--panel-first','--panel-next','--panel-recover','--panel-keep','--panel-erase','--panel-verify-erase')
+        }
+        foreach ($operation in $operations) {
             if ($operation -eq '--panel-recover') {
                 & $uxp Reload -PhotoshopVersion $PhotoshopVersion -HostRun $run.runId
                 if ($LASTEXITCODE -ne 0) { throw 'Panel reload failed.' }
@@ -69,6 +76,8 @@ try {
             $result = Invoke-TimerCommand $operation
             $result | Select-Object -ExcludeProperty request,runId | ConvertTo-Json -Compress
         }
+        & node (Join-Path $PSScriptRoot 'check-psd-xmp.cjs') $run.runId
+        if ($LASTEXITCODE -ne 0) { throw 'The independent PSD check did not confirm privacy cleanup.' }
         return
     }
     if ($Storage) {
