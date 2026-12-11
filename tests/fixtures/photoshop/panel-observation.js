@@ -69,6 +69,7 @@ function makePanelObservation(lifecycle) {
     el("default-mode").selectedIndex = 0;
     await click("save-settings", () => !visible("settings"));
     check(!el("enable-idle").checked, "Inactivity should default to off.");
+    check(!el("auto-resume"), "Automatic idle resume needs no checkbox.");
     el("enable-idle").checked = true;
     await until(() => visible("idle-fields"), "inactivity options in Continuous mode");
     el("idle").value = "1";
@@ -82,6 +83,7 @@ function makePanelObservation(lifecycle) {
     const data = JSON.parse((await host(id).read()).text);
     check(data.sessions.length === 1 && data.sessions[0].elapsedMs > 0 && !target(id).saved, "Expected one pending timed session.");
     check(data.stages[0].policy.idleAfterSeconds === 60, "Expected one minute saved as 60 seconds.");
+    check(data.stages[0].policy.autoResumeAfterIdle === true, "Expected automatic idle resume for older readers.");
     firstElapsedMs = data.sessions[0].elapsedMs;
     await save(id);
     await until(() => el("storage").textContent === "Histórico salvo no PSD.", "saved");
@@ -115,7 +117,7 @@ function makePanelObservation(lifecycle) {
       const elapsed = el("elapsed").textContent;
       await wait(300);
       panel.refresh();
-      check(el("elapsed").textContent === elapsed && visible("resume"), "Idle pause did not freeze the timer or expose Resume.");
+      check(el("elapsed").textContent === elapsed && !visible("resume"), "Idle pause must freeze the timer and wait for activity.");
     }
     await click("stop", () => visible("setup"));
     const data = JSON.parse((await host(id).read()).text);

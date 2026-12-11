@@ -87,18 +87,18 @@ test("counts the inactivity grace period and resumes only after the idle end eve
   assert.equal(timer.snapshot().elapsedMs, 6_000);
 });
 
-test("when idle auto-resume is off, an explicit resume is still required after activity", () => {
+test("a legacy false value still resumes automatically while respecting the active document", () => {
   const { timer, at } = fixture();
-  timer.updateContext({ foreground: true });
-  timer.start({ documentId: 7, mode: "photoshop", idleAfterSeconds: 2 });
+  timer.updateContext({ foreground: true, activeDocumentId: 7 });
+  timer.start({ documentId: 7, mode: "document", idleAfterSeconds: 2, autoResumeAfterIdle: false });
   at(2_000);
   timer.updateContext({ idle: true });
   at(3_000);
-  timer.resume();
+  timer.updateContext({ activeDocumentId: 9 });
   at(4_000);
-  assert.deepEqual(timer.updateContext({ idle: false }).pauseReasons, ["inactive"]);
+  assert.deepEqual(timer.updateContext({ idle: false }).pauseReasons, ["document-inactive"]);
   at(5_000);
-  timer.resume();
+  assert.equal(timer.updateContext({ activeDocumentId: 7 }).state, "active");
   at(6_000);
   assert.equal(timer.snapshot().elapsedMs, 3_000);
 });

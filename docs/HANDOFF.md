@@ -167,3 +167,13 @@ After the owner saved and closed the document, a fresh count confirmed zero open
 The UXP runtime did not expose the browser document focus/visibility queries checked here. An exploratory Photoshop property query raised an unavailable-command dialog. The diagnostic was stopped and its notices dismissed. The repeatable observer uses event listeners and a timer. It compares their timestamps with an independent, read-only Windows frame probe. The generic process main-window handle sometimes resolved to an overlay, so the probe verifies the Photoshop frame class and process before sampling.
 
 The combined command in [local testing](LOCAL_TESTING.md) passed a five-second run. All 59 local tests passed. The production timer remains v0.5.6. Capture one taskbar-only cycle, align the Windows and UXP transitions, then verify frozen elapsed time during the minimized interval on a synthetic PSD.
+
+## v0.5.7 automatic idle resume — 2026-12-11
+
+The owner deferred taskbar minimization and requested automatic resume after inactivity. The panel keeps the idle checkbox and minute threshold. It offers Resume only during an explicit manual pause. The timer resumes on activity when the recording mode permits it, including for old work logs that stored a false resume flag. Existing files retain their schema and are read without a migration.
+
+| Scenario | Observed | Result |
+| --- | --- | --- |
+| Local timer, panel and storage suite | 59 tests passed. A legacy false flag resumes on activity when the original document is active. Manual pause still takes precedence. | PASS |
+| Adobe CLI 1.2.0 and Photoshop 27.11.2 manifest validation | Adobe accepted the v0.5.7 manifest. | PASS |
+| Synthetic panel and native activity | Photoshop and UDT connected after startup. The prior debugger session was absent. Host mutation awaits confirmation of an empty workspace. | NOT RUN |

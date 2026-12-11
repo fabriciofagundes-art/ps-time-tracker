@@ -23,14 +23,14 @@ function lastStage(data, artistId) {
   return available.values().next().value;
 }
 
-function stagePolicy(mode, idle, autoResume) {
+function stagePolicy(mode, idle) {
   if (!modes.has(mode)) throw new Error("Escolha um modo de registro.");
   const text = idle.trim();
   const seconds = text ? Math.round(Number(text.replace(",", ".")) * 60) : null;
   if (seconds !== null && (!/^\d+(?:[.,]\d+)?$/.test(text) || !Number.isSafeInteger(seconds) || seconds <= 0)) {
     throw new Error("Informe um número de minutos positivo, equivalente a pelo menos um segundo.");
   }
-  return { mode, idleAfterSeconds: seconds, autoResumeAfterIdle: seconds !== null && autoResume };
+  return { mode, idleAfterSeconds: seconds, autoResumeAfterIdle: seconds !== null };
 }
 
 async function showResizeGripper(core, panelId) {
@@ -109,7 +109,6 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     const enabled = policy.idleAfterSeconds != null;
     byId("enable-idle").checked = enabled;
     byId("idle").value = enabled ? String(Number((policy.idleAfterSeconds / 60).toFixed(6))).replace(".", ",") : "5";
-    byId("auto-resume").checked = policy.autoResumeAfterIdle === true;
   }
   function artistFields() {
     const artist = artistChoice();
@@ -192,7 +191,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     show("setup", setup);
     show("transport", !!tracking);
     show("pause", !!tracking && timer.state !== "manual-paused");
-    show("resume", !!tracking && (timer.state === "manual-paused" || timer.pauseReasons.includes("inactive")));
+    show("resume", !!tracking && timer.state === "manual-paused");
     show("retry", !!entry?.needsRetry || (!!entry?.written && !tracking && entry.store.status === "pending-save"));
     if (setup && formEntry !== entry) populate(entry);
     if (setup) show("idle-fields", byId("enable-idle").checked);
@@ -278,7 +277,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     work.addArtist(artist.id);
     const idle = byId("enable-idle").checked ? byId("idle").value.trim() : "";
     if (byId("enable-idle").checked && !idle) throw new Error("Informe após quantos minutos deseja pausar.");
-    const policy = stagePolicy(byId("mode").value, idle, byId("auto-resume").checked);
+    const policy = stagePolicy(byId("mode").value, idle);
     const stage = chosenStage ?? work.addStage(name, policy);
     if (chosenStage) work.updateStagePolicy(stage.id, policy);
     await tracker.start({ workLog: work, hostDocumentId: entry.id, artistId: artist.id, stageId: stage.id });

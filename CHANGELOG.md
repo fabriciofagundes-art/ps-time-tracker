@@ -62,4 +62,8 @@
 - Read didMinimizeWindow from Photoshop's minimizeAppWindow event so restoration releases the pause without panel input.
 - Add regressions matching the observed native boolean fields and preserve manual and document constraints.
 
+## Unreleased — v0.5.7 automatic idle resume
+- Resume automatically after inactivity in all recording modes, including for existing stage policies.
+- Keep the inactivity checkbox and duration in minutes. Show Resume only after a manual pause.
+
 No installable release yet.

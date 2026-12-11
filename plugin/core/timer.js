@@ -11,7 +11,8 @@ function readTrackingPolicy({ mode, idleAfterSeconds = null, autoResumeAfterIdle
       || typeof autoResumeAfterIdle !== "boolean") {
     throw new TypeError("Invalid timer policy.");
   }
-  return { mode, idleAfterSeconds, autoResumeAfterIdle };
+  // Keep the boolean in schema v1 for older readers. New sessions always resume on activity.
+  return { mode, idleAfterSeconds, autoResumeAfterIdle: idleAfterSeconds !== null };
 }
 
 function createTimer(now) {
@@ -42,7 +43,7 @@ function createTimer(now) {
         reasons.push("document-inactive");
       }
     }
-    if (session.idleAfterSeconds !== null && (context.idle || session.idleResumeRequired)) {
+    if (session.idleAfterSeconds !== null && context.idle) {
       reasons.push("inactive");
     }
     return reasons;
@@ -83,12 +84,10 @@ function createTimer(now) {
   function start({ documentId, ...policy }) {
     if (session && !session.stopReason) throw new Error("Stop the current timer before starting another.");
     if (!isDocumentId(documentId)) throw new TypeError("Invalid Photoshop document ID.");
-    const { mode, idleAfterSeconds, autoResumeAfterIdle } = readTrackingPolicy(policy);
+    const { mode, idleAfterSeconds } = readTrackingPolicy(policy);
     return transition(() => {
       session = {
-        documentId, mode, autoResumeAfterIdle,
-        idleAfterSeconds,
-        idleResumeRequired: idleAfterSeconds !== null && context.idle && !autoResumeAfterIdle,
+        documentId, mode, idleAfterSeconds,
         manuallyPaused: false, activeSince: null, elapsedMs: 0, stopReason: null
       };
     });
@@ -105,13 +104,7 @@ function createTimer(now) {
         || typeof idle !== "boolean" || typeof suspended !== "boolean") {
       throw new TypeError("Invalid Photoshop timing context.");
     }
-    return transition(() => {
-      Object.assign(context, { foreground, activeDocumentId, idle, suspended });
-      if (idle && session && !session.stopReason && session.idleAfterSeconds !== null
-          && !session.autoResumeAfterIdle) {
-        session.idleResumeRequired = true;
-      }
-    });
+    return transition(() => Object.assign(context, { foreground, activeDocumentId, idle, suspended }));
   }
 
   function pause() {
@@ -122,9 +115,7 @@ function createTimer(now) {
 
   function resume() {
     return transition(() => {
-      if (!session || session.stopReason) return;
-      session.manuallyPaused = false;
-      if (!context.idle) session.idleResumeRequired = false;
+      if (session && !session.stopReason) session.manuallyPaused = false;
     });
   }
 

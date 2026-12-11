@@ -15,13 +15,13 @@ test("artist selection prefers that artist's latest available stage", () => {
 
 test("all recording modes use optional minutes while work logs retain seconds", () => {
   for (const mode of ["free", "photoshop", "document"]) {
-    assert.deepEqual(stagePolicy(mode, " 2 ", true), { mode, idleAfterSeconds: 120, autoResumeAfterIdle: true });
-    assert.deepEqual(stagePolicy(mode, "", true), { mode, idleAfterSeconds: null, autoResumeAfterIdle: false });
-    assert.equal(stagePolicy(mode, "0,5", false).idleAfterSeconds, 30);
-    assert.equal(stagePolicy(mode, "0,016667", false).idleAfterSeconds, 1);
+    assert.deepEqual(stagePolicy(mode, " 2 "), { mode, idleAfterSeconds: 120, autoResumeAfterIdle: true });
+    assert.deepEqual(stagePolicy(mode, ""), { mode, idleAfterSeconds: null, autoResumeAfterIdle: false });
+    assert.equal(stagePolicy(mode, "0,5").idleAfterSeconds, 30);
+    assert.equal(stagePolicy(mode, "0,016667").idleAfterSeconds, 1);
   }
-  for (const invalid of ["0", "-1", "0.001", "3e2", "NaN"]) assert.throws(() => stagePolicy("document", invalid, false));
-  assert.throws(() => stagePolicy("unknown", "", false));
+  for (const invalid of ["0", "-1", "0.001", "3e2", "NaN"]) assert.throws(() => stagePolicy("document", invalid));
+  assert.throws(() => stagePolicy("unknown", ""));
 });
 
 test("elapsed display includes hours and carries minutes without wrapping after one day", () => {
