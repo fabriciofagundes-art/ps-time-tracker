@@ -13,4 +13,4 @@ input[type="checkbox"] { width: auto; min-height: 0; }
 sp-button { margin: 3px 4px 3px 0; }
 .footer { margin-top: 12px; border-top: 1px solid var(--uxp-host-border-color); padding-top: 6px; }
 #error { color: var(--uxp-host-text-color); font-weight: 600; }
-#history-summary, #elapsed, #welcome, #recovery, #setup, #transport, #retry, #settings { display: none; }
+#history-summary, #elapsed, #project-finances, #welcome, #recovery, #setup, #transport, #retry, #settings { display: none; }

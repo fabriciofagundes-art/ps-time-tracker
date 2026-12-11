@@ -13,11 +13,11 @@ Use a sessão de teste com o Photoshop 27.11.2 e o UXP Developer Tool abertos. S
 6. Para comparar os modos, encerre a sessão antes de escolher outro. Em **Contínuo**, o tempo continua ao trocar para o navegador. Em **Janela ativa**, o contador pausa ao trocar de aplicativo ou minimizar o Photoshop e retoma ao voltar. Em **Documento ativo**, selecionar outro PSD também pausa a sessão e voltar ao PSD original a retoma. Em **Configurações**, você pode escolher o modo de registro para novas etapas.
 7. Para testar **Pausar por inatividade**, marque a opção em qualquer modo e digite **1**. Inicie a sessão e deixe o Photoshop em primeiro plano por um minuto sem interagir. O painel deve indicar **Pausado por inatividade**. Volte a interagir com o Photoshop e observe se o cronômetro retoma sozinho. Uma pausa feita com o botão **Pausar** sempre exige clicar em **Retomar**.
 
-### Valores por hora
+### Orçamento do projeto
 
-Depois de escolher acompanhar um PSD sintético, marque **Registrar valores por hora neste documento**. Escolha a moeda e preencha o **Valor padrão por hora**. Você pode informar outro valor para o artista selecionado ou deixar esse campo vazio para usar o padrão do documento.
+Depois de escolher acompanhar um PSD sintético, marque **Acompanhar orçamento e custo**. Preencha **Valor-hora do projeto** e **Orçamento do projeto**, que é o preço total cobrado. Digite os dois na mesma moeda. O campo completa as casas decimais ao sair ou aplicar. Por exemplo, `80` vira `80,00`.
 
-Inicie e encerre uma sessão. O painel mostra o total das sessões encerradas em cada moeda. Ao mudar um valor, a nova tarifa começa na sessão seguinte. Use **Aplicar valores por hora** para gravar a configuração no documento aberto e salve o PSD para persistir as alterações no arquivo. Desmarque a opção e aplique para ocultar os totais e registrar as próximas sessões sem valor. Os valores antigos continuam nos metadados.
+Clique em **Aplicar valores do projeto**, inicie uma sessão e acompanhe o custo estimado. O cálculo usa o tempo acumulado do PSD e o da sessão em andamento. Com valor-hora de **80,00**, orçamento de **1000,00** e **10 horas** de trabalho, o painel mostra custo de **800,00** e folga de **200,00**. Com **13 horas**, o custo fica em **1040,00** e excede o orçamento em **40,00**. Salve o PSD para persistir as alterações.
 
 ## Ajustar o tamanho do painel
 

@@ -2,7 +2,7 @@
 
 These are milestone goals, not release dates or guarantees.
 
-The Windows Photoshop 27.11.2 host passed the environment, XMP, timer, attribution, recovery and interactive panel prototypes. The panel supports an optional idle threshold with automatic resume on activity. The v0.6 build adds optional billing with separate BRL and USD totals. See [verified results and limitations](HANDOFF.md).
+The Windows Photoshop 27.11.2 host passed the environment, XMP, timer, attribution, recovery and interactive panel prototypes. The panel supports an optional idle threshold with automatic resume on activity. The v0.6.1 build compares the cost of total time against the project budget. See [verified results and limitations](HANDOFF.md).
 
 | Version | Milestone |
 | --- | --- |
@@ -19,6 +19,7 @@ The Windows Photoshop 27.11.2 host passed the environment, XMP, timer, attributi
 | v0.5.6 | Owner verified Alt+Tab and title-bar minimize/restore. Taskbar minimization remains an open issue deferred by the owner. |
 | v0.5.7 | Resume automatically after inactivity in all modes. Preserve explicit manual pause and read existing PSD histories. |
 | v0.6 | Optional document billing, artist overrides, historical rate snapshots and separate BRL/USD totals. Synthetic save, reopen, recovery and disabling passed on Photoshop 27.11.2. |
+| v0.6.1 | Use one project hourly rate and quoted price. Show estimated cost, budget status and the difference. |
 | v0.7 | Privacy warning, selective removal, clean-copy workflow |
 | v0.8 | Manual corrections, stage presets, Save As handling |
 | v0.9 | Consolidated donut chart, artist bar charts, filters and exports |

@@ -191,3 +191,13 @@ The Windows Photoshop 27.11.2 session connected to UXP Developer Tool. A read-on
 | Development panel | Adobe accepted the v0.6.0 manifest. Load and panel-show were observed with Photoshop 27.11.2, UXP 9.4.1 and zero open documents. | PASS |
 
 Billing activation uses work-log schema v2. Logs without billing stay on v1 until activation, and the v0.6 reader supports both formats. Older builds need updating to read v2 history. The next milestone is v0.7 privacy and selective removal. Taskbar minimization remains deferred. Floating resizing and sleep remain open validation items.
+
+## v0.6.1 project budget — 2026-12-11
+
+The owner requested one hourly amount and one quoted project price. Both use two decimal places in the same monetary unit. The estimate applies the current hourly rate to the sum of all active time. Below, equal and above-budget outcomes use the cost rounded to cents. Schema v3 keeps any earlier v2 rate records and waits for the user to enter a project rate and budget.
+
+| Scenario | Observed | Result |
+| --- | --- | --- |
+| Local suite | 64 tests passed. Covered all three comparison outcomes, exact cents, blank and zero amounts, old logs and recovery. | PASS |
+| Photoshop 27.11.2, UXP 9.4.1, guarded synthetic panel | Entered and formatted both amounts, saved the PSD and reopened its exact 347 ms. The updated hourly rate applied to both recorded sessions. The panel displayed a remaining budget and later an overrun. Reload, recovery, turning comparison off and keeping saved history all passed. Cleanup returned to zero documents. | PASS |
+| Development panel | Adobe accepted the manifest. Reload and panel-show completed with zero open documents. | PASS |

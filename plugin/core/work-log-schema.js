@@ -1,5 +1,5 @@
 const { readTrackingPolicy } = require("./timer.js");
-const { readRate } = require("./billing.js");
+const { isAmount, isLegacyRate } = require("./billing.js");
 
 // Limit both parser input and the serialized output accepted by this schema.
 const MAX_TEXT = 1024 * 1024;
@@ -22,10 +22,21 @@ function string(value) {
 function decodeWorkLog(text) {
   if (typeof text !== "string" || text.length > MAX_TEXT) throw new Error("Invalid work-log size.");
   const data = JSON.parse(text);
-  if (data?.schemaVersion !== 1 && data?.schemaVersion !== 2) throw new Error("Unsupported work-log schema.");
-  const financial = data.schemaVersion === 2;
+  if (![1, 2, 3].includes(data?.schemaVersion)) throw new Error("Unsupported work-log schema.");
+  const projectBudget = data.schemaVersion === 3;
+  const legacyBilling = data.schemaVersion === 2 || (projectBudget && Object.prototype.hasOwnProperty.call(data, "billing"));
   const logFields = ["schemaVersion", "documentId", "artists", "stages", "sessions"];
-  fields(data, financial ? [...logFields, "billing"] : logFields);
+  if (legacyBilling) logFields.push("billing");
+  if (projectBudget) logFields.push("projectBudget");
+  fields(data, logFields);
+  if (projectBudget) {
+    const { projectBudget: budget } = data;
+    fields(budget, ["enabled", "hourlyCents", "budgetCents"]);
+    if (typeof budget.enabled !== "boolean"
+        || ![budget.hourlyCents, budget.budgetCents].every((value) => value === null || isAmount(value))) {
+      throw new Error("Invalid project budget.");
+    }
+  }
   string(data.documentId);
   const artists = new Set();
   const stages = new Set();
@@ -43,9 +54,9 @@ function decodeWorkLog(text) {
   }
   function validateRate(rate) {
     fields(rate, ["currency", "centsPerHour"]);
-    readRate(rate);
+    if (!isLegacyRate(rate)) throw new Error("Invalid legacy hourly rate.");
   }
-  if (financial) {
+  if (legacyBilling) {
     const { billing } = data;
     fields(billing, ["enabled", "defaultRate", "artistRates"]);
     if (typeof billing.enabled !== "boolean" || !Array.isArray(billing.artistRates)) {
@@ -72,7 +83,7 @@ function decodeWorkLog(text) {
   }
   for (const session of data.sessions) {
     const sessionFields = ["id", "artistId", "stageId", "elapsedMs"];
-    const rated = financial && Object.prototype.hasOwnProperty.call(session ?? {}, "rate");
+    const rated = legacyBilling && Object.prototype.hasOwnProperty.call(session ?? {}, "rate");
     fields(session, rated ? [...sessionFields, "rate"] : sessionFields);
     if (rated) validateRate(session.rate);
     unique(recordIds, session.id);

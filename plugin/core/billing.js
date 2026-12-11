@@ -1,38 +1,29 @@
 const currencies = ["BRL", "USD"];
 const hourInMs = 3600000n;
 
-function readRate(rate) {
-  if (!rate || !currencies.includes(rate.currency)
-      || !Number.isSafeInteger(rate.centsPerHour) || rate.centsPerHour < 0) {
-    throw new TypeError("Invalid hourly rate.");
-  }
-  return { currency: rate.currency, centsPerHour: rate.centsPerHour };
+function isAmount(value) {
+  return Number.isSafeInteger(value) && value >= 0;
 }
 
-function parseRate(currency, input) {
+function isLegacyRate(rate) {
+  return currencies.includes(rate.currency) && isAmount(rate.centsPerHour);
+}
+
+function parseAmount(input) {
   const text = input.trim();
   if (text === "") return null;
   const match = /^(\d+)(?:[,.](\d{1,2}))?$/.exec(text);
   if (match) {
-    const centsPerHour = Number(match[1] + (match[2] ?? "").padEnd(2, "0"));
-    if (currencies.includes(currency) && Number.isSafeInteger(centsPerHour)) {
-      return { currency, centsPerHour };
-    }
+    const cents = Number(match[1] + (match[2] ?? "").padEnd(2, "0"));
+    if (isAmount(cents)) return cents;
   }
-  throw new Error("Informe um valor por hora válido, com até duas casas decimais.");
+  throw new Error("Informe um valor não negativo com até duas casas decimais.");
 }
 
-function billingTotals(sessions) {
-  const numerators = new Map();
-  for (const { rate, elapsedMs } of sessions) {
-    if (!rate) continue;
-    const share = BigInt(rate.centsPerHour) * BigInt(elapsedMs);
-    numerators.set(rate.currency, (numerators.get(rate.currency) ?? 0n) + share);
-  }
-  return currencies.filter((currency) => numerators.has(currency)).map((currency) => ({
-    currency,
-    cents: (numerators.get(currency) + hourInMs / 2n) / hourInMs
-  }));
+function estimateProject({ hourlyCents, budgetCents }, elapsedMs) {
+  const costCents = hourlyCents === null ? null : (BigInt(hourlyCents) * BigInt(elapsedMs) + hourInMs / 2n) / hourInMs;
+  const balanceCents = budgetCents === null || costCents === null ? null : BigInt(budgetCents) - costCents;
+  return { costCents, balanceCents };
 }
 
 function decimalAmount(cents) {
@@ -40,4 +31,4 @@ function decimalAmount(cents) {
   return value.slice(0, -2) + "," + value.slice(-2);
 }
 
-module.exports = { readRate, parseRate, billingTotals, decimalAmount };
+module.exports = { isAmount, isLegacyRate, parseAmount, estimateProject, decimalAmount };

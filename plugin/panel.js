@@ -4,7 +4,7 @@ const { createSessionTracker } = require("./core/session-tracker.js");
 const { connectPhotoshopTimer } = require("./host/photoshop-timer.js");
 const { createWorkLogXmp } = require("./storage/work-log-xmp.js");
 const { openWorkLogStore } = require("./storage/work-log-store.js");
-const { parseRate, billingTotals, decimalAmount } = require("./core/billing.js");
+const { parseAmount, estimateProject, decimalAmount } = require("./core/billing.js");
 
 const modes = new Map([["free", "Contínuo"], ["photoshop", "Janela ativa"], ["document", "Documento ativo"]]);
 const states = { active: "Contando tempo", "manual-paused": "Pausa manual", "auto-paused": "Pausa automática" };
@@ -75,8 +75,8 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
   let formEntry;
   let artistChoices = [];
   let stageChoices = [];
-  let billingSummaryData;
-  let billingSummary = "";
+  let summarizedHistory;
+  let recordedMs = 0n;
   let busy = false;
   let closedNotice = "";
   let settingsOpen = false;
@@ -104,24 +104,36 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
 
   function artistChoice() { return artistChoices[Number(byId("artist").value)]; }
   function stageChoice() { return stageChoices[Number(byId("stage").value)]; }
-  function fillRate(field, rate) {
-    byId(field + "-currency").selectedIndex = rate?.currency === "USD" ? 1 : 0;
-    byId(field + "-rate").value = rate ? decimalAmount(rate.centsPerHour) : "";
-  }
+  const financeEnabled = (data) => data.projectBudget?.enabled ?? data.billing?.enabled ?? false;
   function billingFields() {
     show("billing-fields", byId("billing-enabled").checked);
-    show("apply-billing", byId("billing-enabled").checked || formEntry?.data.billing?.enabled === true);
+    show("apply-billing", byId("billing-enabled").checked || !!formEntry && financeEnabled(formEntry.data));
   }
-  function applyBilling(work, artistId) {
+  function applyBilling(work) {
     if (!byId("billing-enabled").checked) {
-      work.setBilling(false);
+      work.setProjectBudget(false);
       return;
     }
-    const defaultRate = parseRate(byId("document-currency").value, byId("document-rate").value);
-    const artistRate = parseRate(byId("artist-currency").value, byId("artist-rate").value);
-    if (!artistId && artistRate) throw new Error("Selecione um artista existente ou inicie uma sessão para cadastrar este valor.");
-    work.setBilling(true, defaultRate);
-    if (artistId) work.setArtistRate(artistId, artistRate);
+    const hourlyCents = parseAmount(byId("document-rate").value);
+    const budgetCents = parseAmount(byId("project-budget").value);
+    work.setProjectBudget(true, hourlyCents, budgetCents);
+    byId("document-rate").value = hourlyCents === null ? "" : decimalAmount(hourlyCents);
+    byId("project-budget").value = budgetCents === null ? "" : decimalAmount(budgetCents);
+  }
+  function showProjectBudget(budget, elapsedMs) {
+    const hasValues = budget?.enabled && (budget.hourlyCents !== null || budget.budgetCents !== null);
+    show("project-finances", !!hasValues);
+    if (!hasValues) return;
+    const { costCents, balanceCents } = estimateProject(budget, elapsedMs);
+    show("budget-total", budget.budgetCents !== null);
+    if (budget.budgetCents !== null) say("budget-total", "Orçamento do projeto · " + decimalAmount(budget.budgetCents));
+    show("project-cost", costCents !== null);
+    if (costCents !== null) say("project-cost", "Custo estimado · " + decimalAmount(costCents));
+    show("budget-status", balanceCents !== null);
+    if (balanceCents === null) return;
+    if (balanceCents === 0n) say("budget-status", "No limite do orçamento");
+    else if (balanceCents > 0n) say("budget-status", "Dentro do orçamento · folga de " + decimalAmount(balanceCents));
+    else say("budget-status", "Acima do orçamento · excedente de " + decimalAmount(-balanceCents));
   }
   function stageFields() {
     const stage = stageChoice();
@@ -137,7 +149,6 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     show("artist-fields", !artist);
     show("remember-fields", !artist || artist.id !== remembered?.id);
     const data = formEntry.work.snapshot();
-    fillRate("artist", data.billing?.artistRates.find(({ artistId }) => artistId === artist?.id)?.rate);
     stageChoices = data.stages.filter((stage) => !stage.archived);
     const preferred = lastStage(data, artist?.id);
     const index = stageChoices.findIndex((stage) => stage.id === preferred);
@@ -155,8 +166,10 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     byId("artist-name").value = "";
     byId("stage-name").value = "";
     byId("remember").checked = false;
-    byId("billing-enabled").checked = data.billing?.enabled === true;
-    fillRate("document", data.billing?.defaultRate);
+    byId("billing-enabled").checked = financeEnabled(data);
+    const { hourlyCents = null, budgetCents = null } = data.projectBudget ?? {};
+    byId("document-rate").value = hourlyCents === null ? "" : decimalAmount(hourlyCents);
+    byId("project-budget").value = budgetCents === null ? "" : decimalAmount(budgetCents);
     billingFields();
     artistFields();
   }
@@ -252,19 +265,16 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     if (entry && !doc.saved) entry.checkedClean = false;
     const history = entry?.data ?? preview?.data;
     const sessions = history?.sessions;
+    if (history !== summarizedHistory) {
+      summarizedHistory = history;
+      recordedMs = sessions?.reduce((total, session) => total + BigInt(session.elapsedMs), 0n) ?? 0n;
+    }
     show("history-summary", !!sessions?.length);
     if (sessions?.length) {
-      say("history", clock(sessions.reduce((total, session) => total + session.elapsedMs, 0), true));
+      say("history", clock(Number(recordedMs), true));
       say("session-count", sessions.length + (sessions.length === 1 ? " sessão" : " sessões"));
     }
-    if (history !== billingSummaryData) {
-      billingSummaryData = history;
-      billingSummary = history?.billing?.enabled
-        ? billingTotals(sessions).map(({ currency, cents }) => currency + " " + decimalAmount(cents)).join(" · ")
-        : "";
-    }
-    show("billed-total", !!billingSummary);
-    say("billed-total", billingSummary ? "Valor registrado · " + billingSummary : "");
+    showProjectBudget(history?.projectBudget, recordedMs + BigInt(tracking ? timer.elapsedMs : 0));
     if (reviewing) {
       const count = decodeWorkLog(entry.store.recoveryText).sessions.length;
       say("recovery-summary", "Sessões no PSD: " + entry.data.sessions.length + ". Na cópia local: " + count + ".");
@@ -313,7 +323,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     const work = createWorkLog({ documentId: entry.documentId, profiles, storedText: JSON.stringify(entry.work.snapshot()) });
     const artist = artistChoice() ?? profiles.create(byId("artist-name").value.trim() || null);
     work.addArtist(artist.id);
-    applyBilling(work, artist.id);
+    applyBilling(work);
     const idle = byId("enable-idle").checked ? byId("idle").value.trim() : "";
     if (byId("enable-idle").checked && !idle) throw new Error("Informe após quantos minutos deseja pausar.");
     const policy = stagePolicy(byId("mode").value, idle);
@@ -352,9 +362,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
     async "apply-billing"(id, entry) {
       if (tracking || !entry || entry.store.recoveryText) return;
       const work = createWorkLog({ documentId: entry.documentId, profiles, storedText: JSON.stringify(entry.work.snapshot()) });
-      const selectedArtistId = artistChoice()?.id;
-      const artist = entry.data.artists.find(({ id }) => id === selectedArtistId);
-      applyBilling(work, artist?.id);
+      applyBilling(work);
       entry.work = work;
       entry.written = true;
       await write(entry);
@@ -394,6 +402,17 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false 
   byId("stage").addEventListener("change", stageFields);
   byId("enable-idle").addEventListener("change", () => show("idle-fields", byId("enable-idle").checked));
   byId("billing-enabled").addEventListener("change", billingFields);
+  for (const id of ["document-rate", "project-budget"]) {
+    const input = byId(id);
+    input.addEventListener("blur", () => {
+      try {
+        const cents = parseAmount(input.value);
+        input.value = cents === null ? "" : decimalAmount(cents);
+      } catch {
+        // Keep invalid text editable. Applying or starting reports the error.
+      }
+    });
+  }
   byId("forget").addEventListener("click", () => {
     try {
       cache.removeItem(artistKey);

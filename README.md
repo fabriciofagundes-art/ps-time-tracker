@@ -10,7 +10,7 @@ A free, open-source, local-first time tracking plugin for Adobe Photoshop, desig
 - Resume existing work or create a stage automatically when opening a document, with an opt-out.
 - Store portable work history in document XMP metadata, backed by a local recovery cache.
 - Optional inactivity detection and configurable tracking modes for research outside Photoshop or focused document work.
-- Optional hourly rates in BRL or USD.
+- Optional project hourly rate, budget and estimated labor cost.
 - Global stage breakdown (donut chart), individual and comparative artist reports (bar charts), and export.
 - Manual corrections, reusable stage presets and privacy-aware sharing.
 
@@ -18,7 +18,7 @@ No mandatory account, subscription, telemetry or external server is planned.
 
 ## Development
 
-The v0.6 development panel supports per-document opt-in, artist and stage selection, timer controls, local recovery review and optional hourly billing in BRL and USD. Try the guarded hands-on walkthrough with a generated PSD. See the handoff for behavior verified on the Windows Photoshop host and the roadmap for upcoming functionality. [Hands-on walkthrough in Brazilian Portuguese](docs/pt-BR/TESTE-DO-PAINEL.md)
+The development panel supports per-document opt-in, artist and stage selection, timer controls, local recovery review and optional budget comparison. Try the guarded hands-on walkthrough with a generated PSD. See the handoff for behavior verified on the Windows Photoshop host and the roadmap for upcoming functionality. [Hands-on walkthrough in Brazilian Portuguese](docs/pt-BR/TESTE-DO-PAINEL.md)
 
 - [Functional specification](docs/SPECIFICATION.md)
 - [Technical architecture](docs/ARCHITECTURE.md)

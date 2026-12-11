@@ -76,9 +76,16 @@ function makePanelObservation(lifecycle) {
     el("artist-name").value = "Synthetic panel artist";
     el("stage-name").value = "Layout";
     check(!el("billing-enabled").checked && !visible("billing-fields"), "Billing must default to off.");
+    check(!el("document-currency") && !el("artist-currency"), "Project amounts should have no currency selector.");
     el("billing-enabled").checked = true;
     await until(() => visible("billing-fields"), "billing opt-in");
-    el("document-rate").value = "120,50";
+    el("document-rate").value = "120.5";
+    el("project-budget").value = "2500";
+    await click("apply-billing", () => visible("project-finances"));
+    check(el("document-rate").value === "120,50" && el("project-budget").value === "2500,00",
+      "Expected both inputs formatted to two decimal places.");
+    check(el("budget-status").textContent === "Dentro do orçamento · folga de 2500,00",
+      "Expected an untouched budget before recording any time.");
     await click("start", () => visible("transport"));
     await wait(120);
     await click("pause", () => visible("resume"));
@@ -88,8 +95,8 @@ function makePanelObservation(lifecycle) {
     check(data.sessions.length === 1 && data.sessions[0].elapsedMs > 0 && !target(id).saved, "Expected one pending timed session.");
     check(data.stages[0].policy.idleAfterSeconds === 60, "Expected one minute saved as 60 seconds.");
     check(data.stages[0].policy.autoResumeAfterIdle === true, "Expected automatic idle resume for older readers.");
-    check(data.schemaVersion === 2 && data.sessions[0].rate?.currency === "BRL"
-      && data.sessions[0].rate.centsPerHour === 12050, "Expected BRL rate snapshot.");
+    check(data.schemaVersion === 3 && data.projectBudget.hourlyCents === 12050
+      && data.projectBudget.budgetCents === 250000 && !data.sessions[0].rate, "Expected a document-level project budget.");
     firstElapsedMs = data.sessions[0].elapsedMs;
     await save(id);
     await until(() => el("storage").textContent === "Histórico salvo no PSD.", "saved");
@@ -99,7 +106,7 @@ function makePanelObservation(lifecycle) {
     await click("save-settings", () => !visible("settings"));
     check(cache.getItem("pstt.default-mode.v1") === "document", "Default mode did not reach local storage.");
     await close(id);
-    return { optOutClean: true, timerControls: true, savedSessions: 1, brlRateSaved: true };
+    return { optOutClean: true, timerControls: true, savedSessions: 1, budgetSaved: true, decimalFormat: true };
   }
   async function panelNext() {
     const id = photoshop.app.activeDocument.id;
@@ -113,9 +120,9 @@ function makePanelObservation(lifecycle) {
     await click("inspect", () => visible("setup"));
     check(el("enable-idle").checked && el("idle").value === "1", "Expected one minute on reopen.");
     check(el("billing-enabled").checked && el("document-rate").value === "120,50"
-      && el("billed-total").textContent.includes("BRL"), "Expected saved BRL settings and total.");
-    el("artist-currency").selectedIndex = 1;
-    el("artist-rate").value = "35";
+      && el("project-budget").value === "2500,00", "Expected saved hourly rate and project budget.");
+    el("document-rate").value = "3600";
+    el("project-budget").value = "0";
     const originalThreshold = await photoshop.core.getUserIdleTime();
     el("idle").value = "0,05";
     await click("start", () => visible("transport"));
@@ -133,13 +140,14 @@ function makePanelObservation(lifecycle) {
     const data = JSON.parse((await host(id).read()).text);
     check(await photoshop.core.getUserIdleTime() === originalThreshold, "Idle threshold was not restored.");
     check(data.sessions.length === 2 && data.artists.length === 1 && data.stages.length === 1, "Reopened selection differs.");
-    check(data.sessions[0].rate.centsPerHour === 12050 && data.sessions[1].rate?.currency === "USD"
-      && data.sessions[1].rate.centsPerHour === 3500, "Expected an independent USD artist override.");
-    check(el("billed-total").textContent.includes("BRL") && el("billed-total").textContent.includes("USD"),
-      "Expected separate currency totals.");
+    const expectedCents = Math.round((data.sessions[0].elapsedMs + data.sessions[1].elapsedMs) / 10);
+    const shown = /^(?:Custo estimado · )(\d+),(\d{2})$/.exec(el("project-cost").textContent);
+    check(shown && Number(shown[1]) * 100 + Number(shown[2]) === expectedCents,
+      "Expected the current project rate applied to all elapsed time.");
+    check(el("budget-status").textContent.startsWith("Acima do orçamento"), "Expected spending above the zero budget.");
     await close(id);
     return { autoDisplayedMs: firstElapsedMs, observedIdle, idleThresholdRestored: true, reusedArtistAndStage: true,
-      discardedPendingEdit: true, separateCurrencies: true };
+      discardedPendingEdit: true, totalTimeUsedForCost: true, aboveBudget: true };
   }
   async function panelRecover() {
     const id = photoshop.app.activeDocument.id;
@@ -155,13 +163,14 @@ function makePanelObservation(lifecycle) {
     await save(id);
     await until(() => el("storage").textContent === "Histórico salvo no PSD.", "saved recovery");
     el("billing-enabled").checked = false;
-    await click("apply-billing", () => !visible("billing-fields") && !visible("billed-total"));
+    await click("apply-billing", () => !visible("billing-fields") && !visible("project-finances"));
     await click("start", () => visible("transport"));
     await wait(120);
     await click("stop", () => visible("setup"));
     const disabled = JSON.parse((await host(id).read()).text);
-    check(!disabled.billing.enabled && disabled.sessions.length === 3 && !disabled.sessions[2].rate
-      && disabled.sessions[1].rate?.currency === "USD", "Disabling should omit new rates and preserve prior rate snapshots.");
+    check(!disabled.projectBudget.enabled && disabled.projectBudget.hourlyCents === 360000
+      && disabled.projectBudget.budgetCents === 0 && disabled.sessions.length === 3,
+      "Disabling should hide the estimate and preserve recovered values and elapsed time.");
     await close(id);
     return { recoveredSessions: 2, settingsSurvivedReload: true, financialHistoryPreserved: true, openDocuments: 0 };
   }

@@ -61,25 +61,28 @@ test("a restored stage and session retain their IDs and stay editable", () => {
   assert.deepEqual(work.snapshot().sessions.map((s) => s.elapsedMs), [25, 30]);
 });
 
-test("v1 PSD recovery accepts v2 billing and preserves the original period rates", async () => {
+test("v2 PSD recovery accepts a project budget while preserving the legacy rates and elapsed time", async () => {
   const f = setup();
   const brl = { currency: "BRL", centsPerHour: 6000 };
   const usd = { currency: "USD", centsPerHour: 2500 };
+  const legacy = { ...f.first, schemaVersion: 2,
+    billing: { enabled: true, defaultRate: brl, artistRates: [{ artistId: f.a.id, rate: usd }] },
+    sessions: f.first.sessions.map((session) => ({ ...session, rate: usd })) };
+  const legacyText = JSON.stringify(legacy);
+  f.state.text = legacyText;
   const store = await f.open();
-  f.work.setBilling(true, brl);
-  const current = f.work.beginSession(f.a.id, f.stage.id);
-  f.work.setArtistRate(f.a.id, usd);
-  assert.deepEqual(current.checkpoint(100).rate, brl);
-  current.complete(200);
-  f.record(300);
-  f.work.setBilling(false);
-  f.record(400);
-  const next = f.work.snapshot();
-  assert.equal(next.schemaVersion, 2);
-  assert.equal(next.billing.enabled, false);
-  assert.deepEqual(next.sessions.map((s) => s.rate), [undefined, brl, usd, undefined]);
+  const work = createWorkLog({ documentId: f.first.documentId, profiles: f.profiles,
+    newId: f.newId, storedText: legacyText });
+  assert.deepEqual(work.snapshot(), legacy);
+  work.setProjectBudget(true, 8000, 100000);
+  work.beginSession(f.a.id, f.stage.id).complete(300);
+  const next = work.snapshot();
+  assert.equal(next.schemaVersion, 3);
+  assert.deepEqual(next.billing, legacy.billing);
+  assert.deepEqual(next.projectBudget, { enabled: true, hourlyCents: 8000, budgetCents: 100000 });
+  assert.deepEqual(next.sessions.map((s) => s.rate), [usd, undefined]);
   await store.checkpoint(next);
-  Object.assign(f.state, { text: JSON.stringify(f.first), saved: true });
+  Object.assign(f.state, { text: legacyText, saved: true });
   const journal = await f.open();
   const restored = createWorkLog({ documentId: f.first.documentId, profiles: f.profiles,
     newId: f.newId, storedText: journal.acceptRecovery() });
@@ -89,21 +92,29 @@ test("v1 PSD recovery accepts v2 billing and preserves the original period rates
   assert.equal(await journal.confirmSaved(), true);
   assert.deepEqual(decodeWorkLog(f.state.text), next);
   assert.equal(f.cache.size, 0);
+  restored.setProjectBudget(false);
+  assert.deepEqual(restored.snapshot().projectBudget, { ...next.projectBudget, enabled: false });
+  assert.deepEqual(restored.snapshot().sessions, next.sessions);
 });
 
-test("billing rejects unknown currencies, fields and duplicate or unknown artist rates", () => {
+test("billing rejects malformed legacy rates and malformed budgets", () => {
   const f = setup();
-  f.work.setBilling(true, { currency: "BRL", centsPerHour: 100 });
-  f.work.setArtistRate(f.a.id, { currency: "USD", centsPerHour: 0 });
-  f.record(100);
+  const rate = { currency: "USD", centsPerHour: 5000 };
+  const baseline = { ...f.first, schemaVersion: 3,
+    billing: { enabled: true, defaultRate: rate, artistRates: [{ artistId: f.a.id, rate }] },
+    projectBudget: { enabled: true, hourlyCents: 8000, budgetCents: 100000 },
+    sessions: f.first.sessions.map((session) => ({ ...session, rate })) };
   for (const mutate of [
-    (log) => { log.sessions[1].rate.currency = "EUR"; },
+    (log) => { log.sessions[0].rate.currency = "EUR"; },
     (log) => { log.billing.defaultRate.centsPerHour = 2.5; },
     (log) => { log.billing.artistRates[0].artistId = "unknown"; },
     (log) => { log.billing.artistRates.push(log.billing.artistRates[0]); },
-    (log) => { log.billing.defaultRate.extra = true; }
+    (log) => { log.billing.defaultRate.extra = true; },
+    (log) => { log.projectBudget.budgetCents = -10; },
+    (log) => { log.projectBudget.hourlyCents = "80,00"; },
+    (log) => { delete log.projectBudget.enabled; }
   ]) {
-    const data = f.work.snapshot();
+    const data = structuredClone(baseline);
     mutate(data);
     assert.throws(() => decodeWorkLog(JSON.stringify(data)));
   }

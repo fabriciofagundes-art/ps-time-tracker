@@ -13,9 +13,13 @@
         <h2>Tempo registrado</h2>
         <div class="clock" id="history"></div>
         <p id="session-count"></p>
-        <p id="billed-total" aria-label="Valor registrado"></p>
       </section>
       <div class="clock" id="elapsed" aria-label="Tempo da sessão"></div>
+      <section id="project-finances" aria-label="Orçamento e custo do projeto">
+        <p id="budget-total"></p>
+        <p id="project-cost"></p>
+        <p id="budget-status"></p>
+      </section>
       <p id="storage" aria-live="polite"></p>
       <p id="activity" aria-live="polite">Abra ou crie um documento para começar.</p>
       <section id="welcome">
@@ -44,17 +48,15 @@
           <input id="idle" type="text" inputmode="decimal" placeholder="Ex. 5">
           <p>Ao voltar à atividade no Photoshop, o cronômetro retoma automaticamente.</p>
         </div>
-        <label><input type="checkbox" id="billing-enabled"> Registrar valores por hora neste documento</label>
+        <label><input type="checkbox" id="billing-enabled"> Acompanhar orçamento e custo</label>
         <div id="billing-fields">
-          <label for="document-rate">Valor padrão por hora</label>
-          <select id="document-currency" aria-label="Moeda do valor padrão"><option value="BRL">BRL</option><option value="USD">USD</option></select>
-          <input id="document-rate" type="text" inputmode="decimal" placeholder="Opcional">
-          <label for="artist-rate">Valor por hora deste artista</label>
-          <select id="artist-currency" aria-label="Moeda do valor do artista"><option value="BRL">BRL</option><option value="USD">USD</option></select>
-          <input id="artist-rate" type="text" inputmode="decimal" placeholder="Usar o valor padrão">
-          <p>Valores e moedas acompanham o PSD salvo e podem ser lidos por quem receber o arquivo.</p>
+          <label for="document-rate">Valor-hora do projeto</label>
+          <input id="document-rate" type="text" inputmode="decimal" placeholder="0,00">
+          <label for="project-budget">Orçamento do projeto</label>
+          <input id="project-budget" type="text" inputmode="decimal" placeholder="0,00">
+          <p>Use a mesma moeda nos dois campos. O valor-hora e o orçamento acompanham o PSD salvo.</p>
         </div>
-        <sp-button id="apply-billing">Aplicar valores por hora</sp-button>
+        <sp-button id="apply-billing">Aplicar valores do projeto</sp-button>
         <p>O artista, a etapa e o tempo acompanham o PSD quando você o salva.</p>
         <sp-button id="start" variant="cta">Iniciar sessão</sp-button>
         <sp-button id="leave">Deixar de acompanhar</sp-button>

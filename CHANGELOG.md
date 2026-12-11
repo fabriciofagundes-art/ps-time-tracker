@@ -71,4 +71,9 @@
 - Keep the rate and currency used at session start through checkpoint, save and recovery.
 - Read existing work logs and use schema v2 when billing is enabled.
 
+## Unreleased — v0.6.1 project budget
+- Add two-decimal fields for the project hourly rate and quoted price.
+- Compare the cost of all recorded project time with the budget, including the active session.
+- Read legacy work logs and preserve earlier rates when saving the new budget settings.
+
 No installable release yet.

@@ -47,7 +47,8 @@ test("saved time is shown at exact precision on open and is isolated by document
   const b = { id: 102, name: "B.psd", saved: true };
   const app = { documents: [a, b], activeDocument: a };
   const data = JSON.stringify({
-    schemaVersion: 1, documentId: "synthetic-a", artists: [{ id: "artist", displayName: null }],
+    schemaVersion: 3, documentId: "synthetic-a", artists: [{ id: "artist", displayName: null }],
+    projectBudget: { enabled: true, hourlyCents: 360000, budgetCents: 500 },
     stages: [{ id: "draft", name: "Draft", archived: false, policy: { mode: "free", idleAfterSeconds: null,
       autoResumeAfterIdle: false } }],
     sessions: [{ id: "one", artistId: "artist", stageId: "draft", elapsedMs: 1375 },
@@ -79,11 +80,16 @@ test("saved time is shown at exact precision on open and is isolated by document
   finishRead();
   await flush();
   assert.equal(element("history-summary").style.display, "none");
+  assert.equal(element("project-finances").style.display, "none");
   app.activeDocument = a;
   panel.refresh();
   assert.equal(element("history-summary").style.display, "block");
   assert.equal(element("history").textContent, "00:00:03,072");
   assert.equal(element("session-count").textContent, "2 sessões");
+  assert.equal(element("project-finances").style.display, "block");
+  assert.equal(element("project-cost").textContent, "Custo estimado · 3,07");
+  assert.equal(element("budget-total").textContent, "Orçamento do projeto · 5,00");
+  assert.equal(element("budget-status").textContent, "Dentro do orçamento · folga de 1,93");
   assert.equal(element("storage").textContent, "Histórico salvo no PSD.");
   assert.equal(element("transport").style.display, "none");
   assert.equal(element("recovery").style.display, "none");
