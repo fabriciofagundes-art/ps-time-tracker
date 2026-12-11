@@ -58,4 +58,8 @@
 - Consume UI activation notifications alongside OS activation to release the minimization pause.
 - Use trusted panel input as additional evidence of an interactive restored panel, preserving manual pause and document attribution.
 
+## Unreleased — v0.5.6 native minimize/restore descriptor
+- Read didMinimizeWindow from Photoshop's minimizeAppWindow event so restoration releases the pause without panel input.
+- Add regressions matching the observed native boolean fields and preserve manual and document constraints.
+
 No installable release yet.

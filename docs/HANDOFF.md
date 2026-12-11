@@ -146,3 +146,9 @@ An initial panel integration stopped at panel-next after the debugger failed to 
 The owner rejected the v0.5.5 result. Taskbar minimization still fails to pause, and restoration still depends on moving the pointer over the plugin panel. Alt+Tab consistently pauses and resumes automatically. These reports supersede any inference of successful taskbar handling from local state-machine tests.
 
 Added scripts/observe-focus.cjs to collect actual OS and UI notifications from the already loaded development panel without reloading it or accessing documents. The first 45-second collection connected and cleaned up successfully but received zero events. Interaction within the observation interval has not been confirmed, so this is inconclusive. No further focus behavior change was made in this follow-up. Capture the owner's minimize/restore and Alt+Tab sequence before selecting the next correction. The existing 57 local tests passed.
+
+## v0.5.6 native descriptor evidence — 2026-12-10
+
+After the owner confirmed they would perform the sequence, a new read-only 45-second observer received UI/minimizeAppWindow with didMinimizeWindow false, OS activationChanged false and true, a native idle-end, another OS loss/return pair, and UI/minimizeAppWindow with didMinimizeWindow true. Listener cleanup completed. No document metadata or input content was collected.
+
+This provides the missing event payload for the v0.5.4/v0.5.5 regression. The old handler interpreted restoration as another minimization. The v0.5.6 handler uses didMinimizeWindow to set the latch and foreground. The 59 local tests passed, including true-to-false restoration without pointer input, manual pause precedence and original-document attribution. Native post-fix acceptance is pending. Before reloading the plugin, a read-only count reported one open document. Reload was deferred while the owner saves and closes it, as required by the host safety policy.

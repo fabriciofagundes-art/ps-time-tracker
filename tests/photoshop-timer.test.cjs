@@ -30,7 +30,7 @@ function photoshopFixture() {
     notifyDoc(event, descriptor = {}) { for (const handler of documentHandlers) handler(event, descriptor); },
     focus(active) { coreHandlers.get("OS")("activationChanged", { active }); },
     idle(end) { coreHandlers.get("UI")("userIdle", { idleEnd: end }); },
-    minimize() { coreHandlers.get("UI")("minimizeAppWindow", {}); },
+    minimize(descriptor = {}) { coreHandlers.get("UI")("minimizeAppWindow", descriptor); },
     workspaceFocus(active) { coreHandlers.get("UI")("activationChanged", { active }); },
     input(event) { windowHandlers.get(event)({ isTrusted: true }); },
     power(event) { windowHandlers.get(event)(); },
@@ -243,7 +243,7 @@ test("minimizing leaves Continuous counting", async () => {
   await timer.disconnect();
 });
 
-for (const restore of ["workspace", "panel-input"]) {
+for (const restore of ["workspace", "panel-input", "native-restore"]) {
   test("restoration through " + restore + " clears the minimize latch while respecting document and manual pauses", async () => {
     const f = photoshopFixture();
     const timer = await f.connect();
@@ -253,6 +253,7 @@ for (const restore of ["workspace", "panel-input"]) {
     f.minimize();
     f.at(1000);
     const restoreWindow = () => {
+      if (restore === "native-restore") f.minimize({ didMinimizeWindow: false });
       if (restore === "workspace") f.workspaceFocus(true);
       if (restore === "panel-input") f.input("mousemove");
     };
@@ -273,3 +274,19 @@ for (const restore of ["workspace", "panel-input"]) {
     await timer.disconnect();
   });
 }
+
+test("the observed didMinimizeWindow sequence freezes and resumes without pointer input", async () => {
+  const f = photoshopFixture();
+  const timer = await f.connect();
+  f.focus(true);
+  await timer.start({ documentId: 1, mode: "photoshop" });
+  f.at(100);
+  f.minimize({ didMinimizeWindow: true });
+  f.at(10000);
+  assert.equal(timer.snapshot().elapsedMs, 100);
+  f.minimize({ didMinimizeWindow: false });
+  f.at(10100);
+  assert.equal(timer.snapshot().elapsedMs, 200);
+  assert.equal(timer.snapshot().state, "active");
+  await timer.disconnect();
+});

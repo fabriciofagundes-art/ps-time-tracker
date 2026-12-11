@@ -91,10 +91,11 @@ async function connectPhotoshopTimer({ app, action, core }, { eventTarget = glob
     }
   }
 
-  function onMinimize(event) {
+  function onMinimize(event, descriptor) {
     if (event !== "minimizeAppWindow") return;
-    minimized = true;
-    foreground = false;
+    // Photoshop sends this event for both minimization and restoration.
+    minimized = descriptor?.didMinimizeWindow !== false;
+    foreground = !minimized;
     hostIdle = false;
     refresh();
   }
@@ -145,7 +146,7 @@ async function connectPhotoshopTimer({ app, action, core }, { eventTarget = glob
     [action, [documentEvents], onDocuments],
     [core, ["OS", ["activationChanged"]], onForeground],
     [core, ["UI", ["userIdle", "minimizeAppWindow", "activationChanged"]], (event, descriptor) => {
-      if (event === "minimizeAppWindow") onMinimize(event);
+      if (event === "minimizeAppWindow") onMinimize(event, descriptor);
       else if (event === "activationChanged") {
         // Workspace activation is a restore fallback, not an OS focus-loss signal.
         if (minimized && descriptor?.active === true) onForeground(event, descriptor);

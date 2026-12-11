@@ -67,3 +67,7 @@ Panel DOM events cover the plugin panel. Direct pointer and key observation over
 ### Restore evidence
 
 OS activationChanged updates foreground state. A positive UI activationChanged is an additional restore signal while the minimization latch is set. A positive activation clears the minimization latch. Trusted input in the plugin panel also confirms that it is interactive again. Manual pause and the original-document constraint remain independent gates. Native idle-end notifications alone cannot release the latch.
+
+### Native minimize/restore descriptor
+
+A live Photoshop 27.11.2 observation showed that UI/minimizeAppWindow carries didMinimizeWindow. True means minimized, and false means restored. The adapter now updates both its minimization latch and foreground state from that boolean. This handles restoration even without an OS activation notification. A missing field retains the conservative minimization fallback. The descriptor shape was observed on the installed host and requires checking on other supported versions.
