@@ -7,7 +7,7 @@ const { openWorkLogStore, removeWorkLogRecovery } = require("./storage/work-log-
 const { parseAmount, estimateProject, decimalAmount } = require("./core/billing.js");
 const { recordedTime, parseCorrectionDuration } = require("./core/time-corrections.js");
 const { requestPrivacyChoice, cancelPrivacyChoice } = require("./privacy-dialog.js");
-const { colors, stageTotals, recentWork, drawRing, drawBudget } = require("./panel-display.js");
+const { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget } = require("./panel-display.js");
 
 const modes = new Map([["free", "Contínuo"], ["photoshop", "Janela ativa"], ["document", "Documento ativo"]]);
 const states = { active: "Contando tempo", "manual-paused": "Pausa manual", "auto-paused": "Pausa automática" };
@@ -190,20 +190,17 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     show("clock-previous", !!tracking, "flex");
     show("clock-next", !!tracking, "flex");
     if (!tracking && !hasHistory) return;
-    const bands = session ? [] : history.stages.map(({ id }, index) => ({
-      time: (totals.get(id) ?? 0n) + (id === currentStage ? live : 0n),
-      color: colors[index % colors.length],
-      thick: id === currentStage,
-      id
-    }));
+    const bands = session ? [] : clockBands(history.stages, totals, currentStage, live);
     const visibleBands = stage ? bands.filter(({ id }) => id === currentStage) : bands;
     if (!visibleBands.some(({ time }) => time > 0n)) {
       visibleBands.push({ time: 1n, color: stage ? visibleBands[0]?.color ?? colors[0] : "#b3b3b3", thick: !!stage });
     }
     const signature = visibleBands.map(({ time, color, thick }) => [visibleBands.length === 1 ? 1 : time, color, thick].join(":")).join(";");
     if (signature === drawnRing) return;
-    try { drawRing(byId("clock-ring"), visibleBands); } catch { /* The numeric clock is independent of graphics support. */ }
-    drawnRing = signature;
+    try {
+      drawRing(byId("clock-ring"), visibleBands);
+      drawnRing = signature;
+    } catch { /* The numeric clock is independent of graphics support. */ }
   }
   function stageFields() {
     const stage = stageChoice();

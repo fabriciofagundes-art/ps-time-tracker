@@ -160,14 +160,14 @@ function makePanelObservation(lifecycle) {
     check(el("clock-label").textContent === "Esta sessão" && el("stop").getAttribute("aria-disabled") === "true",
       "Expected session view with recording controls.");
     const running = await layout(["panel-tabs", "doc-title", "clock-ring", "pause", "stop", "session-info"]);
-    check(el("clock-ring").src?.startsWith("data:image/svg+xml;"), "The clock did not produce a transparent vector.");
+    check(el("clock-ring").firstChild?.getAttribute("fill") === "none", "The clock did not produce a transparent vector.");
     await click("clock-next", () => el("clock-label").textContent === "Layout");
     await click("clock-next", () => el("clock-label").textContent === "Tempo total");
     await click("tab-history", () => visible("page-history") && !visible("page-tracker"));
     await click("tab-pomodoro", () => visible("page-pomodoro") && !visible("page-history"));
     await click("tab-budget", () => visible("page-budget") && visible("budget-chart"));
     const budgetLayout = await layout(["budget-rate", "budget-price", "budget-chart", "budget-legend"]);
-    check(el("chart-plot").src?.startsWith("data:image/svg+xml;"), "The budget did not produce a transparent vector.");
+    check(el("chart-plot").children.length === 6 && el("chart-plot").firstChild?.getAttribute("fill") === "none", "The budget did not produce the expected transparent vector marks.");
     el("budget-rate").dispatchEvent(new Event("blur"));
     await click("tab-tracker", () => visible("page-tracker"));
     await wait(120);

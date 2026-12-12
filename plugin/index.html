@@ -48,7 +48,7 @@
           <div id="correction-form">
             <input id="correction-duration" type="text" aria-label="Tempo (hh:mm)" placeholder="Tempo (hh:mm)">
             <div class="stack" id="correction-actions">
-              <div role="button" tabindex="0" class="pill primary" id="apply-correction" aria-label="Adicionar tempo"><span class="check-icon" aria-hidden="true"></span></div>
+              <div role="button" tabindex="0" class="pill primary" id="apply-correction" aria-label="Adicionar tempo"><svg class="check-icon" aria-hidden="true" width="22" height="18" viewBox="0 0 22 18"><path d="M 2 9 L 8 15 L 20 3" fill="none" stroke="#ffffff" stroke-width="3"/></svg></div>
               <div role="button" tabindex="0" class="pill secondary" id="cancel-correction">Voltar</div>
             </div>
           </div>
@@ -57,7 +57,7 @@
         <section id="clock-view" aria-label="Tempo de trabalho">
           <div id="clock-previous" class="clock-arrow" role="button" tabindex="0" aria-label="Visão anterior do tempo">‹</div>
           <div class="dial">
-            <img id="clock-ring" alt="" aria-hidden="true">
+            <svg id="clock-ring" aria-hidden="true" width="208" height="208" viewBox="0 0 208 208"></svg>
             <div class="dial-text">
               <div id="clock-label"></div>
               <div class="dial-digits"><span id="clock-hours"></span><small>h</small><span id="clock-minutes"></span><small>m</small></div>
@@ -68,8 +68,8 @@
         </section>
         <section id="transport" aria-label="Controles da sessão">
           <div role="button" tabindex="0" id="pause" class="pill primary" title="Pausar" aria-label="Pausar"><span class="pause-icon" aria-hidden="true"></span></div>
-          <div role="button" tabindex="0" id="resume" class="pill primary" title="Retomar" aria-label="Retomar"><span class="play-icon" aria-hidden="true"></span></div>
-          <div role="button" tabindex="-1" aria-disabled="true" id="stop" class="pill primary" title="Encerrar sessão" aria-label="Encerrar sessão"><span class="check-icon" aria-hidden="true"></span></div>
+          <div role="button" tabindex="0" id="resume" class="pill primary" title="Retomar" aria-label="Retomar"><svg class="play-icon" aria-hidden="true" width="14" height="16" viewBox="0 0 14 16"><path d="M 1 1 L 13 8 L 1 15 Z" fill="#ffffff"/></svg></div>
+          <div role="button" tabindex="-1" aria-disabled="true" id="stop" class="pill primary" title="Encerrar sessão" aria-label="Encerrar sessão"><svg class="check-icon" aria-hidden="true" width="22" height="18" viewBox="0 0 22 18"><path d="M 2 9 L 8 15 L 20 3" fill="none" stroke="#ffffff" stroke-width="3"/></svg></div>
         </section>
         <section id="session-info" aria-label="Informações da sessão">
           <p id="session-info-label"></p>
@@ -105,7 +105,7 @@
         </div>
         <section id="project-finances" aria-label="Comparação entre orçamento e custo">
           <div id="budget-chart" aria-hidden="true">
-            <img id="chart-plot" alt="" aria-hidden="true">
+            <svg id="chart-plot" aria-hidden="true" width="304" height="193" viewBox="0 0 304 193" preserveAspectRatio="none"></svg>
             <span id="chart-budget-value"></span>
             <span id="chart-cost-value"></span>
           </div>

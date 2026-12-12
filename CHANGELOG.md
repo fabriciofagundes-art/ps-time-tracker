@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — UI branch rendering follow-up
+
+- Replace CSS-border Check and Play glyphs with explicit SVG shapes; retain disabled styling and keyboard behavior.
+- Start the most recently created stage at twelve o'clock and grow clockwise without changing stored stage order or color assignment.
+- Keep clock and budget SVG marks mounted and update their attributes in place rather than reloading image URLs on each tick. Photoshop visual acceptance remains pending.
+
 ## Unreleased — v0.8.4 UI rendering fixes
 
 - Render the clock and budget marks over a transparent background in Photoshop.

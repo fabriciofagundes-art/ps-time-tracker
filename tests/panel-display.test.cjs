@@ -1,33 +1,79 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { drawRing, drawBudget } = require("../plugin/panel-display.js");
+const { colors, clockBands, drawRing, drawBudget } = require("../plugin/panel-display.js");
 
-function plot(image) {
-  assert.match(image.src, /^data:image\/svg\+xml;base64,/);
-  return atob(image.src.split(",")[1]);
+function fakePlot() {
+  const children = [];
+  let mutations = 0;
+  return {
+    children,
+    get mutations() { return mutations; },
+    ownerDocument: {
+      createElementNS(ns, tag) {
+        assert.equal(ns, "http://www.w3.org/2000/svg");
+        return { tag, attributes: {}, setAttribute(key, value) { this.attributes[key] = value; mutations++; } };
+      }
+    },
+    appendChild(node) { children.push(node); mutations++; },
+    replaceChild(node, old) { children[children.indexOf(old)] = node; mutations++; },
+    removeChild(node) { children.splice(children.indexOf(node), 1); mutations++; }
+  };
 }
 
-test("the timer draws only colored strokes, including full and partial rings", () => {
-  const image = {};
-  drawRing(image, [{ time: 1n, color: "#ffbb4d", thick: false }]);
-  assert.match(plot(image), /<circle[^>]+fill="none" stroke="#ffbb4d" stroke-width="5"/);
-  drawRing(image, [
-    { time: 1n, color: "#ffbb4d", thick: false },
-    { time: 3n, color: "#0abfbc", thick: true }
-  ]);
-  const svg = plot(image);
-  assert.equal((svg.match(/fill="none"/g) ?? []).length, 2);
-  assert.match(svg, /stroke="#0abfbc" stroke-width="14"/);
-  assert.doesNotMatch(svg, /<rect/);
+test("clock stages keep their colors and newest begins at twelve o'clock, clockwise", () => {
+  const stages = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  const bands = clockBands(stages, new Map([["a", 3n], ["b", 2n]]), "c", 1n);
+  assert.deepEqual(bands.map(b => b.id), ["c", "b", "a"]);
+  assert.deepEqual(bands.map(b => b.color), [colors[2], colors[1], colors[0]]);
+  assert.equal(bands[0].thick, true);
+  const plot = fakePlot();
+  drawRing(plot, bands);
+  assert.match(plot.children[0].attributes.d, /^M 104\.000 9\.000 A 95 95 0 0 1 /);
+  assert.ok(Number(plot.children[0].attributes.d.split(" ").at(-2)) > 104);
 });
 
-test("the budget plot paints only the chart marks and keeps the available area transparent", () => {
-  const image = {};
-  const { budgetY, costY } = drawBudget(image, 350000, 176795n);
+test("full and segmented rings are transparent and reuse mounted marks as time changes", () => {
+  const plot = fakePlot();
+  const bands = [{ time: 1n, color: "#ffbb4d", thick: false }];
+  drawRing(plot, bands);
+  const first = plot.children[0];
+  assert.equal(first.attributes.fill, "none");
+  assert.equal(first.attributes["stroke-width"], "5");
+  assert.equal((first.attributes.d.match(/ A /g) ?? []).length, 2);
+  const count = plot.mutations;
+  drawRing(plot, bands);
+  assert.equal(plot.mutations, count);
+  bands.push({ time: 3n, color: "#0abfbc", thick: true });
+  drawRing(plot, bands);
+  assert.equal(plot.children[0], first);
+  const second = plot.children[1];
+  assert.equal(second.attributes["stroke-width"], "14");
+  const oldPath = second.attributes.d;
+  bands[1].time = 4n;
+  drawRing(plot, bands);
+  assert.equal(plot.children[1], second);
+  assert.notEqual(second.attributes.d, oldPath);
+  drawRing(plot, bands.slice(0, 1));
+  assert.equal(plot.children.length, 1);
+  assert.equal(plot.children[0], first);
+});
+
+test("budget retains transparent marks and updates only changed geometry", () => {
+  const plot = fakePlot();
+  const { budgetY, costY } = drawBudget(plot, 350000, 176795n);
   assert.ok(costY > budgetY);
-  const svg = plot(image);
-  assert.match(svg, /fill="none" stroke="#ff0000"/);
-  assert.match(svg, /width="45" height="[^"]+" fill="#458dd9"/);
-  assert.match(svg, /width="45" height="[^"]+" fill="#ffbb4d"/);
-  assert.doesNotMatch(svg, /<rect x="0" y="0" width="304"/);
+  const nodes = [...plot.children];
+  assert.equal(nodes.length, 6);
+  assert.equal(nodes[0].attributes.fill, "none");
+  assert.equal(nodes[0].attributes.stroke, "#ff0000");
+  assert.equal(nodes[1].attributes.fill, "#458dd9");
+  assert.equal(nodes[2].attributes.fill, "#ffbb4d");
+  const count = plot.mutations;
+  drawBudget(plot, 350000, 176795n);
+  assert.equal(plot.mutations, count);
+  const next = drawBudget(plot, 350000, 180000n);
+  assert.ok(next.costY < costY);
+  assert.equal(plot.children.length, nodes.length);
+  plot.children.forEach((node, i) => assert.equal(node, nodes[i]));
+  assert.equal(nodes[2].attributes.y, String(next.costY));
 });

@@ -36,3 +36,7 @@ The existing handoff records eight Illustrator PNG mockups and a Miro flow suppl
 ## Verification
 
 The Codex handoff reports 77 local tests passing and host rendering/geometry checks passing on Photoshop 27.11.2 / UXP 9.4.1 for v0.8.4. This handoff independently inspected remote source and documentation only; no tests or Photoshop host session were run. The source mockups and any unpushed local changes remain unverified.
+
+## Rendering follow-up — owner report, 2026-12-12
+
+The owner observed malformed Check/Play icons and blinking clock/budget graphics, and requested clockwise growth for newly created stages. This change uses explicit inline SVG icons and persistent SVG geometry, with newest-stage-first display order and unchanged stage colors. The previous image-based approach reloaded SVG data URLs during timer updates; this is a likely cause, not a host-confirmed diagnosis. Adobe documents inline SVG and createElementNS, but host repaint behavior requires physical validation. No PSD, core timing, financial arithmetic or privacy behavior changes. Review on Photoshop 27.11.2 / UXP 9.4.1: both transport states, manual confirmation, a second/third stage, resumed old stage, both charts during live time, and narrow/floating dimensions. Do not merge before visual acceptance.

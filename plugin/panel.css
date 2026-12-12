@@ -30,9 +30,10 @@ input, .pill, select, .tab, .clock-arrow { color: inherit; font-family: inherit;
 .danger { border-color: #d23d4e; }
 .danger:active { background-color: #9c2934; }
 .check-icon, .pause-icon, .play-icon { display: inline-block; }
-.check-icon { width: 19px; height: 9px; border: solid currentColor; border-width: 0 0 3px 3px; transform: rotate(-45deg); margin-top: -3px; }
+.check-icon { width: 22px; height: 18px; }
+.pill[aria-disabled="true"] .check-icon { opacity: 0.7; }
 .pause-icon { width: 11px; height: 14px; border: solid currentColor; border-width: 0 4px; }
-.play-icon { border: 7px solid transparent; border-left: 12px solid currentColor; border-right: 0; }
+.play-icon { width: 14px; height: 16px; }
 #panel-tabs { height: 44px; padding: 16px 11px 0; border-bottom: 1px solid #838383; box-sizing: border-box; align-items: flex-end; }
 #panel-tabs .tab {
   display: flex; align-items: center; justify-content: center; cursor: pointer;
@@ -111,7 +112,7 @@ input[type="checkbox"] {
 #page-budget .toggle { margin-top: 0; }
 #page-budget { padding-top: 3px; }
 #budget-chart { height: 193px; position: relative; margin-top: 55px; font-size: 11px; }
-#chart-plot { display: block; height: 193px; width: 100%; object-fit: fill; }
+#chart-plot { display: block; height: 193px; width: 100%; }
 #chart-budget-value, #chart-cost-value { position: absolute; max-width: 45%; }
 #chart-budget-value { left: 0; }
 #chart-cost-value { right: 0; text-align: right; }

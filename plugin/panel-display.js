@@ -21,39 +21,87 @@ function recentWork(data) {
   return null;
 }
 
-function showPlot(image, width, height, shapes) {
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height +
-    '" viewBox="0 0 ' + width + " " + height + '" preserveAspectRatio="none">' + shapes.join("") + "</svg>";
-  image.src = "data:image/svg+xml;base64," + btoa(svg);
+// Keep the SVG and its marks mounted. Replacing an image URL for every timer
+// tick forces UXP to reload the whole graphic and can briefly blank the panel.
+const plots = new WeakMap();
+const svgNS = "http://www.w3.org/2000/svg";
+
+function updatePlot(plot, shapes) {
+  let nodes = plots.get(plot);
+  if (!nodes) {
+    nodes = [];
+    plots.set(plot, nodes);
+  }
+  for (const [index, shape] of shapes.entries()) {
+    let item = nodes[index];
+    if (!item || item.tag !== shape.tag) {
+      const node = plot.ownerDocument.createElementNS(svgNS, shape.tag);
+      const previous = item;
+      item = { tag: shape.tag, node, attributes: {} };
+      // Populate attributes before attaching a new mark.
+      for (const [name, value] of Object.entries(shape.attributes)) {
+        node.setAttribute(name, String(value));
+        item.attributes[name] = String(value);
+      }
+      if (previous) plot.replaceChild(node, previous.node);
+      else plot.appendChild(node);
+      nodes[index] = item;
+    } else {
+      for (const [name, value] of Object.entries(shape.attributes)) {
+        const next = String(value);
+        if (item.attributes[name] === next) continue;
+        item.node.setAttribute(name, next);
+        item.attributes[name] = next;
+      }
+    }
+  }
+  while (nodes.length > shapes.length) plot.removeChild(nodes.pop().node);
 }
 
-function drawRing(image, bands) {
-  const size = 208;
-  const center = size / 2;
+const path = (d, stroke, width) => ({
+  tag: "path", attributes: { d, fill: "none", stroke, "stroke-width": width }
+});
+const rect = (x, y, width, height, fill) => ({
+  tag: "rect", attributes: { x, y, width, height, fill }
+});
+
+// Newest stage begins at twelve o'clock; the arcs grow clockwise.
+// Assign colors using the original stage indices before reversing the display.
+function clockBands(stages, totals, currentStage, live) {
+  return stages.map(({ id }, index) => ({
+    time: (totals.get(id) ?? 0n) + (id === currentStage ? live : 0n),
+    color: colors[index % colors.length],
+    thick: id === currentStage,
+    id
+  })).reverse();
+}
+
+function drawRing(plot, bands) {
+  const center = 104;
   const turn = 2 * Math.PI;
   const total = bands.reduce((sum, band) => sum + band.time, 0n);
   const shapes = [];
   let start = -Math.PI / 2;
   for (const { time, color, thick } of bands) {
-    if (time === 0n) continue;
-    const stroke = ' fill="none" stroke="' + color + '" stroke-width="' + (thick ? 14 : 5) + '"/>';
+    if (time <= 0n) continue;
     const radius = thick ? center - 9 : center - 9.5;
     const sweep = turn * (Number(time) / Number(total));
     const end = start + sweep;
-    if (time === total) {
-      shapes.push('<circle cx="' + center + '" cy="' + center + '" r="' + radius + '"' + stroke);
-    } else {
-      const point = (angle) => (center + radius * Math.cos(angle)).toFixed(3) + " " +
-        (center + radius * Math.sin(angle)).toFixed(3);
-      shapes.push('<path d="M ' + point(start) + " A " + radius + " " + radius + " 0 " +
-        (sweep > Math.PI ? 1 : 0) + " 1 " + point(end) + '"' + stroke);
-    }
+    const point = (angle) => (center + radius * Math.cos(angle)).toFixed(3) + " " +
+      (center + radius * Math.sin(angle)).toFixed(3);
+    const arc = (angle, large) => " A " + radius + " " + radius + " 0 " + large + " 1 " + point(angle);
+    // Two half-arcs for a complete circle; keep the same element type
+    // when a second stage changes the full circle into a partial arc.
+    const d = "M " + point(start) + (time === total
+      ? arc(start + Math.PI, 0) + arc(end, 0)
+      : arc(end, sweep > Math.PI ? 1 : 0));
+    shapes.push(path(d, color, thick ? 14 : 5));
     start = end;
   }
-  showPlot(image, size, size, shapes);
+  updatePlot(plot, shapes);
 }
 
-function drawBudget(image, budget, cost) {
+function drawBudget(plot, budget, cost) {
   const bottom = 192;
   const ceiling = Math.max(Number(budget), Number(cost), 1) * 1.4;
   const budgetY = bottom - bottom * Number(budget) / ceiling;
@@ -64,10 +112,8 @@ function drawBudget(image, budget, cost) {
     const end = Math.min(budgetY, 262 - x);
     lines.push("M " + (x + start) + " " + start + " L " + (x + end) + " " + end);
   }
-  const rect = (x, y, width, height, fill) => '<rect x="' + x + '" y="' + y + '" width="' + width +
-    '" height="' + height + '" fill="' + fill + '"/>';
-  showPlot(image, 304, 193, [
-    '<path d="' + lines.join(" ") + '" fill="none" stroke="#ff0000" stroke-width="2"/>',
+  updatePlot(plot, [
+    path(lines.join(" "), "#ff0000", 2),
     rect(85, budgetY, 45, bottom - budgetY, "#458dd9"),
     rect(142, costY, 45, bottom - costY, "#ffbb4d"),
     rect(40, bottom - 1, 222, 2, "#424242"),
@@ -77,4 +123,4 @@ function drawBudget(image, budget, cost) {
   return { budgetY, costY };
 }
 
-module.exports = { colors, stageTotals, recentWork, drawRing, drawBudget };
+module.exports = { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget };
