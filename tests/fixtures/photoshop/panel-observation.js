@@ -43,6 +43,10 @@ function makePanelObservation(lifecycle) {
     throw new Error("Panel did not reach " + label);
   }
   const visible = (id) => ["block", "flex", "inline-block"].includes(el(id).style.display);
+  function selectChoice(id, index) {
+    el(id).selectedIndex = index;
+    el(id).dispatchEvent(new Event("change"));
+  }
   async function click(id, predicate) {
     el(id).click();
     await until(predicate, id);
@@ -109,6 +113,16 @@ function makePanelObservation(lifecycle) {
     const bounds = el("panel-scroll").getBoundingClientRect();
     return { width: Math.round(bounds.width), height: Math.round(bounds.height) };
   }
+  async function panelPreviewBudget() {
+    const id = photoshop.app.activeDocument.id;
+    check(target(id).saved && photoshop.app.documents.length === 1, "Expected only the saved synthetic PSD.");
+    await until(() => visible("history-summary"), "recorded summary");
+    await click("continue-stage", () => visible("transport"));
+    await click("pause", () => visible("resume"));
+    await click("tab-budget", () => visible("page-budget") && visible("budget-chart"));
+    const chart = await layout(["budget-chart"]);
+    return { budgetVisible: true, chart: chart["budget-chart"] };
+  }
   async function panelFirst() {
     const id = photoshop.app.activeDocument.id;
     target(id);
@@ -118,13 +132,21 @@ function makePanelObservation(lifecycle) {
     check(!el("options") && !el("inspect") && !el("stage-presets") && !el("retry") && !el("privacy"),
       "A legacy control is still present.");
     check(el("enable-idle").checked && el("idle").value === "3", "Expected the mockup inactivity default.");
-    el("artist").selectedIndex = 1;
-    el("artist").dispatchEvent(new Event("change"));
+    const pickerOptions = ["artist", "stage", "mode"].map((id) => {
+      const button = el(id);
+      const options = Array.from(button.children, (item) => item.textContent.trim());
+      return { placeholder: el(id + "-placeholder").textContent, selection: button.selectedIndex, options };
+    });
+    check(JSON.stringify(pickerOptions.map(({ options }) => options)) === JSON.stringify([
+      ["Adicionar artista…"], ["Criar etapa…"], ["Contínuo", "Janela ativa", "Documento ativo"]
+    ]) && pickerOptions.every(({ placeholder, selection }) => placeholder && selection === -1),
+    "Empty fields should show their title without including it as a choice.");
+    selectChoice("artist", 0);
     el("artist-name").value = "Synthetic panel artist";
-    el("stage").selectedIndex = 1;
-    el("stage").dispatchEvent(new Event("change"));
+    selectChoice("stage", 0);
     el("stage-name").value = "Layout";
-    el("mode").selectedIndex = 1;
+    selectChoice("mode", 0);
+    check(["artist", "stage", "mode"].every((id) => !visible(id + "-placeholder")), "The field title covered a selected value.");
     el("idle").value = "1";
     check(!el("billing-enabled").checked && el("document-rate").disabled, "Billing must default to off.");
     el("billing-enabled").checked = true;
@@ -135,14 +157,17 @@ function makePanelObservation(lifecycle) {
     check(el("document-rate").value === "120,50" && el("project-budget").value === "2.500,00",
       "Expected both inputs formatted to two decimal places.");
     check(el("budget-status").textContent.startsWith("Dentro do orçamento"), "Expected a budget status.");
-    check(el("clock-label").textContent === "Esta sessão" && el("stop").disabled, "Expected session view with recording controls.");
+    check(el("clock-label").textContent === "Esta sessão" && el("stop").getAttribute("aria-disabled") === "true",
+      "Expected session view with recording controls.");
     const running = await layout(["panel-tabs", "doc-title", "clock-ring", "pause", "stop", "session-info"]);
+    check(el("clock-ring").src?.startsWith("data:image/svg+xml;"), "The clock did not produce a transparent vector.");
     await click("clock-next", () => el("clock-label").textContent === "Layout");
     await click("clock-next", () => el("clock-label").textContent === "Tempo total");
     await click("tab-history", () => visible("page-history") && !visible("page-tracker"));
     await click("tab-pomodoro", () => visible("page-pomodoro") && !visible("page-history"));
     await click("tab-budget", () => visible("page-budget") && visible("budget-chart"));
     const budgetLayout = await layout(["budget-rate", "budget-price", "budget-chart", "budget-legend"]);
+    check(el("chart-plot").src?.startsWith("data:image/svg+xml;"), "The budget did not produce a transparent vector.");
     el("budget-rate").dispatchEvent(new Event("blur"));
     await click("tab-tracker", () => visible("page-tracker"));
     await wait(120);
@@ -162,7 +187,7 @@ function makePanelObservation(lifecycle) {
     await until(() => el("storage").textContent === "Histórico salvo no PSD.", "saved");
     await close(id);
     return { passiveSetup: true, timerControls: true, savedSessions: 1, budgetSaved: true, decimalFormat: true,
-      clockViews: 3, placeholderTabs: 2, budgetChart: true, home, running, budgetLayout, summary };
+      clockViews: 3, placeholderTabs: 2, budgetChart: true, pickerOptions, home, running, budgetLayout, summary };
   }
   async function panelNext() {
     const id = photoshop.app.activeDocument.id;
@@ -422,6 +447,6 @@ function makePanelObservation(lifecycle) {
   return { panelConnect, panelLayout, panelFirst, panelNext, panelRecover, panelKeep, panelCopy, panelErase,
     panelVerifyErase, panelWatchPrivacy, panelCloseWarning, panelChooseReopen, panelConfirmReopened, panelCleanup,
     panelPreviewDelivery: () => panelCopy(true), panelSaveDelivery, panelCorrectTime, panelVerifyCorrections,
-    panelImport };
+    panelImport, panelPreviewBudget };
 }
 module.exports = { makePanelObservation };

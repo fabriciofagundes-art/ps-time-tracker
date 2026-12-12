@@ -110,10 +110,19 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       select.appendChild(option);
     }
     select.selectedIndex = selected;
+    showPickerTitle(id);
   }
 
-  function artistChoice() { return artistChoices[byId("artist").selectedIndex - 1]; }
-  function stageChoice() { return stageChoices[byId("stage").selectedIndex - 1]; }
+  const selectedChoice = (id) => byId(id).selectedIndex;
+  function showPickerTitle(id) { show(id + "-placeholder", selectedChoice(id) < 0); }
+  function artistChoice() { return artistChoices[selectedChoice("artist")]; }
+  function stageChoice() { return stageChoices[selectedChoice("stage")]; }
+  function setActionDisabled(id, disabled) {
+    const element = byId(id);
+    if (element.getAttribute?.("aria-disabled") === String(disabled)) return;
+    element.setAttribute?.("aria-disabled", String(disabled));
+    element.setAttribute?.("tabindex", disabled ? "-1" : "0");
+  }
   const money = (cents) => decimalAmount(cents).replace(/\B(?=(\d{3})+,)/g, ".");
   const amount = (value) => parseAmount(/^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(value.trim())
     ? value.replaceAll(".", "") : value);
@@ -178,8 +187,8 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     const exact = clock(duration, true);
     byId("clock-view").setAttribute?.("aria-label", "Tempo de trabalho " + exact);
     byId("clock-seconds").setAttribute?.("title", exact);
-    show("clock-previous", !!tracking, "inline-block");
-    show("clock-next", !!tracking, "inline-block");
+    show("clock-previous", !!tracking, "flex");
+    show("clock-next", !!tracking, "flex");
     if (!tracking && !hasHistory) return;
     const bands = session ? [] : history.stages.map(({ id }, index) => ({
       time: (totals.get(id) ?? 0n) + (id === currentStage ? live : 0n),
@@ -198,33 +207,33 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   }
   function stageFields() {
     const stage = stageChoice();
-    show("stage-fields", byId("stage").selectedIndex === stageChoices.length + 1);
+    show("stage-fields", selectedChoice("stage") === stageChoices.length);
     const policy = stage?.policy;
-    byId("mode").selectedIndex = [...modes.keys()].indexOf(policy?.mode) + 1;
+    choices("mode", [...modes.values()], [...modes.keys()].indexOf(policy?.mode));
     const enabled = policy ? policy.idleAfterSeconds != null : true;
     byId("enable-idle").checked = enabled;
     byId("idle").value = policy?.idleAfterSeconds ? String(Number((policy.idleAfterSeconds / 60).toFixed(6))) : "3";
   }
-  function artistFields(selectedStageId) {
+  function artistFields(selectedStageId, newStage = false) {
     const artist = artistChoice();
-    show("artist-fields", byId("artist").selectedIndex === artistChoices.length + 1);
+    show("artist-fields", selectedChoice("artist") === artistChoices.length);
     const data = formEntry.work.snapshot();
     stageChoices = data.stages.filter((stage) => !stage.archived || correctingEntry === formEntry);
     const preferred = stageChoices.some((stage) => stage.id === selectedStageId)
       ? selectedStageId : lastStage(data, artist?.id);
     const index = stageChoices.findIndex((stage) => stage.id === preferred);
-    choices("stage", ["Etapa", ...stageChoices.map((stage) => stage.name + (stage.archived ? " (arquivada)" : ""))],
-      index + 1, "Criar etapa…");
+    choices("stage", stageChoices.map((stage) => stage.name + (stage.archived ? " (arquivada)" : "")),
+      newStage ? stageChoices.length : index, "Criar etapa…");
     stageFields();
   }
-  function populate(entry) {
+  function populate(entry, newStage = false) {
     formEntry = entry;
     const data = entry.work.snapshot();
     artistChoices = [...data.artists];
     const last = recentWork(data);
     const preferred = artistChoices.findIndex((artist) => artist.id === last?.artistId);
-    choices("artist", ["Artista", ...artistChoices.map((artist, i) => artist.displayName || "Artista " + (i + 1))],
-      preferred + 1, "Adicionar artista…");
+    choices("artist", artistChoices.map((artist, i) => artist.displayName || "Artista " + (i + 1)),
+      preferred, "Adicionar artista…");
     byId("artist-name").value = "";
     byId("stage-name").value = "";
     byId("billing-enabled").checked = financeEnabled(data);
@@ -232,7 +241,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     byId("document-rate").value = hourlyCents === null ? "" : money(hourlyCents);
     byId("project-budget").value = budgetCents === null ? "" : money(budgetCents);
     billingFields();
-    artistFields(last?.stageId);
+    artistFields(last?.stageId, newStage);
   }
   function restore(entry, text) {
     entry.work = createWorkLog({ profiles, documentId: entry.documentId, storedText: text ?? undefined });
@@ -390,14 +399,14 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     show("panel-tabs", !!tracking, "flex");
     show("setup", editing);
     show("transport", !!tracking, "flex");
-    show("pause", !!tracking && timer.state !== "manual-paused", "inline-block");
-    show("resume", !!tracking && timer.state === "manual-paused", "inline-block");
-    byId("stop").disabled = timer?.state !== "manual-paused";
+    show("pause", !!tracking && timer.state !== "manual-paused", "flex");
+    show("resume", !!tracking && timer.state === "manual-paused", "flex");
+    setActionDisabled("stop", timer?.state !== "manual-paused");
     if (editing && formEntry !== entry) populate(entry);
     if (editing) {
       show("tracking-setup", !correcting);
       show("correction-form", correcting);
-      show("import-record", !!chooseImport && !hasHistory && preview?.status === "empty" && !entry.written);
+      show("import-record", !!chooseImport && !hasHistory && preview?.status === "empty" && !entry.written, "flex");
       show("privacy-warning", !correcting);
       byId("idle").disabled = !byId("enable-idle").checked;
     }
@@ -448,9 +457,9 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     }
     const lastStage = history?.stages.find((stage) => stage.id === recent?.stageId);
     const lastArtist = history?.artists.find((artist) => artist.id === recent?.artistId);
-    byId("continue-stage").disabled = !lastStage || lastStage.archived || !!entry?.needsRetry;
-    byId("adjust-time").disabled = !!entry?.needsRetry;
-    byId("new-stage").disabled = !!entry?.needsRetry;
+    setActionDisabled("continue-stage", !lastStage || lastStage.archived || !!entry?.needsRetry);
+    setActionDisabled("adjust-time", !!entry?.needsRetry);
+    setActionDisabled("new-stage", !!entry?.needsRetry);
     const budget = history?.projectBudget;
     const finance = showProjectBudget(budget, recordedMs + BigInt(tracking ? timer.elapsedMs : 0));
     if (history !== budgetSource) {
@@ -551,7 +560,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       applyBilling(work);
       const idle = byId("enable-idle").checked ? byId("idle").value.trim() : "";
       if (byId("enable-idle").checked && !idle) throw new Error("Informe após quantos minutos deseja pausar.");
-      const policy = stagePolicy(byId("mode").value, idle);
+      const policy = stagePolicy([...modes.keys()][selectedChoice("mode")], idle);
       stage = chosenStage ? { ...chosenStage, policy } : work.addStage(name, policy);
       if (chosenStage) work.updateStagePolicy(stage.id, policy);
     }
@@ -620,9 +629,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       entry ??= await inspect(id);
       if (!await resolveRecovery(entry) || entry.needsRetry) return;
       editingEntry = entry;
-      populate(entry);
-      byId("stage").selectedIndex = stageChoices.length + 1;
-      stageFields();
+      populate(entry, true);
     },
     async "adjust-time"(id, entry) {
       entry ??= await inspect(id);
@@ -687,8 +694,22 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       }
       finally { busy = false; complete(); refresh(); }
   }
+  function wirePress(control, activate) {
+    const press = (event) => {
+      if (control.getAttribute?.("aria-disabled") !== "true") return activate(event);
+    };
+    control.addEventListener("click", press);
+    control.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      if (event.key === "Enter" && !event.repeat) return press(event);
+    });
+    control.addEventListener("keyup", (event) => {
+      if (event.key === " ") { event.preventDefault(); return press(event); }
+    });
+  }
   for (const [button, action] of Object.entries(actions)) {
-    byId(button).addEventListener("click", (event) => {
+    wirePress(byId(button), (event) => {
       const id = shownId;
       const liveId = tracking?.id ?? active();
       if (id == null || id !== liveId || !Array.from(app.documents).some((doc) => doc.id === id)) { refresh(); return; }
@@ -708,7 +729,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   }
   for (const [index, tab] of tabs.entries()) {
     const button = byId("tab-" + tab);
-    button.addEventListener("click", () => { if (tracking) { selectTab(tab); refresh(); } });
+    wirePress(button, () => { if (tracking) { selectTab(tab); refresh(); } });
     button.addEventListener("keydown", (event) => {
       const offset = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
       if (!tracking || !offset) return;
@@ -720,7 +741,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     });
   }
   for (const [button, offset] of [["clock-previous", -1], ["clock-next", 1]]) {
-    byId(button).addEventListener("click", () => { clockPage = (clockPage + offset + 3) % 3; refresh(); });
+    wirePress(byId(button), () => { clockPage = (clockPage + offset + 3) % 3; refresh(); });
   }
   const erase = byId("erase-record");
   erase.addEventListener("pointerdown", (event) => {
@@ -742,12 +763,13 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     if (hold?.id == null || hold.id !== active() || tracking || lastPointerErase - hold.when < 1200) return;
     return runAction(hold.id, (id, entry) => reviewPrivacy(id, entry, "erase"));
   });
-  erase.addEventListener("click", (event) => {
+  wirePress(erase, (event) => {
     if (event?.detail > 0 || Date.now() - lastPointerErase < 500 || shownId == null || active() !== shownId || tracking) return;
     return runAction(shownId, (id, entry) => reviewPrivacy(id, entry));
   });
-  byId("artist").addEventListener("change", () => artistFields());
-  byId("stage").addEventListener("change", stageFields);
+  byId("artist").addEventListener("change", () => { showPickerTitle("artist"); artistFields(); });
+  byId("stage").addEventListener("change", () => { showPickerTitle("stage"); stageFields(); });
+  byId("mode").addEventListener("change", () => showPickerTitle("mode"));
   byId("setup").addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !editingEntry || correctingEntry || busy) return;
     editingEntry = null;

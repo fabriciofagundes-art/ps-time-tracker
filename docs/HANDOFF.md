@@ -283,3 +283,14 @@ The owner requested that the panel use only the controls in the Miro flow and fo
 | Photoshop 27.11.2 and UXP 9.4.1, recovery | Continued the previous stage, changed the budget through field blur, restored two sessions from the recovery choice, and reopened the same saved baseline after discarding a later unsaved session. | PASS |
 
 Initial native measurements showed that the UXP header placed title and subtitle on the same row. An explicit column and removal of unintended vertical overflow made the measured layout pass.
+
+## v0.8.4 UXP rendering corrections — 2026-12-12
+
+The owner's screenshots showed opaque black canvas surfaces on Windows, native gray fills over the styled action buttons, and the three field titles in their option lists. The dial and budget now render transparent vector graphics. Panel actions use styled, keyboard-accessible controls with explicit disabled states. The selectors keep native menu behavior; the title appears over the empty field and stays outside its option list.
+
+| Scenario | Observed | Result |
+| --- | --- | --- |
+| Local suite | 77 tests passed, including the full and segmented dial and budget drawing without a background shape. | PASS |
+| Photoshop 27.11.2 / UXP 9.4.1, visual check | The actual dial and budget rendered against the panel gray. Primary buttons were blue, secondary buttons were solid light gray and the destructive action retained the outlined warning state. | PASS |
+| Photoshop 27.11.2 / UXP 9.4.1, fields | The blank fixture displayed Artista, Etapa and Modo de registro. Opening the native mode list showed only the three recording modes. The guarded automation also checked the artist and stage option lists and confirmed the titles disappear after assigning a selection. | PASS |
+| Photoshop 27.11.2 / UXP 9.4.1, geometry | The reference layout check passed in a 342 × 622 panel with the 2 px tolerance. | PASS |

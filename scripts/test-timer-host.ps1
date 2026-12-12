@@ -100,7 +100,7 @@ try {
                 Write-Output ('Select only synthetic fixture A in the PSD picker: ' + (Join-Path $run.fixtures ($run.runId + '-a.psd')))
             }
             $result = Invoke-TimerCommand $operation
-            $result | Select-Object -ExcludeProperty request,runId | ConvertTo-Json -Compress
+            $result | Select-Object -ExcludeProperty request,runId | ConvertTo-Json -Compress -Depth 4
             if ($Layout -and $operation -eq '--panel-first') {
                 # PNG coordinates after excluding the 42 px Photoshop title area.
                 Assert-ReferenceBoxes $result.home @{

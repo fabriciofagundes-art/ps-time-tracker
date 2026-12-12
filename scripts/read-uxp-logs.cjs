@@ -21,6 +21,7 @@ async function readLogs(version, runId, command) {
   const timerOperations = {
     "--panel-cleanup": "panelCleanup",
     "--panel-layout": "panelLayout",
+    "--panel-preview-budget": "panelPreviewBudget",
     "--panel-keep": "panelKeep",
     "--panel-copy": "panelCopy",
     "--panel-correct-time": "panelCorrectTime",

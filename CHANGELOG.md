@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — v0.8.4 UI rendering fixes
+
+- Render the clock and budget marks over a transparent background in Photoshop.
+- Paint panel actions and tabs with their reference colors and retain keyboard and disabled states.
+- Show the field titles while Artist, Stage and Recording mode are empty. Populate their menus with actual choices only.
+
 ## Unreleased — v0.8.3 reference fidelity
 
 - Matched the reference controls, typography, layout and palette. Homes and manual entry use their own untabbed layouts, and recording uses the four tabs.

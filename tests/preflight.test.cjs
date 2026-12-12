@@ -15,7 +15,8 @@ test("the development panel requests file selection without full filesystem or n
   const html = fs.readFileSync(path.join(plugin, manifest.main), "utf8");
   assert.match(html, /src="index\.js"/);
   const controls = html.slice(0, html.indexOf("<dialog"));
-  assert.deepEqual([...controls.matchAll(/<button[^>]*\bid="([^"]+)"/g)].map(([, id]) => id), [
+  assert.deepEqual([...controls.matchAll(/<div\b(?=[^>]*\brole="(?:button|tab)")(?=[^>]*\bid="([^"]+)")[^>]*>/g)]
+    .map(([, id]) => id), [
     "tab-tracker", "tab-history", "tab-budget", "tab-pomodoro",
     "start", "import-record", "apply-correction", "cancel-correction",
     "clock-previous", "clock-next", "pause", "resume", "stop",

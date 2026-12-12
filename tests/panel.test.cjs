@@ -109,8 +109,9 @@ test("the summary adds time and imports it into an empty PSD without older panel
   function control() {
     const children = [];
     return {
-      style: {}, selectedIndex: 0, textContent: "",
+      style: {}, selectedIndex: -1, textContent: "",
       get firstChild() { return children[0]; },
+      get children() { return children; },
       get value() { return children[this.selectedIndex]?.value ?? ""; },
       appendChild(child) { children.push(child); },
       removeChild(child) { children.splice(children.indexOf(child), 1); },

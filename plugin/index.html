@@ -8,10 +8,10 @@
 <body>
   <div id="panel-scroll">
     <nav id="panel-tabs" role="tablist" aria-label="Seções do PS Time Tracker">
-      <button type="button" role="tab" id="tab-tracker" aria-controls="page-tracker" aria-selected="true">Tracker</button>
-      <button type="button" role="tab" id="tab-history" aria-controls="page-history" aria-selected="false">Histórico</button>
-      <button type="button" role="tab" id="tab-budget" aria-controls="page-budget" aria-selected="false">Orçamento</button>
-      <button type="button" role="tab" id="tab-pomodoro" aria-controls="page-pomodoro" aria-selected="false">Pomodoro</button>
+      <div class="tab" role="tab" id="tab-tracker" aria-controls="page-tracker" aria-selected="true" tabindex="0">Tracker</div>
+      <div class="tab" role="tab" id="tab-history" aria-controls="page-history" aria-selected="false" tabindex="-1">Histórico</div>
+      <div class="tab" role="tab" id="tab-budget" aria-controls="page-budget" aria-selected="false" tabindex="-1">Orçamento</div>
+      <div class="tab" role="tab" id="tab-pomodoro" aria-controls="page-pomodoro" aria-selected="false" tabindex="-1">Pomodoro</div>
     </nav>
     <main>
       <div role="tabpanel" id="page-tracker" aria-labelledby="tab-tracker">
@@ -20,16 +20,20 @@
           <p id="doc-subtitle"></p>
         </header>
         <section id="setup" aria-label="Configuração do registro">
-          <div class="field picker"><select id="artist" aria-label="Artista"></select></div>
+          <div class="field picker">
+            <select id="artist" aria-label="Artista"></select>
+            <span id="artist-placeholder" class="picker-placeholder" aria-hidden="true">Artista</span>
+          </div>
           <div id="artist-fields" class="field"><input id="artist-name" type="text" aria-label="Nome ou pseudônimo" placeholder="Nome ou pseudônimo"></div>
-          <div class="field picker"><select id="stage" aria-label="Etapa"></select></div>
+          <div class="field picker">
+            <select id="stage" aria-label="Etapa"></select>
+            <span id="stage-placeholder" class="picker-placeholder" aria-hidden="true">Etapa</span>
+          </div>
           <div id="stage-fields" class="field"><input id="stage-name" type="text" aria-label="Nome da nova etapa" placeholder="Nome da nova etapa"></div>
           <div id="tracking-setup">
             <div class="picker">
-              <select id="mode" aria-label="Modo de registro">
-                <option value="">Modo de registro</option><option value="free">Contínuo</option>
-                <option value="photoshop">Janela ativa</option><option value="document">Documento ativo</option>
-              </select>
+              <select id="mode" aria-label="Modo de registro"></select>
+              <span id="mode-placeholder" class="picker-placeholder" aria-hidden="true">Modo de registro</span>
             </div>
             <label class="toggle" for="enable-idle">Limite de inatividade (minutos)<input type="checkbox" id="enable-idle"></label>
             <input id="idle" type="number" min="0.016667" step="any" inputmode="decimal" aria-label="Limite de inatividade em minutos">
@@ -37,35 +41,35 @@
             <input id="document-rate" type="text" inputmode="decimal" aria-label="Preço-hora" placeholder="Preço-hora">
             <input id="project-budget" type="text" inputmode="decimal" aria-label="Orçamento do projeto" placeholder="Orçamento">
             <div class="stack" id="register-actions">
-              <button type="button" class="primary" id="start">Registrar</button>
-              <button type="button" class="secondary" id="import-record">Importar registro</button>
+              <div role="button" tabindex="0" class="pill primary" id="start">Registrar</div>
+              <div role="button" tabindex="0" class="pill secondary" id="import-record">Importar registro</div>
             </div>
           </div>
           <div id="correction-form">
             <input id="correction-duration" type="text" aria-label="Tempo (hh:mm)" placeholder="Tempo (hh:mm)">
             <div class="stack" id="correction-actions">
-              <button type="button" class="primary" id="apply-correction" aria-label="Adicionar tempo"><span class="check-icon" aria-hidden="true"></span></button>
-              <button type="button" class="secondary" id="cancel-correction">Voltar</button>
+              <div role="button" tabindex="0" class="pill primary" id="apply-correction" aria-label="Adicionar tempo"><span class="check-icon" aria-hidden="true"></span></div>
+              <div role="button" tabindex="0" class="pill secondary" id="cancel-correction">Voltar</div>
             </div>
           </div>
           <p id="privacy-warning"><span id="privacy-warning-default"><strong>⚠ Atenção:</strong> todas as informações registradas pelo PS Time Tracker for Artists são armazenadas nos metadados do arquivo .psd. Antes de entregá-lo ao seu cliente, certifique-se de apagá-las do arquivo a ser enviado.</span><span id="privacy-warning-result" aria-live="polite"></span></p>
         </section>
         <section id="clock-view" aria-label="Tempo de trabalho">
-          <button id="clock-previous" class="clock-arrow" type="button" aria-label="Visão anterior do tempo">‹</button>
+          <div id="clock-previous" class="clock-arrow" role="button" tabindex="0" aria-label="Visão anterior do tempo">‹</div>
           <div class="dial">
-            <canvas id="clock-ring" width="208" height="208" aria-hidden="true"></canvas>
+            <img id="clock-ring" alt="" aria-hidden="true">
             <div class="dial-text">
               <div id="clock-label"></div>
               <div class="dial-digits"><span id="clock-hours"></span><small>h</small><span id="clock-minutes"></span><small>m</small></div>
               <div id="clock-seconds"></div>
             </div>
           </div>
-          <button id="clock-next" class="clock-arrow" type="button" aria-label="Próxima visão do tempo">›</button>
+          <div id="clock-next" class="clock-arrow" role="button" tabindex="0" aria-label="Próxima visão do tempo">›</div>
         </section>
         <section id="transport" aria-label="Controles da sessão">
-          <button type="button" id="pause" class="primary" title="Pausar" aria-label="Pausar"><span class="pause-icon" aria-hidden="true"></span></button>
-          <button type="button" id="resume" class="primary" title="Retomar" aria-label="Retomar"><span class="play-icon" aria-hidden="true"></span></button>
-          <button type="button" id="stop" class="primary" title="Encerrar sessão" aria-label="Encerrar sessão"><span class="check-icon" aria-hidden="true"></span></button>
+          <div role="button" tabindex="0" id="pause" class="pill primary" title="Pausar" aria-label="Pausar"><span class="pause-icon" aria-hidden="true"></span></div>
+          <div role="button" tabindex="0" id="resume" class="pill primary" title="Retomar" aria-label="Retomar"><span class="play-icon" aria-hidden="true"></span></div>
+          <div role="button" tabindex="-1" aria-disabled="true" id="stop" class="pill primary" title="Encerrar sessão" aria-label="Encerrar sessão"><span class="check-icon" aria-hidden="true"></span></div>
         </section>
         <section id="session-info" aria-label="Informações da sessão">
           <p id="session-info-label"></p>
@@ -80,10 +84,10 @@
           <div class="assistive-text" id="history"></div>
           <div class="assistive-text" id="session-count"></div>
           <div class="stack">
-            <button type="button" class="primary" id="continue-stage">Continuar etapa</button>
-            <button type="button" class="primary" id="new-stage">Nova etapa</button>
-            <button type="button" class="secondary" id="adjust-time">Adicionar tempo</button>
-            <button type="button" class="danger" id="erase-record" title="Segure para apagar todos os dados do tracker">Apagar registro</button>
+            <div role="button" tabindex="0" class="pill primary" id="continue-stage">Continuar etapa</div>
+            <div role="button" tabindex="0" class="pill primary" id="new-stage">Nova etapa</div>
+            <div role="button" tabindex="0" class="pill secondary" id="adjust-time">Adicionar tempo</div>
+            <div role="button" tabindex="0" class="pill danger" id="erase-record" title="Segure para apagar todos os dados do tracker">Apagar registro</div>
             <p class="assistive-text" id="erase-hint" aria-live="polite"></p>
           </div>
         </section>
@@ -101,7 +105,7 @@
         </div>
         <section id="project-finances" aria-label="Comparação entre orçamento e custo">
           <div id="budget-chart" aria-hidden="true">
-            <canvas id="chart-plot" width="304" height="193"></canvas>
+            <img id="chart-plot" alt="" aria-hidden="true">
             <span id="chart-budget-value"></span>
             <span id="chart-cost-value"></span>
           </div>
