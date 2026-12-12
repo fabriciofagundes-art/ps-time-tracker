@@ -178,11 +178,22 @@ input[type="checkbox"] {
 .text-field-shell input::placeholder { color: #ffffff; opacity: 1; }
 .text-field-shell input:disabled { opacity: 0.34; }
 .field-error { display: none; margin: 4px 0 0; font-size: 11px; line-height: 14px; color: #ffb2bb; font-weight: 400; }
-/* Keep the native dropdown surface and chevron; adding a second frame
-   causes a visible double outline in Photoshop. */
 select { color: #ffffff; }
-select[aria-invalid="true"] { border-color: #ff8190; }
 .toggle, .picker-placeholder, .field-error, #privacy-warning, #session-info-label,
 #budget-legend, .tracker-tooltip { letter-spacing: 0.25px; }
 .text-field-shell input, select, #doc-subtitle, #panel-tabs .tab-label { letter-spacing: 0.15px; }
 .toggle { min-height: 17px; height: auto; }
+
+/* Use the same solid 1px frame as the editable fields. The native select is
+   retained only as an option/selected-index model; it never draws chrome. */
+select.picker-model { display: none; }
+.picker-shell { align-items: center; padding: 0 26px 0 6px; cursor: pointer; }
+.picker-shell .picker-placeholder { position: relative; top: 0; left: 0; right: 0; height: 22px; line-height: 22px; }
+.picker-shell .picker-value { display: none; width: 100%; font-size: 11px; line-height: 22px; letter-spacing: 0.15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.picker-shell .picker-placeholder { font-weight: 400; color: #fff; letter-spacing: 0.15px; }
+.picker-chevron { position: absolute; right: 8px; top: 9px; pointer-events: none; }
+.picker-shell:focus { outline: none; }
+.picker-menu { display: none; margin-top: 3px; background-color: #424242; border: 1px solid #838383; max-height: 156px; overflow-y: auto; }
+.picker-option { display: flex; align-items: center; min-height: 26px; padding: 5px 7px; font-size: 11px; line-height: 16px; letter-spacing: 0.15px; color: #fff; cursor: pointer; }
+.picker-option.highlighted { background-color: #1473e6; }
+.picker-option[aria-selected="true"] { font-weight: 700; }

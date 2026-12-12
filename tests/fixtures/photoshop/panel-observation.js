@@ -141,9 +141,11 @@ function makePanelObservation(lifecycle) {
       ["Adicionar artista…"], ["Criar etapa…"], ["Contínuo", "Janela ativa", "Documento ativo"]
     ]) && pickerOptions.every(({ placeholder, selection }) => placeholder && selection === -1),
     "Empty fields should show their title without including it as a choice.");
-    selectChoice("artist", 0);
+    await click("artist-shell", () => visible("artist-menu"));
+    await click("artist-option-0", () => !visible("artist-menu") && el("artist").selectedIndex === 0);
     el("artist-name").value = "Synthetic panel artist";
-    selectChoice("stage", 0);
+    await click("stage-shell", () => visible("stage-menu"));
+    await click("stage-option-0", () => !visible("stage-menu") && el("stage").selectedIndex === 0);
     el("stage-name").value = "";
     selectChoice("mode", 0);
     el("start").click();

@@ -73,10 +73,11 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   }
   const focusedFields = new Set();
   function updateFieldFrame(field) {
-    // Native select controls already draw their own border; no shell.
-    if (["artist", "stage", "mode"].includes(field)) return;
-    byId(field + "-shell").setAttribute?.("class", "text-field-shell" +
+    const picker = ["artist", "stage", "mode"].includes(field);
+    const shell = byId(field + "-shell");
+    shell.setAttribute?.("class", "text-field-shell" + (picker ? " picker-shell" : "") +
       (focusedFields.has(field) ? " focused" : "") + (invalidFields.has(field) ? " invalid" : ""));
+    if (picker) shell.setAttribute?.("aria-invalid", String(invalidFields.has(field)));
   }
   function clearFieldError(field) {
     if (!invalidFields.delete(field)) return;
@@ -110,6 +111,10 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   let formEntry;
   let editingEntry;
   let correctingEntry;
+  const pickerItems = new Map();
+  const pickerRows = new Map();
+  let openPicker;
+  let pickerHighlight = -1;
   let artistChoices = [];
   let stageChoices = [];
   let summarizedHistory;
@@ -152,11 +157,83 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       select.appendChild(option);
     }
     select.selectedIndex = selected;
+    pickerItems.set(id, available);
+    const menu = byId(id + "-menu");
+    while (menu.firstChild) menu.removeChild(menu.firstChild);
+    const rows = available.map((label, index) => {
+      const row = document.createElement("div");
+      row.setAttribute("id", id + "-option-" + index);
+      row.setAttribute("role", "option");
+      row.setAttribute("class", "picker-option");
+      row.setAttribute("aria-selected", String(index === selected));
+      row.textContent = label;
+      row.addEventListener("click", () => choosePicker(id, index));
+      menu.appendChild(row);
+      return row;
+    });
+    pickerRows.set(id, rows);
+    if (openPicker === id) closePicker();
     showPickerTitle(id);
   }
 
   const selectedChoice = (id) => byId(id).selectedIndex;
-  function showPickerTitle(id) { show(id + "-placeholder", selectedChoice(id) < 0); }
+  function showPickerTitle(id) {
+    const index = selectedChoice(id);
+    const value = pickerItems.get(id)?.[index];
+    show(id + "-placeholder", value === undefined);
+    say(id + "-selected", value ?? "");
+    show(id + "-selected", value !== undefined);
+    for (const [i, row] of (pickerRows.get(id) ?? []).entries()) {
+      row.setAttribute("aria-selected", String(i === index));
+    }
+  }
+  function closePicker() {
+    if (!openPicker) return;
+    const id = openPicker;
+    openPicker = undefined;
+    pickerHighlight = -1;
+    show(id + "-menu", false);
+    const shell = byId(id + "-shell");
+    shell.setAttribute?.("aria-expanded", "false");
+    shell.removeAttribute?.("aria-activedescendant");
+  }
+  function highlightPicker(index) {
+    if (!openPicker) return;
+    const id = openPicker;
+    const rows = pickerRows.get(id) ?? [];
+    if (!rows.length) return;
+    pickerHighlight = Math.max(0, Math.min(rows.length - 1, index));
+    for (const [i, row] of rows.entries()) row.setAttribute("class", "picker-option" + (i === pickerHighlight ? " highlighted" : ""));
+    byId(id + "-shell").setAttribute?.("aria-activedescendant", id + "-option-" + pickerHighlight);
+    rows[pickerHighlight].scrollIntoView?.({ block: "nearest" });
+  }
+  function expandPicker(id) {
+    if (busy || disposed || !(pickerItems.get(id)?.length)) return;
+    closePicker();
+    openPicker = id;
+    show(id + "-menu", true);
+    byId(id + "-shell").setAttribute?.("aria-expanded", "true");
+    highlightPicker(Math.max(0, selectedChoice(id)));
+  }
+  function choosePicker(id, index) {
+    if (busy || disposed || openPicker !== id || !Number.isInteger(index) || index < 0 || index >= (pickerItems.get(id)?.length ?? 0)) return;
+    const select = byId(id);
+    select.selectedIndex = index;
+    closePicker();
+    pickerChanged(id);
+    byId(id + "-shell").focus?.();
+  }
+  function pickerChanged(id) {
+    clearFieldError(id);
+    showPickerTitle(id);
+    if (id === "artist") {
+      clearFieldError("artist-name"); clearFieldError("stage"); clearFieldError("stage-name");
+      artistFields();
+    } else if (id === "stage") {
+      clearFieldError("stage-name"); clearFieldError("mode"); clearFieldError("idle");
+      stageFields();
+    }
+  }
   function artistChoice() { return artistChoices[selectedChoice("artist")]; }
   function stageChoice() { return stageChoices[selectedChoice("stage")]; }
   function setActionDisabled(id, disabled) {
@@ -411,6 +488,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       cancelClockSlide();
       lastClockBands = [];
       cancelErase();
+      closePicker();
       clearRingTooltip();
       clearFieldErrors();
       shownId = id;
@@ -452,6 +530,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     byId("panel-scroll").setAttribute?.("class", layout + (byId("error").textContent ? " error" : ""));
     if (!tracking && selectedTab !== "tracker") selectTab("tracker");
     show("panel-tabs", !!tracking, "flex");
+    if (!editing) closePicker();
     show("setup", editing);
     show("transport", !!tracking, "flex");
     show("pause", !!tracking && timer.state !== "manual-paused", "flex");
@@ -743,6 +822,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       let complete;
       actionDone = new Promise((resolve) => { complete = resolve; });
       closedNotice = "";
+      closePicker();
       clearFieldErrors();
       say("error", "");
       try {
@@ -919,16 +999,44 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     return runAction(shownId, (id, entry) => reviewPrivacy(id, entry));
   });
   for (const field of fieldIds) {
-    byId(field).addEventListener("focus", () => { focusedFields.add(field); updateFieldFrame(field); });
-    byId(field).addEventListener("blur", () => { focusedFields.delete(field); updateFieldFrame(field); });
-    byId(field).addEventListener("input", () => clearFieldError(field));
-    byId(field).addEventListener("change", () => clearFieldError(field));
+    const picker = ["artist", "stage", "mode"].includes(field);
+    const control = byId(picker ? field + "-shell" : field);
+    control.addEventListener("focus", () => { focusedFields.add(field); updateFieldFrame(field); });
+    control.addEventListener("blur", () => { focusedFields.delete(field); updateFieldFrame(field); });
+    if (!picker) {
+      control.addEventListener("input", () => clearFieldError(field));
+      control.addEventListener("change", () => clearFieldError(field));
+      continue;
+    }
+    byId(field).addEventListener("change", () => pickerChanged(field));
+    control.addEventListener("click", () => {
+      if (openPicker === field) closePicker(); else expandPicker(field);
+    });
+    control.addEventListener("keydown", (event) => {
+      const key = event.key;
+      if (key === "Tab") { closePicker(); return; }
+      if (key === "Escape" && openPicker === field) {
+        event.preventDefault(); event.stopPropagation?.(); closePicker(); return;
+      }
+      if (!["Enter", " ", "ArrowDown", "ArrowUp", "Home", "End"].includes(key)) return;
+      event.preventDefault();
+      if (openPicker !== field) { expandPicker(field); return; }
+      if (key === "Enter" || key === " ") { if (!event.repeat) choosePicker(field, pickerHighlight); return; }
+      if (key === "Home") highlightPicker(0);
+      else if (key === "End") highlightPicker((pickerItems.get(field)?.length ?? 1) - 1);
+      else highlightPicker(pickerHighlight + (key === "ArrowDown" ? 1 : -1));
+    });
   }
-  byId("artist").addEventListener("change", () => { clearFieldError("artist-name"); clearFieldError("stage"); clearFieldError("stage-name"); showPickerTitle("artist"); artistFields(); });
-  byId("stage").addEventListener("change", () => { clearFieldError("stage-name"); clearFieldError("mode"); clearFieldError("idle"); showPickerTitle("stage"); stageFields(); });
-  byId("mode").addEventListener("change", () => showPickerTitle("mode"));
+  byId("panel-scroll").addEventListener("pointerdown", (event) => {
+    if (!openPicker || !event.target) return;
+    const shell = byId(openPicker + "-shell"), menu = byId(openPicker + "-menu");
+    for (let node = event.target; node; node = node.parentNode) {
+      if (node === shell || node === menu) return;
+    }
+    closePicker();
+  });
   byId("setup").addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !editingEntry || correctingEntry || busy) return;
+    if (event.key !== "Escape" || event.defaultPrevented || !editingEntry || correctingEntry || busy) return;
     editingEntry = null;
     formEntry = null;
     clearFieldErrors();
@@ -968,6 +1076,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   return { refresh, reviewReopened: (id) => runAction(id, reviewPrivacy), async dispose() {
     disposed = true;
     clearInterval(interval);
+    closePicker();
     cancelClockSlide();
     cancelErase();
     clearRingTooltip();

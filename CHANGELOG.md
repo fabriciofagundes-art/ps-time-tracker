@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — unified flat picker rendering
+
+- Render artist, stage and recording-mode pickers with the same solid frame as text fields. Native selects remain hidden selection models; custom listboxes provide pointer and keyboard selection without native border artifacts.
+- Preserve existing choices, placeholders, error messages and tracking logic. Close menus on selection, Escape, outside pointer interaction or context change.
+
 ## Unreleased — field rendering regression fix
 
 - Remove the stretched PNG field frames that rendered incompletely in UXP. Use four flat, solid, one-pixel edges for editable fields and restore single native select outlines and arrows.
