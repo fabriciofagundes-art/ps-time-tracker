@@ -5,6 +5,19 @@ const PRODUCT_NS = "https://pstimetracker.org/ns/worklog/1.0/";
 const TEST_NS = "https://pstimetracker.org/ns/test/1.0/";
 const KEY = "workLog";
 
+function trackerProperty(meta, namespace) {
+  const text = meta.getProperty(namespace, KEY)?.value;
+  if (text === undefined) return null;
+  decodeWorkLog(text);
+  return text;
+}
+
+function readWorkLogProperty(xmp, packet, synthetic) {
+  const namespace = synthetic ? TEST_NS : PRODUCT_NS;
+  xmp.XMPMeta.registerNamespace(namespace, synthetic ? "pstt-test" : "pstt");
+  return trackerProperty(new xmp.XMPMeta(packet), namespace);
+}
+
 function createWorkLogXmp({ photoshop, xmp, documentId, requireDocument, synthetic = false }) {
   const ns = synthetic ? TEST_NS : PRODUCT_NS;
   xmp.XMPMeta.registerNamespace(ns, synthetic ? "pstt-test" : "pstt");
@@ -15,11 +28,7 @@ function createWorkLogXmp({ photoshop, xmp, documentId, requireDocument, synthet
     return doc;
   }
   function extract(meta) {
-    const prop = meta.getProperty(ns, KEY);
-    if (prop == null) return null;
-    const text = prop.value;
-    decodeWorkLog(text);
-    return text;
+    return trackerProperty(meta, ns);
   }
   function hasData(meta) {
     return meta.iterator(xmp.XMPConst.ITERATOR_JUST_CHILDREN, ns, "").next() != null;
@@ -97,4 +106,4 @@ function createWorkLogXmp({ photoshop, xmp, documentId, requireDocument, synthet
   };
 }
 
-module.exports = { createWorkLogXmp };
+module.exports = { createWorkLogXmp, readWorkLogProperty };

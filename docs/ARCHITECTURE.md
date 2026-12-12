@@ -40,7 +40,13 @@ The workLog property accepts JSON schema versions 1 through 4. The product names
 
 The first manual addition upgrades the log to schema version 4. Each append-only entry contains a durable ID, artist ID, stage ID, millisecond adjustment and reason. Older logs open with their original version until a manual entry is added. The writer accepts positive durations. The reader preserves valid negative entries from v0.8.0 and rejects a negative adjusted total for any artist and stage. Stages with manual entries remain available for audit, including when archived.
 
-The document total and project cost use the sum of timed sessions and corrections. The existing checkpoint and recovery paths save the complete log, including the list of audit entries. All correction data lives in the tracker namespace and is covered by privacy cleanup and the delivery copy workflow.
+The v0.8.2 UI omits the reason input and writes a fixed audit label for a manual addition, which keeps older schema-v4 readers compatible. The document total and project cost use the sum of timed sessions and corrections. The existing checkpoint and recovery paths save the complete log, including the list of audit entries. All correction data lives in the tracker namespace and is covered by privacy cleanup and the delivery copy workflow.
+
+## Panel views and import
+
+The dial derives session, stage and document time from the existing tracker and work log. Completed time remains in integer milliseconds, and the active duration is added exactly once. Budget fields store the same project settings used before the panel redesign. The title bar belongs to Photoshop. The panel uses Adobe Clean when available, with Segoe UI as fallback.
+
+The import adapter uses the read-only file entry returned by UXP's picker. That API reads the full file, so the adapter checks the file size against a 128 MiB limit before reading. The parser extracts only the XMP image resource and discards the buffer. The work-log validator handles the resulting metadata before it reaches the panel. An empty destination gets the imported time, artists and stages under its own identity. Financial settings, legacy rate snapshots and free-text reasons are excluded. The usual storage checkpoint and Photoshop save apply to the destination.
 
 ## Stage presets
 

@@ -7,12 +7,54 @@
 </head>
 <body>
   <div id="panel-scroll">
+    <nav id="panel-tabs" role="tablist" aria-label="Seções do PS Time Tracker">
+      <button type="button" role="tab" id="tab-tracker" aria-controls="page-tracker" aria-selected="true">Tracker</button>
+      <button type="button" role="tab" id="tab-history" aria-controls="page-history" aria-selected="false">Histórico</button>
+      <button type="button" role="tab" id="tab-budget" aria-controls="page-budget" aria-selected="false">Orçamento</button>
+      <button type="button" role="tab" id="tab-pomodoro" aria-controls="page-pomodoro" aria-selected="false">Pomodoro</button>
+    </nav>
     <main>
+      <div role="tabpanel" id="page-tracker" aria-labelledby="tab-tracker">
       <h1 id="doc-title">Tempo de trabalho</h1>
-      <section id="history-summary" aria-live="polite">
-        <h2>Tempo registrado</h2>
-        <div class="clock" id="history"></div>
-        <p id="session-count"></p>
+      <p id="doc-subtitle"></p>
+      <section id="clock-view" aria-label="Tempo de trabalho">
+        <div class="clock-row">
+          <button id="clock-previous" class="clock-arrow" type="button" aria-label="Visão anterior do tempo">‹</button>
+          <div class="dial">
+            <canvas id="clock-ring" width="208" height="208" aria-hidden="true"></canvas>
+            <div class="dial-text">
+              <div id="clock-label"></div>
+              <div class="dial-digits"><span id="clock-hours"></span><small>h</small><span id="clock-minutes"></span><small>m</small></div>
+              <div id="clock-seconds"></div>
+            </div>
+          </div>
+          <button id="clock-next" class="clock-arrow" type="button" aria-label="Próxima visão do tempo">›</button>
+        </div>
+      </section>
+      <section id="transport" aria-label="Controles da sessão">
+        <button type="button" id="pause" class="primary" title="Pausar" aria-label="Pausar">Ⅱ</button>
+        <button type="button" id="resume" class="primary" title="Retomar" aria-label="Retomar">▶</button>
+        <button type="button" id="stop" title="Encerrar sessão" aria-label="Encerrar sessão">✓</button>
+      </section>
+      <section id="session-info" aria-label="Informações da sessão">
+        <p id="session-info-label"></p>
+        <div id="session-person"></div>
+        <div id="session-stage"></div>
+        <div id="session-duration"></div>
+        <div id="session-mode"></div>
+        <div id="session-idle"></div>
+        <div id="session-financial"></div>
+      </section>
+      <section id="history-summary" aria-label="Resumo do tempo registrado">
+        <div class="assistive-text" id="history"></div>
+        <div class="assistive-text" id="session-count"></div>
+        <div class="stack">
+          <button type="button" class="primary" id="continue-stage">Continuar etapa</button>
+          <button type="button" class="primary" id="new-stage">Nova etapa</button>
+          <button type="button" class="secondary" id="adjust-time">Adicionar tempo</button>
+          <button type="button" class="danger" id="erase-record" title="Segure para apagar todos os dados do tracker">Apagar registro</button>
+          <p id="erase-hint" aria-live="polite"></p>
+        </div>
       </section>
       <section id="correction-history" aria-label="Histórico de correções">
         <sp-button id="toggle-correction-log">Ver correções</sp-button>
@@ -22,19 +64,11 @@
           <sp-button id="older-corrections">Mais antigas</sp-button>
         </div>
       </section>
-      <div class="clock" id="elapsed" aria-label="Tempo da sessão"></div>
-      <section id="project-finances" aria-label="Orçamento e custo do projeto">
-        <p id="budget-total"></p>
-        <p id="project-cost"></p>
-        <p id="budget-status"></p>
-      </section>
+      <div class="assistive-text" id="elapsed" aria-label="Tempo da sessão"></div>
       <p id="storage" aria-live="polite"></p>
-      <p id="privacy-status" aria-live="polite"></p>
-      <sp-button id="privacy">Fechar com privacidade…</sp-button>
       <p id="activity" aria-live="polite">Abra ou crie um documento para começar.</p>
       <section id="welcome">
         <sp-button id="inspect" variant="cta">Acompanhar documento</sp-button>
-        <sp-button id="skip">Agora não</sp-button>
       </section>
       <section id="recovery">
         <h2>Recuperação disponível</h2>
@@ -43,6 +77,7 @@
         <sp-button id="keep">Manter histórico do PSD</sp-button>
       </section>
       <section id="setup">
+        <div id="session-fields">
         <label for="artist">Artista</label>
         <select id="artist"></select>
         <div id="artist-fields"><label for="artist-name">Nome ou pseudônimo (opcional)</label><input id="artist-name" type="text"></div>
@@ -53,32 +88,31 @@
         <div id="tracking-setup">
           <label for="mode">Modo de registro</label>
           <select id="mode"><option value="free">Contínuo</option><option value="photoshop">Janela ativa</option><option value="document">Documento ativo</option></select>
-          <label><input type="checkbox" id="enable-idle"> Pausar por inatividade</label>
+          <label><input type="checkbox" id="enable-idle"> Limite de inatividade (minutos)</label>
           <div id="idle-fields">
-            <label for="idle">Minutos sem atividade no Photoshop</label>
-            <input id="idle" type="text" inputmode="decimal" placeholder="Ex. 5">
-            <p>Ao voltar à atividade no Photoshop, o cronômetro retoma automaticamente.</p>
+            <input id="idle" type="text" inputmode="decimal" aria-label="Minutos sem atividade no Photoshop" placeholder="Ex. 3">
           </div>
-          <label><input type="checkbox" id="billing-enabled"> Acompanhar orçamento e custo</label>
+          <label><input type="checkbox" id="billing-enabled"> Monitor financeiro</label>
           <div id="billing-fields">
             <label for="document-rate">Valor-hora do projeto</label>
             <input id="document-rate" type="text" inputmode="decimal" placeholder="0,00">
             <label for="project-budget">Orçamento do projeto</label>
             <input id="project-budget" type="text" inputmode="decimal" placeholder="0,00">
-            <p>Use a mesma moeda nos dois campos. O valor-hora e o orçamento acompanham o PSD salvo.</p>
           </div>
-          <sp-button id="apply-billing">Aplicar valores do projeto</sp-button>
-          <p>O artista, a etapa e o tempo acompanham o PSD quando você o salva.</p>
-          <sp-button id="start" variant="cta">Iniciar sessão</sp-button>
+          <div class="stack">
+            <button type="button" class="primary" id="start">Registrar</button>
+            <button type="button" class="secondary" id="cancel-setup">Voltar</button>
+            <button type="button" class="secondary" id="import-record">Importar registro</button>
+          </div>
         </div>
-        <sp-button id="adjust-time">Incluir horas…</sp-button>
         <div id="correction-form">
-          <label for="correction-duration">Duração (hh:mm:ss)</label>
-          <input id="correction-duration" type="text" placeholder="00:15:00">
-          <label for="correction-reason">Motivo</label>
-          <input id="correction-reason" type="text" maxlength="200">
-          <sp-button id="apply-correction" variant="cta">Registrar horas</sp-button>
-          <sp-button id="cancel-correction">Cancelar</sp-button>
+          <label for="correction-duration">Tempo (hh:mm)</label>
+          <input id="correction-duration" type="text" placeholder="00:15">
+          <div class="stack">
+            <button type="button" class="primary" id="apply-correction" aria-label="Adicionar tempo">✓</button>
+            <button type="button" class="secondary" id="cancel-correction">Voltar</button>
+          </div>
+        </div>
         </div>
         <sp-button id="stage-presets">Presets de etapas…</sp-button>
         <div id="preset-form">
@@ -97,12 +131,10 @@
         </div>
         <sp-button id="leave">Deixar de acompanhar</sp-button>
       </section>
-      <section id="transport">
-        <sp-button id="pause">Pausar</sp-button><sp-button id="resume">Retomar</sp-button>
-        <sp-button id="stop">Encerrar sessão</sp-button>
-      </section>
+      <p id="privacy-status" aria-live="polite"></p>
+      <sp-button id="privacy">Fechar com privacidade…</sp-button>
+      <sp-button id="skip">Agora não</sp-button>
       <sp-button id="retry">Rever gravação</sp-button>
-      <p id="error" role="alert"></p>
       <div class="footer"><sp-button id="options">Configurações</sp-button></div>
       <section id="settings">
         <label for="default-mode">Modo de registro para novas etapas</label>
@@ -114,6 +146,32 @@
         <sp-button id="probe">Verificar conexão</sp-button>
         <p id="status" aria-live="polite"></p>
       </section>
+      </div>
+      <div role="tabpanel" id="page-history" aria-labelledby="tab-history"></div>
+      <div role="tabpanel" id="page-budget" aria-labelledby="tab-budget">
+        <div id="budget-settings">
+          <label><input type="checkbox" id="budget-enabled"> Monitor financeiro</label>
+          <div id="budget-fields">
+            <label for="budget-rate">Valor-hora do projeto</label>
+            <input id="budget-rate" type="text" inputmode="decimal" placeholder="0,00">
+            <label for="budget-price">Orçamento do projeto</label>
+            <input id="budget-price" type="text" inputmode="decimal" placeholder="0,00">
+          </div>
+          <sp-button id="apply-billing">Aplicar valores</sp-button>
+        </div>
+        <section id="project-finances" aria-label="Orçamento e custo do projeto">
+          <div id="budget-chart" class="budget-chart" aria-hidden="true">
+            <div id="chart-danger"></div>
+            <div id="chart-budget"><div class="chart-fill"></div></div>
+            <div id="chart-cost"><div class="chart-fill"></div></div>
+          </div>
+          <p id="budget-total"></p>
+          <p id="project-cost"></p>
+          <p id="budget-status"></p>
+        </section>
+      </div>
+      <div role="tabpanel" id="page-pomodoro" aria-labelledby="tab-pomodoro"></div>
+      <p id="error" role="alert"></p>
     </main>
   </div>
   <dialog id="privacy-dialog">

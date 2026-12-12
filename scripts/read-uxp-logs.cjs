@@ -28,6 +28,7 @@ async function readLogs(version, runId, command) {
     "--panel-save-preset": "panelSavePreset",
     "--panel-apply-preset": "panelApplyPreset",
     "--panel-verify-preset": "panelVerifyPreset",
+    "--panel-import": "panelImport",
     "--panel-erase": "panelErase",
     "--panel-verify-erase": "panelVerifyErase",
     "--panel-watch-privacy": "panelWatchPrivacy",
@@ -88,7 +89,7 @@ async function readLogs(version, runId, command) {
     let sent = false;
     let received = false;
     const longCommand = command === "--storage-write" || command?.startsWith("--panel-");
-    const timeoutMs = command === "--panel-save-delivery" ? 120000 : longCommand ? 35000 : 2000;
+    const timeoutMs = ["--panel-save-delivery", "--panel-import"].includes(command) ? 120000 : longCommand ? 35000 : 2000;
     const timeout = setTimeout(() => {
       socket.close();
       if (command && !started) reject(new Error("The plugin did not acknowledge the start command."));

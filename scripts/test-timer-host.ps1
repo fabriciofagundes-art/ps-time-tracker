@@ -6,14 +6,15 @@ param(
     [switch]$Panel,
     [switch]$Privacy,
     [switch]$Corrections,
+    [switch]$Import,
     [switch]$Demo,
     [ValidatePattern('^run-[0-9a-f]{32}$')][string]$FromRun
 )
 
 $ErrorActionPreference = 'Stop'
 if ($FromRun -and -not $Demo) { throw '-FromRun requires -Demo.' }
-if (@($Demo, $Privacy, $Corrections).Where({ $_ }).Count -gt 1) { throw 'Select one panel scenario.' }
-if ($Demo -or $Privacy -or $Corrections) { $Panel = $true }
+if (@($Demo, $Privacy, $Corrections, $Import).Where({ $_ }).Count -gt 1) { throw 'Select one panel scenario.' }
+if ($Demo -or $Privacy -or $Corrections -or $Import) { $Panel = $true }
 $demoReady = $false
 $watchReady = $false
 if ($Panel -and $Storage) { throw 'Select one integration scenario.' }
@@ -59,7 +60,9 @@ try {
             Write-Output ('.\scripts\uxp.ps1 Unload -PhotoshopVersion ' + $PhotoshopVersion + ' -HostRun ' + $run.runId)
             return
         }
-        $operations = if ($Corrections) {
+        $operations = if ($Import) {
+            @('--panel-first','--panel-import')
+        } elseif ($Corrections) {
             @('--panel-first','--panel-correct-time','--panel-verify-corrections','--panel-save-preset',
               '--panel-apply-preset','--panel-verify-preset','--panel-copy','--panel-erase','--panel-verify-erase')
         } elseif ($Privacy) {
@@ -76,13 +79,18 @@ try {
                 $ready = Invoke-TimerCommand '--panel-connect'
                 if (-not $ready.empty) { throw 'Expected empty panel.' }
             }
-            $fixture = if ($operation -in @('--panel-apply-preset', '--panel-verify-preset')) { 'b' } else { 'a' }
+            $fixture = if ($operation -in @('--panel-apply-preset', '--panel-verify-preset', '--panel-import')) { 'b' } else { 'a' }
             & $opener -HostRun $run.runId -PhotoshopVersion $PhotoshopVersion -Fixture $fixture
+            if ($operation -eq '--panel-import') {
+                Write-Output ('Select only synthetic fixture A in the PSD picker: ' + (Join-Path $run.fixtures ($run.runId + '-a.psd')))
+            }
             $result = Invoke-TimerCommand $operation
             $result | Select-Object -ExcludeProperty request,runId | ConvertTo-Json -Compress
         }
-        & node (Join-Path $PSScriptRoot 'check-psd-xmp.cjs') $run.runId
-        if ($LASTEXITCODE -ne 0) { throw 'The independent PSD check did not confirm privacy cleanup.' }
+        $checkArgs = @($run.runId)
+        if ($Import) { $checkArgs += '--import' }
+        & node (Join-Path $PSScriptRoot 'check-psd-xmp.cjs') @checkArgs
+        if ($LASTEXITCODE -ne 0) { throw 'The independent check of the saved PSD fixtures failed.' }
         return
     }
     if ($Storage) {

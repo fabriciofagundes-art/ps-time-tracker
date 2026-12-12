@@ -8,10 +8,10 @@ const plugin = path.join(__dirname, "../plugin");
 const manifest = JSON.parse(fs.readFileSync(path.join(plugin, "manifest.json"), "utf8"));
 const source = fs.readFileSync(path.join(plugin, "index.js"), "utf8");
 
-test("the development panel is registered without file or network permissions", () => {
+test("the development panel requests file selection without full filesystem or network permissions", () => {
   assert.equal(manifest.manifestVersion, 5);
   assert.equal(manifest.host.app, "PS");
-  assert.equal(manifest.requiredPermissions, undefined);
+  assert.deepEqual(manifest.requiredPermissions, { localFileSystem: "request" });
   const html = fs.readFileSync(path.join(plugin, manifest.main), "utf8");
   assert.match(html, /src="index\.js"/);
   assert.match(html, /id="probe"/);
@@ -42,7 +42,7 @@ test("the probe reports the host and count without reading document identities",
       }
       if (name === "./panel.js") return { mountPanel: () => ({}), showResizeGripper: () => {} };
       if (name === "./host/close-privacy.js") return { observePrivacyCloses: async () => ({}) };
-      if (name === "./storage/work-log-xmp.js" || name === "./privacy-dialog.js") return {};
+      if (["./storage/work-log-xmp.js", "./storage/import-psd.js", "./privacy-dialog.js"].includes(name)) return {};
       assert.equal(name, "photoshop");
       return { app: { documents } };
     },

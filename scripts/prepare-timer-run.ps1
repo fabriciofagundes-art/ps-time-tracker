@@ -18,6 +18,8 @@ Copy-Item -LiteralPath (Join-Path $repo 'tests/fixtures/photoshop/timer-observat
 Copy-Item -LiteralPath (Join-Path $repo 'tests/fixtures/photoshop/storage-observation.js') -Destination $plugin
 if ($Panel) {
     Copy-Item -LiteralPath (Join-Path $repo 'plugin/panel.js') -Destination $plugin
+    Copy-Item -LiteralPath (Join-Path $repo 'plugin/panel-display.js') -Destination $plugin
+    Copy-Item -LiteralPath (Join-Path $repo 'plugin/storage/import-psd.js') -Destination (Join-Path $plugin 'storage')
     Copy-Item -LiteralPath (Join-Path $repo 'plugin/core/stage-presets.js') -Destination (Join-Path $plugin 'core')
     Copy-Item -LiteralPath (Join-Path $repo 'plugin/privacy-dialog.js') -Destination $plugin
     Copy-Item -LiteralPath (Join-Path $repo 'plugin/host/close-privacy.js') -Destination (Join-Path $plugin 'host')
@@ -34,7 +36,7 @@ if ($Panel) {
     $panelEntry.id = 'hostTest'
     $panelEntry.label = 'PS Time Tracker - Teste pratico'
     $manifest.entrypoints = @($panelEntry)
-    $manifest.Remove('requiredPermissions')
+    $manifest.requiredPermissions = $developmentManifest.requiredPermissions
 }
 $manifest.host.data = @{ loadEvent = 'startup' }
 [IO.File]::WriteAllText($manifestPath, ($manifest | ConvertTo-Json -Depth 8))

@@ -84,10 +84,11 @@ test("manual hours keep sessions intact and recover once after a discarded save"
 test("manual additions reject negative input and preserve valid historical subtractions", () => {
   const f = setup();
   const other = f.work.addStage("Ink");
-  for (const input of ["00:00:00", "00:60:00", "1:00", "-1:20:00", "9007199254740991:00:00"]) {
+  for (const input of ["00:00:00", "00:60:00", "1:0", "-1:20:00", "9007199254740991:00:00"]) {
     assert.throws(() => parseCorrectionDuration(input), /formato/);
   }
   assert.equal(parseCorrectionDuration("25:00:00,375"), 90000375);
+  assert.equal(parseCorrectionDuration("1:00"), 3600000);
   assert.throws(() => f.work.addManualTime(f.a.id, other.id, -1, "Wrong stage"), /positiva/);
   assert.throws(() => f.work.addManualTime(f.a.id, other.id, 1, ""), /motivo/);
   f.work.addManualTime(f.a.id, other.id, 10, "Manual addition");

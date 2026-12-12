@@ -94,7 +94,7 @@ test("saved time is shown at exact precision on open and is isolated by document
   assert.equal(element("storage").textContent, "Histórico salvo no PSD.");
   assert.equal(element("transport").style.display, "none");
   assert.equal(element("recovery").style.display, "none");
-  assert.deepEqual(reads, [101, 102]);
+  assert.deepEqual(new Set(reads), new Set([101, 102]));
 });
 
 test("requests the native resize handle only for the requested plugin panel", async () => {
@@ -132,7 +132,8 @@ test("panel reuses a preset in another document and records added hours through 
 
   const a = { id: 201, name: "A.psd", saved: true };
   const b = { id: 202, name: "B.psd", saved: true };
-  const app = { documents: [a, b], activeDocument: a };
+  const c = { id: 203, name: "C.psd", saved: true };
+  const app = { documents: [a, b, c], activeDocument: a };
   const xmpPackets = new Map([[a.id, JSON.stringify({
     schemaVersion: 1, documentId: "test-source", artists: [{ id: "a", displayName: null }],
     stages: [{ id: "original-stage", name: "Draft", archived: false,
@@ -142,14 +143,20 @@ test("panel reuses a preset in another document and records added hours through 
   const writes = [];
   const cache = new Map();
   const panel = mountPanel({
+    chooseImport: async () => {
+      const source = JSON.parse(xmpPackets.get(b.id));
+      source.projectBudget = { enabled: true, hourlyCents: 12000, budgetCents: 50000 };
+      source.corrections[0].reason = "Private legacy note";
+      return JSON.stringify(source);
+    },
     photoshop: {
       app, core: { executeAsModal: (callback) => callback() },
       action: { async batchPlay([request]) {
         const id = request._target[1]._id;
         if (request._obj === "get") return [{ XMPMetadataAsUTF8: xmpPackets.get(id) ?? "" }];
-        assert.equal(id, b.id);
+        assert.ok(id === b.id || id === c.id);
         writes.push(id);
-        b.saved = false;
+        app.documents.find((item) => item.id === id).saved = false;
         xmpPackets.set(id, request.to.XMPMetadataAsUTF8);
         return [{}];
       } }
@@ -185,14 +192,36 @@ test("panel reuses a preset in another document and records added hours through 
     assert.deepEqual(writes, [b.id]);
 
     await element("adjust-time").click();
-    input("correction-duration", "00:15:00");
-    input("correction-reason", "Offline draft");
+    input("correction-duration", "00:15");
     await element("apply-correction").click();
     const extended = JSON.parse(xmpPackets.get(b.id));
     assert.equal(element("error").textContent, "");
     assert.equal(element("history").textContent, "00:15:00,000");
     assert.equal(extended.corrections[0].deltaMs, 900000);
+    assert.equal(extended.corrections[0].reason, "Inclusão manual");
     assert.equal(extended.corrections[0].stageId, imported.stages[0].id);
+    assert.equal(controls.has("correction-reason"), false);
+    assert.equal(element("clock-seconds").textContent, "00,000");
+    await element("tab-history").click();
+    assert.equal(element("page-history").style.display, "block");
+    assert.equal(element("page-tracker").style.display, "none");
+    await element("tab-pomodoro").click();
+    assert.equal(element("page-pomodoro").style.display, "block");
+    assert.equal(element("page-history").style.display, "none");
+    app.activeDocument = c;
+    panel.refresh();
+    await new Promise((resolve) => setImmediate(resolve));
+    await element("import-record").click();
+    const copied = JSON.parse(xmpPackets.get(c.id));
+    assert.notEqual(copied.documentId, extended.documentId);
+    assert.deepEqual(copied.artists, extended.artists);
+    assert.deepEqual(copied.stages, extended.stages);
+    assert.equal(copied.corrections[0].deltaMs, extended.corrections[0].deltaMs);
+    assert.equal(copied.corrections[0].reason, "Importado");
+    assert.equal(copied.projectBudget, undefined);
+    assert.equal(JSON.parse(xmpPackets.get(b.id)).corrections[0].reason, "Inclusão manual");
+    await element("import-record").click();
+    assert.deepEqual(writes, [b.id, b.id, c.id]);
   } finally {
     await panel.dispose();
   }

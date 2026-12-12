@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — v0.8.2 panel redesign
+
+- Reorganized setup, recorded-document summary and timer controls around the owner's Illustrator and Miro references. Added a session/stage/total time dial and a Budget comparison tab.
+- Added empty History and Pomodoro tabs. The panel uses Adobe Clean with Segoe UI fallback and accepts positive manual additions in hours and minutes without a reason field.
+- Added local PSD time import for documents without a record. The operation copies time and attribution and excludes finances and free-text correction reasons.
+
 ## Unreleased — v0.0 planning
 - Initialized project documentation and roadmap.
 - Defined time tracking, shared stages, multi-artist sessions, optional financial tracking, XMP persistence and recovery goals.

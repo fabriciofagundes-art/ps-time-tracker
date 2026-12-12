@@ -29,14 +29,14 @@ function recordedTime({ sessions, corrections = [] }) {
 }
 
 function parseCorrectionDuration(text) {
-  const match = /^(\d+):([0-5]\d):([0-5]\d)(?:[,.](\d{1,3}))?$/.exec(text.trim());
+  const match = /^(\d+):([0-5]\d)(?::([0-5]\d)(?:[,.](\d{1,3}))?)?$/.exec(text.trim());
   if (match) {
-    const [, hours, minutes, seconds, fraction = ""] = match;
+    const [, hours, minutes, seconds = "0", fraction = ""] = match;
     const milliseconds = ((Number(hours) * 60 + Number(minutes)) * 60 + Number(seconds)) * 1000
       + Number(fraction.padEnd(3, "0"));
     if (Number.isSafeInteger(milliseconds) && milliseconds > 0) return milliseconds;
   }
-  throw new Error("Informe a duração no formato hh:mm:ss, por exemplo 00:15:00.");
+  throw new Error("Informe a duração no formato hh:mm ou hh:mm:ss, por exemplo 00:15.");
 }
 
 module.exports = { validateCorrection, validateCorrectedBalances, recordedTime, parseCorrectionDuration };

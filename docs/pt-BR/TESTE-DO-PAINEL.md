@@ -7,17 +7,17 @@ Use a sessão de teste com o Photoshop 27.11.2 e o UXP Developer Tool abertos. S
        .\scripts\test-timer-host.ps1 -PhotoshopVersion 27.11.2 -Demo
 
 2. No menu **Plugins**, abra **PS Time Tracker Host Test → PS Time Tracker - Teste pratico**. Clique em **Agora não** para experimentar a recusa. O arquivo deve continuar sem alterações.
-3. Clique em **Acompanhar documento**. Use um pseudônimo ou deixe o nome em branco. Digite **Esboço** como nome da etapa e escolha **Contínuo** em **Modo de registro**. Clique em **Iniciar sessão**.
-4. Espere alguns segundos. Clique em **Pausar**, aguarde e confira se o tempo parou. Clique em **Retomar**, espere mais um pouco e clique em **Encerrar sessão**. O tempo encerrado aparece em **Histórico**.
-5. Salve o PSD de teste com **Ctrl+S**. O painel deve mostrar **Histórico salvo no PSD**. Antes de salvar, o histórico pode estar no documento aberto e na cópia local de recuperação. Feche e reabra **o mesmo PSD** para conferir. O painel mostra **Tempo registrado** automaticamente, com três casas decimais. **Recuperação disponível** aparece quando existe uma cópia local mais recente do que a versão do PSD.
+3. Clique em **Acompanhar documento** para voltar à configuração. Use um pseudônimo ou deixe o nome em branco. Digite **Esboço** como nome da etapa, selecione **Contínuo** em **Modo de registro** e clique em **Registrar**.
+4. Use as setas do cronômetro para alternar entre a sessão, a etapa e o total. Clique em **Pausar** e confira se o tempo parou. Clique em **Retomar**, espere alguns segundos, pause novamente e use **✓** para encerrar. O resumo aparece no **Tracker**. As abas **Histórico** e **Pomodoro** estão vazias nesta versão.
+5. Salve o PSD de teste com **Ctrl+S**. O painel deve mostrar **Histórico salvo no PSD**. Antes de salvar, o histórico pode estar no documento aberto e na cópia local de recuperação. Feche e reabra **o mesmo PSD** para conferir. O **Tempo total** é restaurado automaticamente com precisão de milissegundos. **Recuperação disponível** aparece ao escolher uma ação de registro, quando existe uma cópia local mais recente do que a versão do PSD.
 6. Para comparar os modos, encerre a sessão antes de escolher outro. Em **Contínuo**, o tempo continua ao trocar para o navegador. Em **Janela ativa**, o contador pausa ao trocar de aplicativo ou minimizar o Photoshop e retoma ao voltar. Em **Documento ativo**, selecionar outro PSD também pausa a sessão e voltar ao PSD original a retoma. Em **Configurações**, você pode escolher o modo de registro para novas etapas.
-7. Para testar **Pausar por inatividade**, marque a opção em qualquer modo e digite **1**. Inicie a sessão e deixe o Photoshop em primeiro plano por um minuto sem interagir. O painel deve indicar **Pausado por inatividade**. Volte a interagir com o Photoshop e observe se o cronômetro retoma sozinho. Uma pausa feita com o botão **Pausar** sempre exige clicar em **Retomar**.
+7. Para testar **Limite de inatividade**, marque a opção em qualquer modo e digite **1**. Inicie a sessão e deixe o Photoshop em primeiro plano por um minuto sem interagir. O painel deve indicar **Pausado por inatividade**. Volte a interagir com o Photoshop e observe se o cronômetro retoma sozinho. Uma pausa feita com o botão **Pausar** sempre exige clicar em **Retomar**.
 
 ### Orçamento do projeto
 
-Depois de escolher acompanhar um PSD sintético, marque **Acompanhar orçamento e custo**. Preencha **Valor-hora do projeto** e **Orçamento do projeto**, que é o preço total cobrado. Digite os dois na mesma moeda. O campo completa as casas decimais ao sair ou aplicar. Por exemplo, `80` vira `80,00`.
+Marque **Monitor financeiro** na configuração inicial ou na aba **Orçamento**. Preencha **Valor-hora do projeto** e **Orçamento do projeto**, que é o preço total cobrado. Digite os dois na mesma moeda. O campo completa as casas decimais ao sair ou aplicar. Por exemplo, `80` vira `80,00`.
 
-Clique em **Aplicar valores do projeto**, inicie uma sessão e acompanhe o custo estimado. O cálculo usa o tempo acumulado do PSD e o da sessão em andamento. Com valor-hora de **80,00**, orçamento de **1000,00** e **10 horas** de trabalho, o painel mostra custo de **800,00** e folga de **200,00**. Com **13 horas**, o custo fica em **1040,00** e excede o orçamento em **40,00**. Salve o PSD para persistir as alterações.
+Na configuração inicial os valores entram ao clicar em **Registrar**. Para alterar os valores de um registro existente, pause e encerre a sessão, abra **Orçamento** e clique em **Aplicar valores**. O gráfico compara o orçamento e o custo. Com valor-hora de **80,00**, orçamento de **1000,00** e **10 horas**, o painel mostra custo de **800,00** e folga de **200,00**. Com **13 horas**, o custo fica em **1040,00** e excede o orçamento em **40,00**. Salve o PSD para persistir as alterações.
 
 ### Privacidade antes da entrega
 
@@ -26,13 +26,19 @@ Clique em **Aplicar valores do projeto**, inicie uma sessão e acompanhe o custo
 3. Salve o PSD. Aguarde **Remoção do histórico confirmada no PSD salvo** e confira ao reabrir que o painel não mostra tempo nem valores.
 4. Se fechar normalmente pelo X da aba ou por **Ctrl+W**, o aviso de um PSD acompanhado aparece depois do fechamento. Use **Reabrir para apagar…**, selecione o PSD e confirme a limpeza.
 
+No resumo do **Tracker**, mantenha **Apagar registro** pressionado e solte para apagar os dados do documento aberto. Pelo teclado, o botão abre a confirmação de privacidade. Salve o PSD para gravar a limpeza.
+
 Para preservar o histórico de trabalho, abra **Fechar com privacidade… → Criar cópia limpa**. O Photoshop abre a duplicata com **- entrega** no nome. Salve essa aba como um **novo PSD** e aguarde a confirmação da limpeza antes de enviar. Use a aba original para continuar registrando tempo.
 
 ### Incluir horas manualmente
 
-1. Com a sessão encerrada, clique em **Incluir horas…** e confira o artista e a etapa selecionados.
-2. Informe a duração no formato `hh:mm:ss` e descreva o motivo. Use `00:15:00` para registrar quinze minutos trabalhados fora do Photoshop.
-3. Clique em **Registrar horas**. Confira o total atualizado e use **Ver correções** para consultar o motivo e a atribuição. Salve o PSD para guardar a inclusão.
+1. Com a sessão encerrada, clique em **Adicionar tempo**. Escolha o artista e a etapa.
+2. Digite a duração em horas e minutos. Por exemplo, `00:15` registra quinze minutos.
+3. Clique em **✓**, confira o total atualizado e salve o PSD. **Ver correções** mostra a atribuição e os motivos que já existiam.
+
+### Importar o tempo de outro PSD
+
+Com um PSD sintético sem registro ativo, clique em **Importar registro** e selecione outro PSD sintético salvo com histórico. O limite da origem é 128 MiB. Confira se o total, artistas e etapas chegaram ao destino e salve o PSD atual. A origem e seus valores financeiros continuam disponíveis no arquivo original.
 
 ### Reutilizar etapas em outro PSD
 

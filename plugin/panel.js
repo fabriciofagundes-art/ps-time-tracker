@@ -5,9 +5,10 @@ const { connectPhotoshopTimer } = require("./host/photoshop-timer.js");
 const { createWorkLogXmp } = require("./storage/work-log-xmp.js");
 const { openWorkLogStore, removeWorkLogRecovery } = require("./storage/work-log-store.js");
 const { parseAmount, estimateProject, decimalAmount } = require("./core/billing.js");
-const { recordedTime, parseCorrectionDuration, validateCorrection } = require("./core/time-corrections.js");
+const { recordedTime, parseCorrectionDuration } = require("./core/time-corrections.js");
 const { openStagePresets, stagesToAdd } = require("./core/stage-presets.js");
 const { requestPrivacyChoice, cancelPrivacyChoice } = require("./privacy-dialog.js");
+const { colors, stageTotals, recentWork, drawRing } = require("./panel-display.js");
 
 const modes = new Map([["free", "Contínuo"], ["photoshop", "Janela ativa"], ["document", "Documento ativo"]]);
 const states = { active: "Contando tempo", "manual-paused": "Pausa manual", "auto-paused": "Pausa automática" };
@@ -48,12 +49,12 @@ async function showResizeGripper(core, panelId) {
   }
 }
 
-function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false, closePrivacy }) {
+function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false, closePrivacy, chooseImport }) {
   const { app } = photoshop;
   const byId = (id) => document.getElementById(id);
-  function show(id, visible) {
+  function show(id, visible, layout = "block") {
     const { style } = byId(id);
-    const display = visible ? "block" : "none";
+    const display = visible ? layout : "none";
     if (style.display !== display) style.display = display;
   }
   const say = (id, text) => { if (byId(id).textContent !== text) byId(id).textContent = text; };
@@ -79,6 +80,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   let tracking;
   let shownId;
   let formEntry;
+  let editingEntry;
   let correctingEntry;
   let presetEntry;
   let presetChoices = [];
@@ -86,6 +88,14 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   let stageChoices = [];
   let summarizedHistory;
   let recordedMs = 0n;
+  let totals = new Map();
+  let recent = null;
+  let clockPage = 0;
+  let drawnRing = "";
+  let selectedTab = "tracker";
+  let budgetSource;
+  let heldErase;
+  let lastPointerErase = 0;
   let correctionPage = null;
   let displayedHistory;
   let displayedPage;
@@ -129,34 +139,75 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   }
   const financeEnabled = (data) => data.projectBudget?.enabled ?? data.billing?.enabled ?? false;
   function billingFields() {
-    show("billing-fields", byId("billing-enabled").checked);
-    show("apply-billing", byId("billing-enabled").checked || !!formEntry && financeEnabled(formEntry.data));
+    for (const [toggle, ...inputs] of [["billing-enabled", "document-rate", "project-budget"], ["budget-enabled", "budget-rate", "budget-price"]]) {
+      const enabled = !tracking && byId(toggle).checked;
+      for (const input of inputs) {
+        byId(input).disabled = !enabled;
+      }
+    }
   }
-  function applyBilling(work) {
-    if (!byId("billing-enabled").checked) {
+  function applyBilling(work, [toggle, rate, price] = ["billing-enabled", "document-rate", "project-budget"]) {
+    if (!byId(toggle).checked) {
       work.setProjectBudget(false);
       return;
     }
-    const hourlyCents = parseAmount(byId("document-rate").value);
-    const budgetCents = parseAmount(byId("project-budget").value);
+    const hourlyCents = parseAmount(byId(rate).value);
+    const budgetCents = parseAmount(byId(price).value);
     work.setProjectBudget(true, hourlyCents, budgetCents);
-    byId("document-rate").value = hourlyCents === null ? "" : decimalAmount(hourlyCents);
-    byId("project-budget").value = budgetCents === null ? "" : decimalAmount(budgetCents);
+    byId(rate).value = hourlyCents === null ? "" : decimalAmount(hourlyCents);
+    byId(price).value = budgetCents === null ? "" : decimalAmount(budgetCents);
   }
   function showProjectBudget(budget, elapsedMs) {
     const hasValues = budget?.enabled && (budget.hourlyCents !== null || budget.budgetCents !== null);
     show("project-finances", !!hasValues);
-    if (!hasValues) return;
+    if (!hasValues) return "";
     const { costCents, balanceCents } = estimateProject(budget, elapsedMs);
     show("budget-total", budget.budgetCents !== null);
     if (budget.budgetCents !== null) say("budget-total", "Orçamento do projeto · " + decimalAmount(budget.budgetCents));
     show("project-cost", costCents !== null);
     if (costCents !== null) say("project-cost", "Custo estimado · " + decimalAmount(costCents));
     show("budget-status", balanceCents !== null);
-    if (balanceCents === null) return;
+    show("budget-chart", balanceCents !== null);
+    if (balanceCents === null) return "sem orçamento para comparar";
+    const maximum = Math.max(Number(budget.budgetCents), Number(costCents), 1) * 1.30;
+    const budgetHeight = 100 * Number(budget.budgetCents) / maximum;
+    byId("chart-budget").style.height = budgetHeight + "%";
+    byId("chart-cost").style.height = 100 * Number(costCents) / maximum + "%";
+    byId("chart-danger").style.height = (100 - budgetHeight) + "%";
     if (balanceCents === 0n) say("budget-status", "No limite do orçamento");
     else if (balanceCents > 0n) say("budget-status", "Dentro do orçamento · folga de " + decimalAmount(balanceCents));
     else say("budget-status", "Acima do orçamento · excedente de " + decimalAmount(-balanceCents));
+    return balanceCents > 0n ? "dentro do orçamento" : balanceCents < 0n ? "acima do orçamento" : "no limite do orçamento";
+  }
+
+  function showClock(history, timer, hasHistory) {
+    const live = tracking ? BigInt(timer.elapsedMs) : 0n;
+    const currentStage = tracking?.stage.id;
+    const session = tracking && clockPage === 0;
+    const stage = tracking && clockPage === 1;
+    const duration = session ? live : stage ? (totals.get(currentStage) ?? 0n) + live : recordedMs + live;
+    const [hours, minutes, seconds] = clock(duration, !tracking).split(":");
+    say("clock-label", session ? "Esta sessão" : stage ? tracking.stage.name : "Tempo total");
+    say("clock-hours", hours);
+    say("clock-minutes", minutes);
+    say("clock-seconds", seconds);
+    show("clock-previous", !!tracking, "inline-block");
+    show("clock-next", !!tracking, "inline-block");
+    if (!tracking && !hasHistory) return;
+    const bands = session ? [] : history.stages.map(({ id }, index) => ({
+      time: (totals.get(id) ?? 0n) + (id === currentStage ? live : 0n),
+      color: colors[index % colors.length],
+      thick: id === currentStage,
+      id
+    }));
+    const visibleBands = stage ? bands.filter(({ id }) => id === currentStage) : bands;
+    if (!visibleBands.some(({ time }) => time > 0n)) {
+      visibleBands.push({ time: 1n, color: stage ? visibleBands[0]?.color ?? colors[0] : "#adadad", thick: !!stage });
+    }
+    const signature = visibleBands.map(({ time, color, thick }) => [visibleBands.length === 1 ? 1 : time, color, thick].join(":")).join(";");
+    if (signature === drawnRing) return;
+    try { drawRing(byId("clock-ring"), visibleBands); } catch { /* The numeric clock is independent of graphics support. */ }
+    drawnRing = signature;
   }
   function stageFields() {
     const stage = stageChoice();
@@ -165,7 +216,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     byId("mode").selectedIndex = [...modes.keys()].indexOf(policy.mode);
     const enabled = policy.idleAfterSeconds != null;
     byId("enable-idle").checked = enabled;
-    byId("idle").value = enabled ? String(Number((policy.idleAfterSeconds / 60).toFixed(6))).replace(".", ",") : "5";
+    byId("idle").value = enabled ? String(Number((policy.idleAfterSeconds / 60).toFixed(6))).replace(".", ",") : "3";
   }
   function artistFields(selectedStageId) {
     const artist = artistChoice();
@@ -185,7 +236,8 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     const data = entry.work.snapshot();
     artistChoices = [...data.artists];
     if (remembered && !artistChoices.some((artist) => artist.id === remembered.id)) artistChoices.push(remembered);
-    const preferred = artistChoices.findIndex((artist) => artist.id === remembered?.id);
+    const last = recentWork(data);
+    const preferred = artistChoices.findIndex((artist) => artist.id === (last?.artistId ?? remembered?.id));
     choices("artist", artistChoices.map((artist, i) => artist.displayName || "Artista " + (i + 1)),
       preferred < 0 ? 0 : preferred, "Adicionar artista…");
     byId("artist-name").value = "";
@@ -196,7 +248,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     byId("document-rate").value = hourlyCents === null ? "" : decimalAmount(hourlyCents);
     byId("project-budget").value = budgetCents === null ? "" : decimalAmount(budgetCents);
     billingFields();
-    artistFields();
+    artistFields(last?.stageId);
   }
   function restore(entry, text) {
     entry.work = createWorkLog({ profiles, documentId: entry.documentId, storedText: text ?? undefined });
@@ -278,7 +330,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     return "";
   }
 
-  async function reviewPrivacy(id, entry, offerClose = true) {
+  async function reviewPrivacy(id, entry, offerClose = true, confirmedChoice) {
     const host = documentHost(id);
     const { present, saved: alreadySaved } = await host.privacyStatus();
     if (present) {
@@ -288,7 +340,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       privacyChecks.set(id, { status: "saved" });
       closePrivacy?.cleared(id);
     }
-    const choice = await requestPrivacyChoice({
+    const choice = confirmedChoice ?? await requestPrivacyChoice({
       name: target(id).name, offerClose, offerErase: present || !!entry?.written, offerCopy: present && offerClose
     });
     if (choice === "copy" && present && offerClose) {
@@ -316,6 +368,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     if (correctingEntry === entry) correctingEntry = null;
     if (presetEntry === entry) presetEntry = null;
     formEntry = null;
+    editingEntry = null;
     const knownId = entry?.documentId;
     const { saved } = await host.erase((portableId) => {
       if (knownId && portableId && portableId !== knownId) throw new Error("O histórico mudou. Abra a opção de privacidade novamente.");
@@ -351,39 +404,76 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     if (changed) {
       shownId = id;
       formEntry = null;
+      editingEntry = null;
       correctingEntry = null;
       presetEntry = null;
       correctionPage = null;
+      clockPage = 0;
+      budgetSource = undefined;
+      selectTab("tracker");
       say("error", "");
     }
     if (activeId !== null && !entries.has(activeId)) checkHistory(activeId);
     const preview = inspected.get(id);
+    if (preview?.status === "empty" && !entry && !skipped.has(id) && !preview.preparing) {
+      preview.preparing = true;
+      inspect(id).catch((error) => {
+        preview.preparing = false;
+        if (active() !== id) return;
+        preview.status = "unreadable";
+        say("error", error.message);
+      }).finally(refresh);
+    }
+    const history = entry?.data ?? preview?.data;
+    const sessions = history?.sessions;
+    if (history !== summarizedHistory) {
+      summarizedHistory = history;
+      recordedMs = history ? recordedTime(history) : 0n;
+      totals = history ? stageTotals(history) : new Map();
+      recent = history ? recentWork(history) : null;
+    }
+    const hasHistory = !!(sessions?.length || history?.corrections?.length);
     const reviewing = !!entry?.store.recoveryText;
     const setup = !!entry && !tracking && !reviewing;
-    show("welcome", id != null && !entry);
-    show("skip", id != null && !skipped.has(id));
+    const editing = setup && (!hasHistory || editingEntry === entry || correctingEntry === entry);
+    const summary = hasHistory && !tracking && !editing && !reviewing;
+    show("panel-tabs", !!tracking || summary, "flex");
+    show("welcome", id != null && !tracking && !editing && !reviewing &&
+      (summary || skipped.has(id) || preview?.status === "unreadable" || !entry && !!preview?.data));
+    say("inspect", summary ? "Configurar sessão" : "Acompanhar documento");
+    show("skip", setup && !hasHistory && !entry.written, "inline-block");
     show("recovery", reviewing);
     show("setup", setup);
+    show("session-fields", editing);
     show("transport", !!tracking);
-    show("pause", !!tracking && timer.state !== "manual-paused");
-    show("resume", !!tracking && timer.state === "manual-paused");
+    show("pause", !!tracking && timer.state !== "manual-paused", "inline-block");
+    show("resume", !!tracking && timer.state === "manual-paused", "inline-block");
+    byId("stop").disabled = timer?.state !== "manual-paused";
     show("retry", !!entry?.needsRetry || (!!entry?.written && !tracking && entry.store.status === "pending-save"));
-    if (setup && formEntry !== entry) populate(entry);
+    if (editing && formEntry !== entry) populate(entry);
     if (setup) {
       const correcting = correctingEntry === entry;
       show("tracking-setup", !correcting);
-      show("adjust-time", !correcting && !entry.needsRetry);
       show("correction-form", correcting);
+      show("cancel-setup", hasHistory && !correcting, "inline-block");
+      show("import-record", !!chooseImport && !hasHistory && preview?.status === "empty" && !entry.written, "inline-block");
       show("stage-presets", !correcting && !entry.needsRetry);
       show("preset-form", !correcting && presetEntry === entry);
       show("save-preset-fields", entry.data.stages.some((stage) => !stage.archived));
       show("idle-fields", byId("enable-idle").checked);
+      show("leave", !!entry.written || hasHistory, "inline-block");
       billingFields();
     }
+    if (!tracking && !summary && selectedTab !== "tracker") selectTab("tracker");
     const doc = id == null ? null : target(id);
     say("doc-title", doc?.name ?? "Tempo de trabalho");
-    show("privacy", !!doc);
-    say("privacy-status", doc ? privacyNotice(id, entry, preview, doc) : "");
+    say("doc-subtitle", tracking ? tracking.artist.displayName || "Artista sem nome" : correctingEntry ? "Adicionar tempo"
+      : editing && hasHistory ? "Configurar sessão" : summary ? "Histórico de registro encontrado"
+      : setup ? "Nenhum registro encontrado" : "");
+    show("privacy", !!doc, "inline-block");
+    const notice = doc ? privacyNotice(id, entry, preview, doc) : "";
+    say("privacy-status", notice || "Os dados do tracker ficam nos metadados do PSD. Antes de entregar o arquivo, faça uma cópia limpa ou apague o registro.");
+    show("privacy-status", !!doc && (!!notice || setup && !hasHistory && !correctingEntry));
     show("elapsed", !!tracking);
     if (tracking) say("elapsed", clock(timer.elapsedMs, true));
     let activity = "Abra ou crie um documento para começar.";
@@ -393,9 +483,10 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       if (preview?.data) activity = "Deseja iniciar uma nova sessão neste documento?";
       if (preview?.status === "unreadable") activity = "Não foi possível ler o histórico deste documento.";
     }
-    if (entry) activity = reviewing ? "Escolha o histórico para continuar." : "Escolha o artista e a etapa da sessão.";
+    if (entry) activity = reviewing ? "Escolha o histórico para continuar." : "";
+    if (summary) activity = "";
     if (tracking) {
-      activity = states[timer.state] + " · " + tracking.attribution;
+      activity = states[timer.state];
       if (timer.pauseReasons.includes("inactive")) activity += " · Pausado por inatividade.";
       if (activeId !== id) activity += " · O cronômetro pertence ao documento indicado acima.";
       if (timer.pauseReasons?.includes("foreground-unconfirmed")) activity += " · Aguardando confirmação de foco.";
@@ -408,20 +499,43 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       entry.store.confirmSaved().catch((error) => say("error", error.message)).finally(() => { entry.confirming = false; });
     }
     if (entry && !doc.saved) entry.checkedClean = false;
-    const history = entry?.data ?? preview?.data;
-    const sessions = history?.sessions;
-    if (history !== summarizedHistory) {
-      summarizedHistory = history;
-      recordedMs = history ? recordedTime(history) : 0n;
-    }
-    const hasHistory = !!(sessions?.length || history?.corrections?.length);
-    show("history-summary", hasHistory);
+    show("history-summary", summary);
+    show("clock-view", !!tracking || summary);
+    show("session-info", !!tracking || summary);
+    if (tracking || summary) showClock(history, timer, hasHistory);
     if (hasHistory) {
       say("history", clock(recordedMs, true));
       say("session-count", sessions.length + (sessions.length === 1 ? " sessão" : " sessões"));
     }
-    showCorrections(history);
-    showProjectBudget(history?.projectBudget, recordedMs + BigInt(tracking ? timer.elapsedMs : 0));
+    const lastStage = history?.stages.find((stage) => stage.id === recent?.stageId);
+    const lastArtist = history?.artists.find((artist) => artist.id === recent?.artistId);
+    byId("continue-stage").disabled = !lastStage || lastStage.archived || !!entry?.needsRetry;
+    byId("adjust-time").disabled = !!entry?.needsRetry || skipped.has(id);
+    byId("new-stage").disabled = !!entry?.needsRetry;
+    showCorrections(summary ? history : null);
+    const budget = history?.projectBudget;
+    const finance = showProjectBudget(budget, recordedMs + BigInt(tracking ? timer.elapsedMs : 0));
+    show("budget-settings", id != null);
+    byId("budget-enabled").disabled = !!tracking;
+    byId("apply-billing").disabled = !!tracking || !!entry?.needsRetry;
+    if (history !== budgetSource) {
+      budgetSource = history;
+      byId("budget-enabled").checked = !!history && financeEnabled(history);
+      byId("budget-rate").value = budget?.hourlyCents != null ? decimalAmount(budget.hourlyCents) : "";
+      byId("budget-price").value = budget?.budgetCents != null ? decimalAmount(budget.budgetCents) : "";
+    }
+    billingFields();
+    if (tracking || summary) {
+      const policy = tracking?.stage.policy ?? lastStage?.policy;
+      say("session-info-label", tracking ? "Informações da sessão" : recent?.timed ? "Informações da última sessão" : "Última inclusão de tempo");
+      say("session-person", summary && lastArtist ? lastArtist.displayName || "Artista sem nome" : "");
+      say("session-stage", summary ? lastStage?.name ?? "" : "");
+      say("session-duration", summary && recent ? clock(recent.elapsedMs) : "");
+      say("session-mode", modes.get(policy?.mode) ?? "");
+      say("session-idle", policy ? "Limite de inatividade: " + (policy.idleAfterSeconds === null ? "desativado"
+        : String(Number((policy.idleAfterSeconds / 60).toFixed(3))).replace(".", ",") + " min") : "");
+      say("session-financial", finance ? "Monitor financeiro: " + finance : "");
+    }
     if (reviewing) {
       const count = decodeWorkLog(entry.store.recoveryText).sessions.length;
       say("recovery-summary", "Sessões no PSD: " + entry.data.sessions.length + ". Na cópia local: " + count + ".");
@@ -444,6 +558,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   }
 
   async function inspect(id) {
+    if (entries.has(id)) return entries.get(id);
     const host = documentHost(id);
     const { text } = await host.read();
     const documentId = text ? decodeWorkLog(text).documentId : durableId();
@@ -453,12 +568,30 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     restore(entry, store.embeddedText);
     entries.set(id, entry);
     skipped.delete(id);
+    return entry;
   }
 
-  async function start(entry, fromPanelClick) {
-    const name = byId("stage-name").value.trim();
-    const chosenStage = stageChoice();
-    if (!chosenStage && !name) throw new Error("Digite o nome da etapa para iniciar.");
+  async function start(entry, fromPanelClick, previous) {
+    const work = cloneWork(entry);
+    let artist;
+    let stage;
+    if (previous) {
+      artist = entry.data.artists.find(({ id }) => id === previous.artistId);
+      stage = entry.data.stages.find(({ id, archived }) => id === previous.stageId && !archived);
+      if (!artist || !stage) throw new Error("Escolha uma etapa disponível para continuar.");
+    } else {
+      const name = byId("stage-name").value.trim();
+      const chosenStage = stageChoice();
+      if (!chosenStage && !name) throw new Error("Digite o nome da etapa para iniciar.");
+      artist = artistChoice() ?? profiles.create(byId("artist-name").value.trim() || null);
+      work.addArtist(artist.id);
+      applyBilling(work);
+      const idle = byId("enable-idle").checked ? byId("idle").value.trim() : "";
+      if (byId("enable-idle").checked && !idle) throw new Error("Informe após quantos minutos deseja pausar.");
+      const policy = stagePolicy(byId("mode").value, idle);
+      stage = chosenStage ? { ...chosenStage, policy } : work.addStage(name, policy);
+      if (chosenStage) work.updateStagePolicy(stage.id, policy);
+    }
     if (!tracker) {
       adapter = await connectPhotoshopTimer(photoshop, { initialForeground: fromPanelClick ? true : null });
       tracker = createSessionTracker(adapter);
@@ -467,25 +600,20 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     }
     if (active() !== entry.id) throw new Error("Selecione novamente o documento para iniciar.");
     target(entry.id);
-    const work = cloneWork(entry);
-    const artist = artistChoice() ?? profiles.create(byId("artist-name").value.trim() || null);
-    work.addArtist(artist.id);
-    applyBilling(work);
-    const idle = byId("enable-idle").checked ? byId("idle").value.trim() : "";
-    if (byId("enable-idle").checked && !idle) throw new Error("Informe após quantos minutos deseja pausar.");
-    const policy = stagePolicy(byId("mode").value, idle);
-    const stage = chosenStage ?? work.addStage(name, policy);
-    if (chosenStage) work.updateStagePolicy(stage.id, policy);
     await tracker.start({ workLog: work, hostDocumentId: entry.id, artistId: artist.id, stageId: stage.id });
     privacyChecks.delete(entry.id);
     entry.work = work;
-    entry.attribution = (artist.displayName || "Artista sem nome") + " · " + stage.name;
+    entry.artist = artist;
+    entry.stage = stage;
     tracking = entry;
+    clockPage = 0;
+    correctionPage = null;
+    editingEntry = null;
     formEntry = null;
     entry.written = true;
     entry.store.startPeriodic(() => tracker.checkpoint(work), () => { entry.needsRetry = true; refresh(); });
     await write(entry);
-    if (byId("remember").checked) {
+    if (!previous && byId("remember").checked) {
       cache.setItem(artistKey, JSON.stringify(artist));
       remembered = artist;
     }
@@ -498,23 +626,22 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   async function applyCorrection(id, entry) {
     if (!entry || correctingEntry !== entry || tracking || entry.needsRetry || entry.store.recoveryText) return;
     const duration = parseCorrectionDuration(byId("correction-duration").value);
-    const reason = byId("correction-reason").value.trim();
-    validateCorrection(duration, reason);
     const chosenArtist = artistChoice();
     const chosenStage = stageChoice();
     const name = byId("stage-name").value.trim();
-    if (!chosenStage && !name) throw new Error("Digite o nome da etapa para registrar a correção.");
+    if (!chosenStage && !name) throw new Error("Digite o nome da etapa para adicionar tempo.");
     const work = cloneWork(entry);
     const artist = chosenArtist ?? profiles.create(byId("artist-name").value.trim() || null);
     work.addArtist(artist.id);
     const stage = chosenStage ?? work.addStage(name, { mode });
-    work.addManualTime(artist.id, stage.id, duration, reason);
+    work.addManualTime(artist.id, stage.id, duration);
     privacyChecks.delete(id);
     entry.work = work;
     entry.written = true;
     correctingEntry = null;
+    editingEntry = null;
     formEntry = null;
-    correctionPage = 0;
+    correctionPage = null;
     await write(entry);
     if (byId("remember").checked) {
       cache.setItem(artistKey, JSON.stringify(artist));
@@ -530,9 +657,18 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   }
 
   const actions = {
-    inspect,
+    async inspect(id, entry) {
+      editingEntry = entry ?? await inspect(id);
+      if (skipped.has(id)) skipped.delete(id);
+    },
     privacy: (id, entry) => reviewPrivacy(id, entry),
-    skip(id) { skipped.add(id); },
+    skip(id, entry) {
+      if (entry?.written) return;
+      entries.delete(id);
+      formEntry = null;
+      editingEntry = null;
+      skipped.add(id);
+    },
     async leave(id, entry) {
       if (entry.needsRetry) throw new Error("Conclua a gravação pendente antes de sair.");
       entries.delete(id);
@@ -541,6 +677,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       if (correctingEntry === entry) correctingEntry = null;
       if (presetEntry === entry) presetEntry = null;
       formEntry = null;
+      editingEntry = null;
     },
     async recover(id, entry) {
       restore(entry, entry.store.acceptRecovery());
@@ -548,21 +685,60 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       await write(entry);
     },
     keep(id, entry) { entry.store.discardRecovery(); },
-    "adjust-time"(id, entry) {
-      if (!entry || tracking || entry.needsRetry || entry.store.recoveryText) return;
-      const selectedStageId = stageChoice()?.id;
+    async "continue-stage"(id, entry, event) {
+      entry ??= await inspect(id);
+      const previous = recentWork(entry.data);
+      if (previous && !entry.store.recoveryText && !entry.needsRetry) return start(entry, event?.isTrusted === true, previous);
+    },
+    async "new-stage"(id, entry) {
+      entry ??= await inspect(id);
+      if (entry.store.recoveryText || entry.needsRetry) return;
+      editingEntry = entry;
+      populate(entry);
+      byId("stage").selectedIndex = stageChoices.length;
+      stageFields();
+    },
+    "cancel-setup"() {
+      editingEntry = null;
+      formEntry = null;
+    },
+    async "adjust-time"(id, entry) {
+      entry ??= await inspect(id);
+      if (tracking || entry.needsRetry || entry.store.recoveryText) return;
       correctingEntry = entry;
+      populate(entry);
       byId("correction-duration").value = "";
-      byId("correction-reason").value = "";
-      artistFields(selectedStageId);
     },
     "cancel-correction"(id, entry) {
       if (correctingEntry !== entry) return;
-      const selectedStageId = stageChoice()?.id;
       correctingEntry = null;
-      artistFields(selectedStageId);
+      formEntry = null;
     },
     "apply-correction": applyCorrection,
+    async "import-record"(id, entry) {
+      if (!chooseImport || !entry || entry.written || entry.store.embeddedText || entry.store.recoveryText) return;
+      let text;
+      try { text = await chooseImport(); }
+      catch (error) {
+        const protectedMessage = /^(O PSD|A seção|Escolha um arquivo)/.test(error.message);
+        throw new Error(protectedMessage ? error.message : "Não foi possível ler o registro salvo no PSD escolhido.");
+      }
+      if (text == null) return;
+      if (active() !== id) throw new Error("O documento ativo mudou. Selecione novamente o destino.");
+      const { artists, stages, sessions, corrections } = decodeWorkLog(text);
+      if (!sessions.length && !corrections?.length) throw new Error("O PSD escolhido não tem tempo registrado.");
+      const imported = {
+        schemaVersion: corrections ? 4 : 1, documentId: entry.documentId, artists, stages,
+        sessions: sessions.map(({ id, artistId, stageId, elapsedMs }) => ({ id, artistId, stageId, elapsedMs })),
+        ...(corrections && { corrections: corrections.map((item) => ({ ...item, reason: "Importado" })) })
+      };
+      restore(entry, JSON.stringify(imported));
+      formEntry = null;
+      editingEntry = null;
+      entry.written = true;
+      privacyChecks.delete(id);
+      await write(entry);
+    },
     "stage-presets"(id, entry) {
       if (!entry || tracking || entry.needsRetry || entry.store.recoveryText) return;
       if (presetEntry === entry) {
@@ -608,12 +784,15 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       say("preset-status", "Etapas adicionadas. Salve o PSD para gravá-las.");
     },
     async "apply-billing"(id, entry) {
-      if (tracking || !entry || entry.store.recoveryText) return;
+      if (tracking) return;
+      entry ??= await inspect(id);
+      if (entry.store.recoveryText || entry.needsRetry) return;
       const work = cloneWork(entry);
-      applyBilling(work);
+      applyBilling(work, ["budget-enabled", "budget-rate", "budget-price"]);
       privacyChecks.delete(id);
       entry.work = work;
       entry.written = true;
+      formEntry = null;
       await write(entry);
     },
     start(id, entry, event) {
@@ -621,7 +800,9 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     },
     pause() { tracker.pause(); },
     resume() { tracker.resume(); },
-    stop(id, entry) { return stopTracking(entry); },
+    stop(id, entry) {
+      if (tracker.snapshot().state === "manual-paused") return stopTracking(entry);
+    },
     retry(id, entry) { return entry.needsRetry ? write(entry) : entry.store.confirmSaved(); }
   };
   async function runAction(id, action, event) {
@@ -647,6 +828,56 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       return runAction(id, action, event);
     });
   }
+  const tabs = ["tracker", "history", "budget", "pomodoro"];
+  function selectTab(next) {
+    if (!tabs.includes(next)) return;
+    cancelErase();
+    selectedTab = next;
+    for (const tab of tabs) {
+      show("page-" + tab, tab === next);
+      byId("tab-" + tab).setAttribute?.("aria-selected", String(tab === next));
+      byId("tab-" + tab).setAttribute?.("tabindex", tab === next ? "0" : "-1");
+    }
+  }
+  for (const [index, tab] of tabs.entries()) {
+    const button = byId("tab-" + tab);
+    button.addEventListener("click", () => selectTab(tab));
+    button.addEventListener("keydown", (event) => {
+      const offset = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+      if (!offset) return;
+      event.preventDefault();
+      const next = tabs[(index + offset + tabs.length) % tabs.length];
+      selectTab(next);
+      byId("tab-" + next).focus?.();
+    });
+  }
+  for (const [button, offset] of [["clock-previous", -1], ["clock-next", 1]]) {
+    byId(button).addEventListener("click", () => { clockPage = (clockPage + offset + 3) % 3; refresh(); });
+  }
+  const erase = byId("erase-record");
+  erase.addEventListener("pointerdown", (event) => {
+    if (event.button > 0 || busy) return;
+    heldErase = { id: shownId, when: Date.now() };
+    say("erase-hint", "Mantenha pressionado por um instante para apagar.");
+    show("erase-hint", true);
+  });
+  function cancelErase() {
+    heldErase = undefined;
+    show("erase-hint", false);
+  }
+  erase.addEventListener("pointerleave", cancelErase);
+  erase.addEventListener("pointercancel", cancelErase);
+  erase.addEventListener("pointerup", () => {
+    const hold = heldErase;
+    lastPointerErase = Date.now();
+    cancelErase();
+    if (hold?.id == null || hold.id !== active() || tracking || lastPointerErase - hold.when < 1200) return;
+    return runAction(hold.id, (id, entry) => reviewPrivacy(id, entry, false, "erase"));
+  });
+  erase.addEventListener("click", (event) => {
+    if (event.detail > 0 || Date.now() - lastPointerErase < 500 || shownId == null || active() !== shownId || tracking) return;
+    return runAction(shownId, (id, entry) => reviewPrivacy(id, entry, false));
+  });
   byId("artist").addEventListener("change", () => artistFields());
   byId("toggle-correction-log").addEventListener("click", () => { correctionPage = correctionPage === null ? 0 : null; refresh(); });
   byId("newer-corrections").addEventListener("click", () => { if (correctionPage > 0) correctionPage -= 1; refresh(); });
@@ -656,8 +887,8 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   });
   byId("stage").addEventListener("change", stageFields);
   byId("enable-idle").addEventListener("change", () => show("idle-fields", byId("enable-idle").checked));
-  byId("billing-enabled").addEventListener("change", billingFields);
-  for (const id of ["document-rate", "project-budget"]) {
+  for (const id of ["billing-enabled", "budget-enabled"]) byId(id).addEventListener("change", billingFields);
+  for (const id of ["document-rate", "project-budget", "budget-rate", "budget-price"]) {
     const input = byId(id);
     input.addEventListener("blur", () => {
       try {

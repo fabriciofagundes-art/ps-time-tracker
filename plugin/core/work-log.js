@@ -168,7 +168,7 @@ function createWorkLog({ newId = durableId, documentId = newId(), profiles, stor
       }
       stages.splice(index, 1);
     },
-    addManualTime(artistId, stageId, elapsedMs, reason) {
+    addManualTime(artistId, stageId, elapsedMs, reason = "Inclusão manual") {
       if (pending) throw new Error("Encerre a sessão antes de incluir horas.");
       if (!artistIds.has(artistId)) throw new Error("Escolha um artista deste documento.");
       stageIndex(stageId);

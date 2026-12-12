@@ -4,6 +4,7 @@ const uxp = require("uxp");
 const { observePrivacyCloses } = require("./host/close-privacy.js");
 const { createWorkLogXmp } = require("./storage/work-log-xmp.js");
 const { reviewAfterNativeClose, cancelPrivacyChoice } = require("./privacy-dialog.js");
+const { readPsdWorkLog } = require("./storage/import-psd.js");
 
 const instance = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
 
@@ -37,6 +38,10 @@ function ensurePanel() {
     const { mountPanel } = require("./panel.js");
     panel = mountPanel({
       photoshop, xmp: uxp.xmp, cache: window.localStorage,
+      async chooseImport() {
+        const file = await uxp.storage.localFileSystem.getFileForOpening({ types: ["psd"] });
+        return file ? readPsdWorkLog(file, uxp) : null;
+      },
       closePrivacy: {
         mark: (id) => privacyObserver?.mark(id),
         cleared: (id) => privacyObserver?.cleared(id),

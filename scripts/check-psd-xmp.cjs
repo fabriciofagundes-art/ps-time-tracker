@@ -33,15 +33,34 @@ function xmpResource(bytes) {
   throw new Error("The PSD contains no XMP resource.");
 }
 
-function checkDisk(runId, variant) {
+function fixtureXmp(runId, suffix) {
   if (!/^run-[0-9a-f]{32}$/.test(runId ?? "")) throw new Error("Invalid fixture run ID.");
-  if (variant !== undefined && variant !== "--delivery") throw new Error("Expected an optional --delivery selector.");
-  const suffix = variant === "--delivery" ? "-delivery.psd" : "-a.psd";
   const file = path.resolve(__dirname, "../sandbox", runId, "fixtures", runId + suffix);
   if (path.relative(file, fs.realpathSync(file)) !== "") throw new Error("The fixture path is redirected.");
   const status = fs.lstatSync(file);
   if (!status.isFile() || status.size > 1024 * 1024) throw new Error("Expected a small regular fixture file.");
-  const xmp = xmpResource(fs.readFileSync(file));
+  return xmpResource(fs.readFileSync(file));
+}
+
+function checkDisk(runId, variant) {
+  if (variant === "--import") {
+    function workLog(suffix) {
+      const match = /<pstt-test:workLog>(.*?)<\/pstt-test:workLog>/s.exec(fixtureXmp(runId, suffix));
+      if (!match) throw new Error("Missing synthetic work log in a saved fixture.");
+      return JSON.parse(match[1].replaceAll("&quot;", '"').replaceAll("&apos;", "'")
+        .replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&"));
+    }
+    const source = workLog("-a.psd");
+    const destination = workLog("-b.psd");
+    const timeAndAttribution = ["artists", "stages", "sessions"].every((key) =>
+      JSON.stringify(source[key]) === JSON.stringify(destination[key]));
+    const distinctIds = source.documentId !== destination.documentId;
+    const budgetExcluded = source.projectBudget?.enabled === true && destination.projectBudget === undefined;
+    const pass = timeAndAttribution && distinctIds && budgetExcluded && source.sessions.length > 0;
+    return { result: pass ? "PASS" : "FAIL", timeAndAttribution, distinctIds, budgetExcluded };
+  }
+  if (variant !== undefined && variant !== "--delivery") throw new Error("Expected --delivery or --import.");
+  const xmp = fixtureXmp(runId, variant === "--delivery" ? "-delivery.psd" : "-a.psd");
   const unrelated = xmp.includes("Synthetic label for PS Time Tracker");
   const probeAbsent = !xmp.includes("https://pstimetracker.org/ns/test/1.0/");
   return { result: unrelated && probeAbsent ? "PASS" : "FAIL", unrelated, probeAbsent };

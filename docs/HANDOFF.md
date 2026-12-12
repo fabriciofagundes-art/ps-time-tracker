@@ -254,3 +254,18 @@ The owner chose positive-only manual entry. **Incluir horas** keeps the artist, 
 | Native panel, synthetic PSD save/reopen and reload | The test runner is prepared. The authorized test session needs to be empty before running the fixture or loading v0.8.1. | BLOCKED by the occupied session |
 
 The next product milestone is Save As history handling.
+
+## v0.8.2 Tracker and Budget redesign — 2026-12-12
+
+The owner provided eight Illustrator mockups and a Miro flow. The panel distinguishes a PSD without a record, a recorded PSD, manual time entry and a running or paused session. The Timer dial shows session, stage or total duration. Budget shows the project estimate with the existing exact-cent arithmetic. History and Pomodoro remain empty. The type stack starts with Adobe Clean and falls back to Segoe UI. Manual entry accepts hours and minutes, with the earlier seconds format still supported. A fixed origin label preserves compatibility with older schema-v4 readers and older saved reasons remain available.
+
+| Scenario | Observed | Result |
+| --- | --- | --- |
+| Local suite | 75 tests passed, including positive manual time, legacy adjustments, PSD input bounds, and mocked cross-document import. | PASS |
+| Photoshop 27.11.2 and UXP 9.4.1, panel | The harness navigated all three time views and both empty tabs, changed tabs while tracking, exercised pause and resume, observed inactivity pause, saved and restored exact milliseconds, edited the project budget, and resumed an existing stage after recovery. | PASS |
+| Photoshop 27.11.2 and UXP 9.4.1, persistence and privacy | Added 15 minutes with no reason field, reopened with the updated total and audit record, reused presets, created a layered delivery copy, then erased another generated fixture while preserving unrelated XMP. Independent disk check passed. | PASS |
+| Photoshop 27.11.2 and UXP 9.4.1, import | Used the real picker to import saved time from generated A into blank generated B. The disk verifier found matching time and attribution, distinct document IDs and the budget only in A. The host returned to zero documents. | PASS on retry |
+| Test recovery | One debugger run timed out during the corrections fixture. A fresh isolated run completed. The initial PSD import used TextDecoder, which is unavailable in UXP. Switching to Blob.text() passed the native import. | RECOVERED |
+| Development panel | The Adobe CLI validated and loaded v0.8.2. The debugger received plugin-load and panel-show markers with zero open documents. | PASS |
+
+PSD import supports saved sources up to 128 MiB. The tab contents, timing behavior and budget values were checked on the Windows host. Further visual review can compare docked, narrow and floating layouts to the source mockups.
