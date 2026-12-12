@@ -163,27 +163,26 @@ input[type="checkbox"] {
 .stack .wide-label { position: relative; pointer-events: none; }
 
 /* Text widgets keep native editing but no longer own the decorative frame. */
- .text-field-shell { position: relative; display: flex; align-items: center; width: 100%; height: 26px; box-sizing: border-box; border: 0; border-radius: 0; padding: 2px 4px; background-color: #535353; }
-.field-frame { position: absolute; top: 0; left: 0; right: 0; height: 26px; display: flex; pointer-events: none; }
-.field-frame img { height: 26px; pointer-events: none; }
-.field-frame .frame-left, .field-frame .frame-right { width: 5px; flex: 0 0 5px; }
-.field-frame .frame-middle { width: 1px; flex: 1 1 0%; min-width: 0; }
-.field-frame.frame-focused, .field-frame.frame-invalid { display: none; }
-.text-field-shell.focused .frame-normal, .text-field-shell.invalid .frame-normal { display: none; }
-.text-field-shell.focused .frame-focused { display: flex; }
-.text-field-shell.invalid .frame-focused { display: none; }
-.text-field-shell.invalid .frame-invalid { display: flex; }
-.text-field-shell input, .text-field-shell select { appearance: none; position: relative; display: block; flex: 1 1 0%; min-width: 0; width: 100%; height: 22px; min-height: 22px; margin: 0; padding: 0 2px; border: 0; border-radius: 0; background-color: #535353; color: #ffffff; opacity: 1; font-weight: 400; box-shadow: none; }
-.text-field-shell select { padding-right: 22px; }
-.select-chevron { position: absolute; right: 6px; top: 6px; width: 18px; height: 14px; background-color: #535353; display: flex; align-items: center; justify-content: center; pointer-events: none; }
-.select-shell .picker-placeholder { left: 6px; top: 2px; right: 26px; }
-.text-field-shell input:focus, .text-field-shell select:focus { appearance: none; background-color: #535353; color: #ffffff; outline: none; }
+/* A single flat frame made of opaque 1px rectangles. No raster stretching or
+   rounded CSS border is involved; the editable surface stays inside the frame. */
+.text-field-shell { position: relative; display: flex; width: 100%; height: 26px; box-sizing: border-box; padding: 1px; border: 0; border-radius: 0; background-color: #535353; }
+.field-edge { position: absolute; background-color: #838383; pointer-events: none; }
+.edge-top { left: 0; right: 0; top: 0; height: 1px; }
+.edge-bottom { left: 0; right: 0; bottom: 0; height: 1px; }
+.edge-left { left: 0; top: 1px; bottom: 1px; width: 1px; }
+.edge-right { right: 0; top: 1px; bottom: 1px; width: 1px; }
+.text-field-shell.focused .field-edge { background-color: #8fbdff; }
+.text-field-shell.invalid .field-edge { background-color: #ff8190; }
+.text-field-shell input { appearance: none; display: block; width: 100%; height: 24px; min-height: 24px; margin: 0; padding: 0 4px; border: 0; border-radius: 0; background-color: #535353; color: #ffffff; opacity: 1; font-weight: 400; box-shadow: none; }
+.text-field-shell input:focus { appearance: none; background-color: #535353; color: #ffffff; outline: none; }
 .text-field-shell input::placeholder { color: #ffffff; opacity: 1; }
 .text-field-shell input:disabled { opacity: 0.34; }
 .field-error { display: none; margin: 4px 0 0; font-size: 11px; line-height: 14px; color: #ffb2bb; font-weight: 400; }
-/* A little tracking improves legibility at the existing small font sizes.
-   Do not apply to the clock digits or change the type hierarchy. */
+/* Keep the native dropdown surface and chevron; adding a second frame
+   causes a visible double outline in Photoshop. */
+select { color: #ffffff; }
+select[aria-invalid="true"] { border-color: #ff8190; }
 .toggle, .picker-placeholder, .field-error, #privacy-warning, #session-info-label,
 #budget-legend, .tracker-tooltip { letter-spacing: 0.25px; }
-.text-field-shell input, .text-field-shell select, #doc-subtitle, #panel-tabs .tab-label { letter-spacing: 0.15px; }
+.text-field-shell input, select, #doc-subtitle, #panel-tabs .tab-label { letter-spacing: 0.15px; }
 .toggle { min-height: 17px; height: auto; }

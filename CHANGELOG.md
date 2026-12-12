@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — field rendering regression fix
+
+- Remove the stretched PNG field frames that rendered incompletely in UXP. Use four flat, solid, one-pixel edges for editable fields and restore single native select outlines and arrows.
+- Retain the previous typography spacing, white editable text, validation and focus states.
+
 ## Unreleased — field edge and type refinement
 
 - Replace native/CSS field borders with shared antialiased frame strips; the rounded corners stay fixed at every panel width. Preserve native text editing, select choices and validation.

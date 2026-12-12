@@ -73,8 +73,9 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   }
   const focusedFields = new Set();
   function updateFieldFrame(field) {
-    const picker = ["artist", "stage", "mode"].includes(field);
-    byId(field + "-shell").setAttribute?.("class", "text-field-shell" + (picker ? " select-shell" : "") +
+    // Native select controls already draw their own border; no shell.
+    if (["artist", "stage", "mode"].includes(field)) return;
+    byId(field + "-shell").setAttribute?.("class", "text-field-shell" +
       (focusedFields.has(field) ? " focused" : "") + (invalidFields.has(field) ? " invalid" : ""));
   }
   function clearFieldError(field) {
