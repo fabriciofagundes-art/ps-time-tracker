@@ -122,6 +122,13 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     if (element.getAttribute?.("aria-disabled") === String(disabled)) return;
     element.setAttribute?.("aria-disabled", String(disabled));
     element.setAttribute?.("tabindex", disabled ? "-1" : "0");
+    if (id === "stop") {
+      const outline = byId("stop-outline");
+      const glyph = byId("stop-glyph");
+      outline?.setAttribute?.("fill", disabled ? "none" : "#1473e6");
+      outline?.setAttribute?.("stroke", disabled ? "#b3b3b3" : "#1473e6");
+      glyph?.setAttribute?.("stroke", disabled ? "#b3b3b3" : "#ffffff");
+    }
   }
   const money = (cents) => decimalAmount(cents).replace(/\B(?=(\d{3})+,)/g, ".");
   const amount = (value) => parseAmount(/^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(value.trim())

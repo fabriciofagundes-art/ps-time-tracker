@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — UI finishing pass
+
+- Paint the budget cost bar beneath the red over-budget hatch.
+- Draw the three tracker transport buttons as precise SVG capsules and glyphs, including the disabled outline state.
+- Break the tab baseline beneath the active tab while retaining the line elsewhere.
+
 ## Unreleased — UI branch rendering follow-up
 
 - Replace CSS-border Check and Play glyphs with explicit SVG shapes; retain disabled styling and keyboard behavior.

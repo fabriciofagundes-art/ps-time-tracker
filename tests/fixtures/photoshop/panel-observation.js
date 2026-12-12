@@ -159,6 +159,8 @@ function makePanelObservation(lifecycle) {
     check(el("budget-status").textContent.startsWith("Dentro do orçamento"), "Expected a budget status.");
     check(el("clock-label").textContent === "Esta sessão" && el("stop").getAttribute("aria-disabled") === "true",
       "Expected session view with recording controls.");
+    check(el("stop-outline").getAttribute("fill") === "none" && el("stop-glyph").getAttribute("stroke") === "#b3b3b3",
+      "Expected disabled vector transport styling.");
     const running = await layout(["panel-tabs", "doc-title", "clock-ring", "pause", "stop", "session-info"]);
     check(el("clock-ring").firstChild?.getAttribute("fill") === "none", "The clock did not produce a transparent vector.");
     await click("clock-next", () => el("clock-label").textContent === "Layout");
@@ -167,11 +169,13 @@ function makePanelObservation(lifecycle) {
     await click("tab-pomodoro", () => visible("page-pomodoro") && !visible("page-history"));
     await click("tab-budget", () => visible("page-budget") && visible("budget-chart"));
     const budgetLayout = await layout(["budget-rate", "budget-price", "budget-chart", "budget-legend"]);
-    check(el("chart-plot").children.length === 6 && el("chart-plot").firstChild?.getAttribute("fill") === "none", "The budget did not produce the expected transparent vector marks.");
+    check(el("chart-plot").children.length === 6 && el("chart-plot").children[2]?.getAttribute("stroke") === "#ff0000", "The budget did not produce the expected transparent vector marks.");
     el("budget-rate").dispatchEvent(new Event("blur"));
     await click("tab-tracker", () => visible("page-tracker"));
     await wait(120);
     await click("pause", () => visible("resume"));
+    check(el("stop-outline").getAttribute("fill") === "#1473e6" && el("stop-glyph").getAttribute("stroke") === "#ffffff",
+      "Expected enabled vector transport styling.");
     await click("resume", () => visible("pause"));
     await finishSession();
     check(!visible("panel-tabs"), "Summary must not display the recording tabs.");

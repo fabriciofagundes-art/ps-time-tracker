@@ -64,10 +64,10 @@ test("budget retains transparent marks and updates only changed geometry", () =>
   assert.ok(costY > budgetY);
   const nodes = [...plot.children];
   assert.equal(nodes.length, 6);
-  assert.equal(nodes[0].attributes.fill, "none");
-  assert.equal(nodes[0].attributes.stroke, "#ff0000");
-  assert.equal(nodes[1].attributes.fill, "#458dd9");
-  assert.equal(nodes[2].attributes.fill, "#ffbb4d");
+  assert.equal(nodes[0].attributes.fill, "#458dd9");
+  assert.equal(nodes[1].attributes.fill, "#ffbb4d");
+  assert.equal(nodes[2].attributes.fill, "none");
+  assert.equal(nodes[2].attributes.stroke, "#ff0000");
   const count = plot.mutations;
   drawBudget(plot, 350000, 176795n);
   assert.equal(plot.mutations, count);
@@ -75,5 +75,18 @@ test("budget retains transparent marks and updates only changed geometry", () =>
   assert.ok(next.costY < costY);
   assert.equal(plot.children.length, nodes.length);
   plot.children.forEach((node, i) => assert.equal(node, nodes[i]));
-  assert.equal(nodes[2].attributes.y, String(next.costY));
+  assert.equal(nodes[1].attributes.y, String(next.costY));
+});
+
+test("over-budget cost is painted before the red hatch and all marks stay mounted", () => {
+  const plot = fakePlot();
+  drawBudget(plot, 10000, 5000n);
+  const nodes = [...plot.children];
+  const { budgetY, costY } = drawBudget(plot, 10000, 15000n);
+  assert.ok(costY < budgetY);
+  const yellow = plot.children.findIndex(n => n.attributes.fill === "#ffbb4d");
+  const hatch = plot.children.findIndex(n => n.attributes.stroke === "#ff0000");
+  assert.ok(yellow >= 0 && hatch > yellow);
+  assert.equal(plot.children[yellow].attributes.y, String(costY));
+  plot.children.forEach((node, i) => assert.equal(node, nodes[i]));
 });

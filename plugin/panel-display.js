@@ -113,9 +113,10 @@ function drawBudget(plot, budget, cost) {
     lines.push("M " + (x + start) + " " + start + " L " + (x + end) + " " + end);
   }
   updatePlot(plot, [
-    path(lines.join(" "), "#ff0000", 2),
     rect(85, budgetY, 45, bottom - budgetY, "#458dd9"),
     rect(142, costY, 45, bottom - costY, "#ffbb4d"),
+    // SVG paints in document order: the excess-cost hatch overlays the bars.
+    path(lines.join(" "), "#ff0000", 2),
     rect(40, bottom - 1, 222, 2, "#424242"),
     rect(0, budgetY, 130, 1, "#fff"),
     rect(142, costY, 162, 1, "#fff")
