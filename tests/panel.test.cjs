@@ -185,7 +185,8 @@ test("the summary adds time and imports it into an empty PSD without older panel
     assert.equal(extended.corrections[0].stageId, "original-stage");
     assert.equal(controls.has("correction-reason"), false);
     assert.equal(element("clock-seconds").textContent, "01");
-    assert.equal(element("clock-seconds").title, "00:15:01,000");
+    assert.equal(element("clock-view")["aria-label"], "Tempo de trabalho 00:15:01,000");
+    assert.equal(element("clock-seconds").title, undefined);
     assert.equal(element("panel-tabs").style.display, "none");
     app.activeDocument = c;
     panel.refresh();

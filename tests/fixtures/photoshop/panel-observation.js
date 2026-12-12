@@ -159,7 +159,7 @@ function makePanelObservation(lifecycle) {
     check(el("budget-status").textContent.startsWith("Dentro do orçamento"), "Expected a budget status.");
     check(el("clock-label").textContent === "Esta sessão" && el("stop").getAttribute("aria-disabled") === "true",
       "Expected session view with recording controls.");
-    check(el("stop-outline").getAttribute("fill") === "none" && el("stop-glyph").getAttribute("stroke") === "#b3b3b3",
+    check(!visible("stop-enabled") && visible("stop-disabled"),
       "Expected disabled vector transport styling.");
     const running = await layout(["panel-tabs", "doc-title", "clock-ring", "pause", "stop", "session-info"]);
     check(el("clock-ring").firstChild?.getAttribute("fill") === "none", "The clock did not produce a transparent vector.");
@@ -174,7 +174,7 @@ function makePanelObservation(lifecycle) {
     await click("tab-tracker", () => visible("page-tracker"));
     await wait(120);
     await click("pause", () => visible("resume"));
-    check(el("stop-outline").getAttribute("fill") === "#1473e6" && el("stop-glyph").getAttribute("stroke") === "#ffffff",
+    check(visible("stop-enabled") && !visible("stop-disabled"),
       "Expected enabled vector transport styling.");
     await click("resume", () => visible("pause"));
     await finishSession();
@@ -366,6 +366,11 @@ function makePanelObservation(lifecycle) {
     button.dispatchEvent(new Event("pointerdown"));
     button.dispatchEvent(new Event("pointerup"));
     check((await host(id).privacyStatus()).present, "A quick click erased tracker data.");
+    button.dispatchEvent(new Event("pointerdown"));
+    await wait(500);
+    check(parseFloat(el("erase-fill").style.width) > 0 && parseFloat(el("erase-fill").style.width) < 100, "Hold progress did not advance.");
+    button.dispatchEvent(new Event("pointercancel"));
+    check(parseFloat(el("erase-fill").style.width) === 0 && (await host(id).privacyStatus()).present, "Cancellation did not reset safely.");
     button.dispatchEvent(new Event("pointerdown"));
     await wait(1300);
     button.dispatchEvent(new Event("pointerup"));

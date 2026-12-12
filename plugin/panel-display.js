@@ -68,7 +68,8 @@ const rect = (x, y, width, height, fill) => ({
 // Newest stage begins at twelve o'clock; the arcs grow clockwise.
 // Assign colors using the original stage indices before reversing the display.
 function clockBands(stages, totals, currentStage, live) {
-  return stages.map(({ id }, index) => ({
+  return stages.map(({ id, name }, index) => ({
+    name,
     time: (totals.get(id) ?? 0n) + (id === currentStage ? live : 0n),
     color: colors[index % colors.length],
     thick: id === currentStage,
@@ -76,6 +77,30 @@ function clockBands(stages, totals, currentStage, live) {
   })).reverse();
 }
 
+const ERASE_HOLD_MS = 1200;
+function eraseProgress(elapsed) {
+  return Math.max(0, Math.min(1, elapsed / ERASE_HOLD_MS));
+}
+function ringStageAt(bands, x, y) {
+  const dx = x - 104, dy = y - 104;
+  const radius = Math.hypot(dx, dy);
+  const turn = Math.PI * 2;
+  const angle = (Math.atan2(dy, dx) + Math.PI / 2 + turn) % turn;
+  const total = bands.reduce((sum, band) => sum + band.time, 0n);
+  if (total <= 0n) return null;
+  let start = 0;
+  for (const band of bands) {
+    if (band.time <= 0n) continue;
+    const end = start + turn * Number(band.time) / Number(total);
+    if (angle >= start && angle < end) {
+      const centerRadius = band.thick ? 95 : 94.5;
+      const tolerance = (band.thick ? 7 : 2.5) + 1;
+      return Math.abs(radius - centerRadius) <= tolerance ? band.name ?? null : null;
+    }
+    start = end;
+  }
+  return null;
+}
 function drawRing(plot, bands) {
   const center = 104;
   const turn = 2 * Math.PI;
@@ -124,4 +149,4 @@ function drawBudget(plot, budget, cost) {
   return { budgetY, costY };
 }
 
-module.exports = { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget };
+module.exports = { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt };

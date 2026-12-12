@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — transport smoothing and contextual feedback
+
+- Use local supersampled PNG transport artwork at the reference dimensions.
+- Fill the destructive control from left to right during the existing 1.2-second hold; release still gates deletion.
+- Restrict tooltips to record erasure and total-time ring segments.
+
 ## Unreleased — UI finishing pass
 
 - Paint the budget cost bar beneath the red over-budget hatch.

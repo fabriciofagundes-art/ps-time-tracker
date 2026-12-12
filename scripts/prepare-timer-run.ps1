@@ -25,6 +25,7 @@ if ($Panel) {
     Copy-Item -LiteralPath (Join-Path $repo 'plugin/panel.css') -Destination $plugin
     Copy-Item -LiteralPath (Join-Path $repo 'tests/fixtures/photoshop/panel-observation.js') -Destination $plugin
     Copy-Item -LiteralPath (Join-Path $repo 'plugin/index.html') -Destination $plugin
+    Copy-Item -LiteralPath (Join-Path $repo 'plugin/assets') -Destination $plugin -Recurse
     Copy-Item -LiteralPath (Join-Path $repo 'tests/fixtures/photoshop/panel-main.js') -Destination (Join-Path $plugin 'index.js')
 }
 $manifestPath = Join-Path $plugin 'manifest.json'

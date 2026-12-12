@@ -138,3 +138,15 @@ input[type="checkbox"] {
   .dial-digits small { font-size: 18px; }
   .clock-arrow { top: 69px; width: 24px; }
 }
+
+/* Static artwork is antialiased before loading; keep interaction on the button. */
+#stop-enabled { display: none; }
+#erase-record { position: relative; }
+#erase-record:active { background-color: transparent; }
+#erase-track { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 15px; overflow: hidden; pointer-events: none; }
+#erase-fill { width: 0%; height: 100%; background-color: #b52f40; }
+#erase-label { position: relative; pointer-events: none; }
+.tracker-tooltip { display: none; position: absolute; background-color: #303030; color: #fff; border: 1px solid #838383; border-radius: 4px; padding: 5px 7px; font-size: 11px; line-height: 14px; font-weight: 400; text-align: center; pointer-events: none; }
+#erase-tooltip { bottom: 38px; left: 0; right: 0; }
+#clock-tooltip { left: 12px; right: 12px; bottom: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dial-text { pointer-events: none; }

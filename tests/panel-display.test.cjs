@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { colors, clockBands, drawRing, drawBudget } = require("../plugin/panel-display.js");
+const { colors, clockBands, drawRing, drawBudget, eraseProgress, ringStageAt } = require("../plugin/panel-display.js");
 
 function fakePlot() {
   const children = [];
@@ -89,4 +89,20 @@ test("over-budget cost is painted before the red hatch and all marks stay mounte
   assert.ok(yellow >= 0 && hatch > yellow);
   assert.equal(plot.children[yellow].attributes.y, String(costY));
   plot.children.forEach((node, i) => assert.equal(node, nodes[i]));
+});
+
+test("erase fill follows the existing 1200 ms threshold", () => {
+  assert.equal(eraseProgress(-5), 0);
+  assert.equal(eraseProgress(600), 0.5);
+  assert.ok(eraseProgress(1199) < 1);
+  assert.equal(eraseProgress(1200), 1);
+  assert.equal(eraseProgress(2000), 1);
+});
+test("total ring tooltip identifies clockwise segments and excludes center or empty space", () => {
+  const bands = [{ time: 1n, name: "New", thick: true }, { time: 3n, name: "Old", thick: false }];
+  assert.equal(ringStageAt(bands, 171, 37), "New");
+  assert.equal(ringStageAt(bands, 104, 198.5), "Old");
+  assert.equal(ringStageAt(bands, 104, 104), null);
+  assert.equal(ringStageAt(bands, 104, 0), null);
+  assert.equal(ringStageAt([], 171, 37), null);
 });

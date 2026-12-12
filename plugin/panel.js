@@ -7,7 +7,7 @@ const { openWorkLogStore, removeWorkLogRecovery } = require("./storage/work-log-
 const { parseAmount, estimateProject, decimalAmount } = require("./core/billing.js");
 const { recordedTime, parseCorrectionDuration } = require("./core/time-corrections.js");
 const { requestPrivacyChoice, cancelPrivacyChoice } = require("./privacy-dialog.js");
-const { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget } = require("./panel-display.js");
+const { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt } = require("./panel-display.js");
 
 const modes = new Map([["free", "Contínuo"], ["photoshop", "Janela ativa"], ["document", "Documento ativo"]]);
 const states = { active: "Contando tempo", "manual-paused": "Pausa manual", "auto-paused": "Pausa automática" };
@@ -86,6 +86,9 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   let drawnBudget;
   let recoveryDialog;
   let heldErase;
+  let eraseAnimation;
+  let tooltipBands = [];
+  let ringPointer;
   let lastPointerErase = 0;
   let busy = false;
   let closedNotice = "";
@@ -123,11 +126,8 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     element.setAttribute?.("aria-disabled", String(disabled));
     element.setAttribute?.("tabindex", disabled ? "-1" : "0");
     if (id === "stop") {
-      const outline = byId("stop-outline");
-      const glyph = byId("stop-glyph");
-      outline?.setAttribute?.("fill", disabled ? "none" : "#1473e6");
-      outline?.setAttribute?.("stroke", disabled ? "#b3b3b3" : "#1473e6");
-      glyph?.setAttribute?.("stroke", disabled ? "#b3b3b3" : "#ffffff");
+      show("stop-enabled", !disabled);
+      show("stop-disabled", disabled);
     }
   }
   const money = (cents) => decimalAmount(cents).replace(/\B(?=(\d{3})+,)/g, ".");
@@ -193,7 +193,6 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     say("clock-seconds", seconds);
     const exact = clock(duration, true);
     byId("clock-view").setAttribute?.("aria-label", "Tempo de trabalho " + exact);
-    byId("clock-seconds").setAttribute?.("title", exact);
     show("clock-previous", !!tracking, "flex");
     show("clock-next", !!tracking, "flex");
     if (!tracking && !hasHistory) return;
@@ -202,6 +201,8 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     if (!visibleBands.some(({ time }) => time > 0n)) {
       visibleBands.push({ time: 1n, color: stage ? visibleBands[0]?.color ?? colors[0] : "#b3b3b3", thick: !!stage });
     }
+    tooltipBands = !session && !stage ? visibleBands : [];
+    updateRingTooltip();
     const signature = visibleBands.map(({ time, color, thick }) => [visibleBands.length === 1 ? 1 : time, color, thick].join(":")).join(";");
     if (signature === drawnRing) return;
     try {
@@ -364,6 +365,8 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     const id = tracking?.id ?? activeId;
     const entry = entries.get(id);
     if (shownId !== id) {
+      cancelErase();
+      clearRingTooltip();
       shownId = id;
       formEntry = null;
       editingEntry = null;
@@ -396,6 +399,8 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     }
     const editing = !!entry && !tracking && (!hasHistory || editingEntry === entry || correctingEntry === entry);
     const summary = hasHistory && !tracking && !editing;
+    if (!summary && heldErase) cancelErase();
+    if (!tracking && !summary) clearRingTooltip();
     const correcting = editing && correctingEntry === entry;
     const layout = tracking ? "running" : summary ? "summary" : correcting ? "correction" : "home";
     byId("panel-scroll").setAttribute?.("class", layout + (byId("error").textContent ? " error" : ""));
@@ -416,7 +421,6 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     }
     const doc = id == null ? null : target(id);
     say("doc-title", doc?.name ?? "");
-    byId("doc-title").setAttribute?.("title", doc?.name ?? "");
     say("doc-subtitle", tracking ? tracking.artist.displayName || "Artista sem nome" : correcting ? "Adicionar tempo"
       : editing && hasHistory ? "Nova etapa" : summary ? "Histórico de registro encontrado"
       : editing ? "Nenhum registro encontrado" : "");
@@ -724,6 +728,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   function selectTab(next) {
     if (!tabs.includes(next)) return;
     cancelErase();
+    clearRingTooltip();
     selectedTab = next;
     for (const tab of tabs) {
       show("page-" + tab, tab === next);
@@ -747,24 +752,68 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   for (const [button, offset] of [["clock-previous", -1], ["clock-next", 1]]) {
     wirePress(byId(button), () => { clockPage = (clockPage + offset + 3) % 3; refresh(); });
   }
+  function clearRingTooltip() {
+    ringPointer = undefined;
+    tooltipBands = [];
+    show("clock-tooltip", false);
+  }
+  function updateRingTooltip() {
+    const name = ringPointer && selectedTab === "tracker"
+      ? ringStageAt(tooltipBands, ringPointer.x, ringPointer.y) : null;
+    if (name) say("clock-tooltip", name);
+    show("clock-tooltip", !!name);
+  }
+  const ring = byId("clock-ring");
+  function pointRing(event) {
+    const box = ring.getBoundingClientRect?.();
+    if (!box?.width || !box.height || !Number.isFinite(event.clientX) || !Number.isFinite(event.clientY)) return;
+    ringPointer = { x: (event.clientX - box.left) * 208 / box.width, y: (event.clientY - box.top) * 208 / box.height };
+    updateRingTooltip();
+  }
+  ring.addEventListener("pointermove", pointRing);
+  ring.addEventListener("mousemove", pointRing);
+  function leaveRing() { ringPointer = undefined; show("clock-tooltip", false); }
+  ring.addEventListener("pointerleave", leaveRing);
+  ring.addEventListener("mouseleave", leaveRing);
   const erase = byId("erase-record");
+  function updateErase() {
+    if (!heldErase || busy || disposed || tracking || heldErase.id !== active()) { cancelErase(); return; }
+    const progress = eraseProgress(Date.now() - heldErase.when);
+    byId("erase-fill").style.width = (progress * 100).toFixed(2) + "%";
+    if (progress === 1) {
+      clearInterval(eraseAnimation);
+      eraseAnimation = undefined;
+    }
+  }
+  erase.addEventListener("pointerenter", () => show("erase-tooltip", true));
+  erase.addEventListener("mouseenter", () => show("erase-tooltip", true));
+  erase.addEventListener("focus", () => show("erase-tooltip", true));
   erase.addEventListener("pointerdown", (event) => {
-    if (event.button > 0 || busy) return;
+    if (event.button > 0 || busy || disposed || shownId == null || shownId !== active() || tracking) return;
+    cancelErase();
     heldErase = { id: shownId, when: Date.now() };
-    say("erase-hint", "Mantenha pressionado por um instante para apagar.");
+    say("erase-hint", "Mantenha pressionado por 1,2 segundo e solte para apagar.");
     show("erase-hint", true);
+    updateErase();
+    eraseAnimation = setInterval(updateErase, 25);
   });
   function cancelErase() {
+    if (eraseAnimation !== undefined) clearInterval(eraseAnimation);
+    eraseAnimation = undefined;
     heldErase = undefined;
+    byId("erase-fill").style.width = "0%";
     show("erase-hint", false);
+    show("erase-tooltip", false);
   }
   erase.addEventListener("pointerleave", cancelErase);
+  erase.addEventListener("mouseleave", cancelErase);
   erase.addEventListener("pointercancel", cancelErase);
+  erase.addEventListener("blur", cancelErase);
   erase.addEventListener("pointerup", () => {
     const hold = heldErase;
     lastPointerErase = Date.now();
     cancelErase();
-    if (hold?.id == null || hold.id !== active() || tracking || lastPointerErase - hold.when < 1200) return;
+    if (hold?.id == null || hold.id !== active() || tracking || lastPointerErase - hold.when < ERASE_HOLD_MS) return;
     return runAction(hold.id, (id, entry) => reviewPrivacy(id, entry, "erase"));
   });
   wirePress(erase, (event) => {
@@ -814,6 +863,8 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   return { refresh, reviewReopened: (id) => runAction(id, reviewPrivacy), async dispose() {
     disposed = true;
     clearInterval(interval);
+    cancelErase();
+    clearRingTooltip();
     cancelPrivacyChoice();
     recoveryDialog?.close("cancel");
     await actionDone;
