@@ -1,14 +1,12 @@
 let currentDialog;
 
-async function requestPrivacyChoice({ closed = false, name = "", offerErase = true, offerClose = true, offerCopy = false } = {}) {
+async function requestPrivacyChoice({ closed = false, name = "", offerErase = true } = {}) {
   if (currentDialog) return "cancel";
   const dialog = document.getElementById("privacy-dialog");
   const message = dialog.querySelector("#privacy-message");
   const details = dialog.querySelector("#privacy-details");
   const buttons = [
     ["privacy-erase", "erase", !closed && offerErase],
-    ["privacy-copy", "copy", !closed && offerCopy],
-    ["privacy-keep", "keep", !closed && offerClose],
     ["privacy-reopen", "reopen", closed],
     ["privacy-cancel", "cancel", true]
   ];
@@ -18,9 +16,8 @@ async function requestPrivacyChoice({ closed = false, name = "", offerErase = tr
   details.textContent = closed
     ? "Antes de compartilhar o arquivo, reabra o PSD para remover o histórico do tracker."
     : offerErase
-      ? "Apague os dados do tracker deste PSD." + (offerCopy ? " Para preservar o histórico, crie uma cópia de entrega." : "")
-        + " Salve o documento escolhido para gravar a limpeza."
-      : "O documento pode ser fechado com as opções de salvamento do Photoshop.";
+      ? "Apague os dados do tracker deste PSD e salve o arquivo para gravar a limpeza."
+      : "Este documento não contém dados do tracker.";
   const cleanup = buttons.map(([id, value, visible]) => {
     const button = dialog.querySelector("#" + id);
     button.style.display = visible ? "inline-block" : "none";

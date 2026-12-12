@@ -269,3 +269,17 @@ The owner provided eight Illustrator mockups and a Miro flow. The panel distingu
 | Development panel | The Adobe CLI validated and loaded v0.8.2. The debugger received plugin-load and panel-show markers with zero open documents. | PASS |
 
 PSD import supports saved sources up to 128 MiB. The tab contents, timing behavior and budget values were checked on the Windows host. Further visual review can compare docked, narrow and floating layouts to the source mockups.
+
+## v0.8.3 reference layout — 2026-12-12
+
+The owner requested that the panel use only the controls in the Miro flow and follow the eight supplied PNGs. The normal screens no longer show settings, presets, the correction browser, retry, privacy shortcuts, opt-out or a budget apply button. The tabs appear during a session, with History and Pomodoro empty. The exact total remains in the work log and appears in the accessibility label. Seconds on the dial match the reference. Budget values save to the open PSD's work log on field exit or change of the switch. Native close privacy and exceptional recovery still protect data.
+
+| Scenario | Observed | Result |
+| --- | --- | --- |
+| Local suite | 75 tests passed. The normal panel control list is checked against the Miro flow. | PASS |
+| Photoshop 27.11.2 and UXP 9.4.1, reference layout | At a 342 × 622 content area, measured fields, buttons, dial, tabs, chart and primary anchors in the five screen types. The automated check allows 2 px. Native window chrome, text antialiasing and other hosts are outside this measurement. | PASS |
+| Photoshop 27.11.2 and UXP 9.4.1, destructive control | A short click left fixture metadata intact. Pressing and holding removed the tracker namespace, kept the unrelated XMP label and passed the on-disk inspection after saving. | PASS |
+| Photoshop 27.11.2 and UXP 9.4.1, manual time | Added 15 minutes, compared the recomputed cost and confirmed the stored audit entry after reopening. | PASS |
+| Photoshop 27.11.2 and UXP 9.4.1, recovery | Continued the previous stage, changed the budget through field blur, restored two sessions from the recovery choice, and reopened the same saved baseline after discarding a later unsaved session. | PASS |
+
+Initial native measurements showed that the UXP header placed title and subtitle on the same row. An explicit column and removal of unintended vertical overflow made the measured layout pass.

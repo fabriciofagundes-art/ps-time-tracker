@@ -12,7 +12,7 @@ A free, open-source, local-first time tracking plugin for Adobe Photoshop, desig
 - Optional inactivity detection and configurable tracking modes for research outside Photoshop or focused document work.
 - Optional project hourly rate, budget and estimated labor cost.
 - Global stage breakdown (donut chart), individual and comparative artist reports (bar charts), and export.
-- Manual time additions, reusable stage presets, PSD time import and privacy-aware sharing.
+- Manual time additions, PSD time import and privacy-aware sharing.
 
 No mandatory account, subscription, telemetry or external server is planned.
 

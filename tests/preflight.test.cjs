@@ -14,14 +14,20 @@ test("the development panel requests file selection without full filesystem or n
   assert.deepEqual(manifest.requiredPermissions, { localFileSystem: "request" });
   const html = fs.readFileSync(path.join(plugin, manifest.main), "utf8");
   assert.match(html, /src="index\.js"/);
-  assert.match(html, /id="probe"/);
-  assert.match(html, /id="status"/);
+  const controls = html.slice(0, html.indexOf("<dialog"));
+  assert.deepEqual([...controls.matchAll(/<button[^>]*\bid="([^"]+)"/g)].map(([, id]) => id), [
+    "tab-tracker", "tab-history", "tab-budget", "tab-pomodoro",
+    "start", "import-record", "apply-correction", "cancel-correction",
+    "clock-previous", "clock-next", "pause", "resume", "stop",
+    "continue-stage", "new-stage", "adjust-time", "erase-record"
+  ]);
+  assert.doesNotMatch(controls, /<sp-button|id="apply-billing"|id="remember"/);
+  assert.match(html, /id="page-history"[^>]*><\/div>/);
+  assert.match(html, /id="page-pomodoro"[^>]*><\/div>/);
 });
 
 test("the probe reports the host and count without reading document identities", () => {
   let entrypoints;
-  let probe;
-  const status = {};
   const log = [];
   const documents = new Proxy({ length: 0 }, {
     get(target, property) {
@@ -48,27 +54,17 @@ test("the probe reports the host and count without reading document identities",
     },
     console: { log: (line) => log.push(line) },
     window: { localStorage: {} },
-    document: {
-      getElementById(id) {
-        if (id === "status") return status;
-        assert.equal(id, "probe");
-        return { addEventListener: (event, callback) => {
-          assert.equal(event, "click");
-          probe = callback;
-        } };
-      }
-    }
+    document: {}
   }, { filename: "plugin/index.js" });
 
   entrypoints.plugin.create();
   entrypoints.panels[manifest.entrypoints[0].id].show();
-  probe();
   const prefix = "[PS Time Tracker] ";
   const evidence = log.map((line) => {
     assert.ok(line.startsWith(prefix));
     return JSON.parse(line.slice(prefix.length));
   });
-  assert.deepEqual(evidence.map((item) => item.stage), ["plugin-load", "panel-show", "manual-probe"]);
+  assert.deepEqual(evidence.map((item) => item.stage), ["plugin-load", "panel-show"]);
   for (const { stage, instance, ...details } of evidence) {
     assert.ok(instance);
     assert.equal(instance, evidence[0].instance);
@@ -76,5 +72,4 @@ test("the probe reports the host and count without reading document identities",
       photoshop: "27.11.2", uxp: "9.4.1", openDocuments: 0, xmpAvailable: true
     });
   }
-  assert.equal(log.at(-1), status.textContent);
 });

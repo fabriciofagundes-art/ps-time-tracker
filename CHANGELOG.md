@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — v0.8.3 reference fidelity
+
+- Matched the reference controls, typography, layout and palette. Homes and manual entry use their own untabbed layouts, and recording uses the four tabs.
+- Removed the separate settings, presets, correction browser, retry and privacy shortcuts from the panel. The financial monitor applies values on field exit and the record is erased by a deliberate hold.
+- Added a Photoshop layout scenario that compares the rendered boxes at 342 px with the reference dimensions after excluding the Photoshop title area.
+
 ## Unreleased — v0.8.2 panel redesign
 
 - Reorganized setup, recorded-document summary and timer controls around the owner's Illustrator and Miro references. Added a session/stage/total time dial and a Budget comparison tab.

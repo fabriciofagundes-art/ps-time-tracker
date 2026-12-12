@@ -1,4 +1,4 @@
-const { entrypoints, host, versions } = require("uxp");
+const { entrypoints } = require("uxp");
 const { app, core } = require("photoshop");
 const { showResizeGripper } = require("./panel.js");
 const { makeLifecycleProbe } = require("./lifecycle.js");
@@ -24,7 +24,4 @@ entrypoints.setup({
   panels: { hostTest: { async show() {
     emit({ phase: "panel-shown", gripperRequested: await showResizeGripper(core, "hostTest") });
   } } }
-});
-document.getElementById("probe").addEventListener("click", () => {
-  document.getElementById("status").textContent = "Photoshop " + host.version + " · UXP " + versions.uxp;
 });

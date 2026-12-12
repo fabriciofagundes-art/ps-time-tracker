@@ -25,6 +25,7 @@ The Windows Photoshop 27.11.2 host passed the environment, XMP, timer, attributi
 | v0.8 | Manual corrections with an audit history and adjusted project cost. Stage presets and Save As handling are the next parts of this milestone. |
 | v0.8.1 | Positive-only manual time entry and a local library of stage presets. |
 | v0.8.2 | Redesign the Tracker and Budget flows from the owner's mockups. Add PSD time import, remove the reason input and reserve empty History and Pomodoro tabs. Save As history handling follows. |
+| v0.8.3 | Align panel colors, type, spacing and controls to the reference PNGs and Miro flow. Keep the main screens free of legacy commands. |
 | v0.9 | Consolidated donut chart, artist bar charts, filters and exports |
 | v1.0 | Integration tests, documentation and first stable public release |
 

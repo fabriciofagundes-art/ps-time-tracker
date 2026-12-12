@@ -48,9 +48,9 @@ The dial derives session, stage and document time from the existing tracker and 
 
 The import adapter uses the read-only file entry returned by UXP's picker. That API reads the full file, so the adapter checks the file size against a 128 MiB limit before reading. The parser extracts only the XMP image resource and discards the buffer. The work-log validator handles the resulting metadata before it reaches the panel. An empty destination gets the imported time, artists and stages under its own identity. Financial settings, legacy rate snapshots and free-text reasons are excluded. The usual storage checkpoint and Photoshop save apply to the destination.
 
-## Stage presets
+## Legacy stage presets
 
-The preset library lives in plugin-local storage under its own versioned key. A named preset contains only ordered stage names and validated tracking policies from the source PSD's active stages. Application matches existing stage names case-insensitively by occurrence, including archived stages, then appends missing entries with new IDs. Existing stages, policies and histories are preserved. Applying the same preset again is idempotent. The destination work log stores the new stage records through the existing checkpoint path.
+Older builds stored stage names and tracking policies in a separate local library. The v0.8.3 interface does not open that library. Previously applied stages remain ordinary work-log entries.
 
 ## Project budget and estimated cost
 
@@ -74,7 +74,7 @@ UXP localStorage is best-effort storage and may be cleared or reach a quota. A f
 
 ## Interactive panel
 
-The Portuguese development panel mounts on first show and polls the active Photoshop document while loaded. It performs a read-only check for existing history when a document becomes active. Selecting **Agora não** opts out for that open document. Starting a session pins the host document, artist, stage and policy. Switching tabs keeps the running controls attributed to their original document. A user can change the default mode locally and optionally remember one artist on the machine. The stage policy can be changed before starting a session.
+The Portuguese development panel mounts on first show and polls the active Photoshop document while loaded. It performs a read-only check for existing history when a document becomes active. Opening setup alone does not write metadata. Starting a session pins the host document, artist, stage and policy. Switching tabs preserves that attribution. The financial monitor writes through the current work log when a value is committed. A pending local recovery opens its choice dialog when the user attempts an action that would edit the affected record.
 
 Stopping takes a final checkpoint. A separate queued read confirms a normal Photoshop save against the exact expected metadata. Recovery choices show the session counts in both copies. The guarded demo uses the same markup, stylesheet and panel controller with a test-only XMP namespace and fixture identity checks. Development-load tests and an ordinary Photoshop cold start are separate checks. [Adobe UXP panel entrypoints](https://developer.adobe.com/uxp/guides/explanation/concepts/entrypoints/) · [Adobe UXP native control notes](https://developer.adobe.com/photoshop/uxp/2022/uxp-api/known-issues)
 

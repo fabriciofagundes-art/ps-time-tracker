@@ -25,9 +25,6 @@ async function readLogs(version, runId, command) {
     "--panel-copy": "panelCopy",
     "--panel-correct-time": "panelCorrectTime",
     "--panel-verify-corrections": "panelVerifyCorrections",
-    "--panel-save-preset": "panelSavePreset",
-    "--panel-apply-preset": "panelApplyPreset",
-    "--panel-verify-preset": "panelVerifyPreset",
     "--panel-import": "panelImport",
     "--panel-erase": "panelErase",
     "--panel-verify-erase": "panelVerifyErase",
@@ -92,7 +89,7 @@ async function readLogs(version, runId, command) {
     const timeoutMs = ["--panel-save-delivery", "--panel-import"].includes(command) ? 120000 : longCommand ? 35000 : 2000;
     const timeout = setTimeout(() => {
       socket.close();
-      if (command && !started) reject(new Error("The plugin did not acknowledge the start command."));
+      if (command && !started && !received) reject(new Error("The plugin did not acknowledge the start command."));
       else if (!markers.size) reject(new Error("No project markers received from Photoshop."));
       else resolve([...markers]);
     }, timeoutMs);
@@ -125,7 +122,7 @@ async function readLogs(version, runId, command) {
           markers.add(value);
           if (longCommand && JSON.parse(value.slice(prefix.length)).request === JSON.parse(request)) {
             received = true;
-            if (started) socket.close();
+            socket.close();
           }
         }
       }
@@ -136,7 +133,7 @@ async function readLogs(version, runId, command) {
     });
     socket.addEventListener("close", () => {
       clearTimeout(timeout);
-      if (markers.size && (!command || started)) resolve([...markers]);
+      if (markers.size && (!command || started || received)) resolve([...markers]);
       else reject(new Error("Plugin debugger closed before reporting any markers."));
     });
   });

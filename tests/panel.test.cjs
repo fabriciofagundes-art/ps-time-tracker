@@ -93,7 +93,7 @@ test("saved time is shown at exact precision on open and is isolated by document
   assert.equal(element("budget-status").textContent, "Dentro do orçamento · folga de 1,93");
   assert.equal(element("storage").textContent, "Histórico salvo no PSD.");
   assert.equal(element("transport").style.display, "none");
-  assert.equal(element("recovery").style.display, "none");
+  assert.equal(element("panel-tabs").style.display, "none");
   assert.deepEqual(new Set(reads), new Set([101, 102]));
 });
 
@@ -105,7 +105,7 @@ test("requests the native resize handle only for the requested plugin panel", as
   assert.equal(await showResizeGripper({}, "hostTest"), false);
 });
 
-test("panel reuses a preset in another document and records added hours through its normal controls", async (t) => {
+test("the summary adds time and imports it into an empty PSD without older panel controls", async (t) => {
   function control() {
     const children = [];
     return {
@@ -144,7 +144,7 @@ test("panel reuses a preset in another document and records added hours through 
   const cache = new Map();
   const panel = mountPanel({
     chooseImport: async () => {
-      const source = JSON.parse(xmpPackets.get(b.id));
+      const source = JSON.parse(xmpPackets.get(a.id));
       source.projectBudget = { enabled: true, hourlyCents: 12000, budgetCents: 50000 };
       source.corrections[0].reason = "Private legacy note";
       return JSON.stringify(source);
@@ -154,7 +154,7 @@ test("panel reuses a preset in another document and records added hours through 
       action: { async batchPlay([request]) {
         const id = request._target[1]._id;
         if (request._obj === "get") return [{ XMPMetadataAsUTF8: xmpPackets.get(id) ?? "" }];
-        assert.ok(id === b.id || id === c.id);
+        assert.ok(id === a.id || id === c.id);
         writes.push(id);
         app.documents.find((item) => item.id === id).saved = false;
         xmpPackets.set(id, request.to.XMPMetadataAsUTF8);
@@ -171,43 +171,21 @@ test("panel reuses a preset in another document and records added hours through 
     cache: { getItem: (key) => cache.get(key), setItem: (key, value) => cache.set(key, value), removeItem: (key) => cache.delete(key) }
   });
   try {
-    await element("inspect").click();
-    await element("stage-presets").click();
-    input("preset-name", "Workflow");
-    await element("save-preset").click();
-    assert.equal(element("preset-status").textContent, "Preset salvo neste computador.");
-    assert.deepEqual(writes, []);
-    app.activeDocument = b;
-    panel.refresh();
-    await element("inspect").click();
-    await element("stage-presets").click();
-    await element("apply-preset").click();
-    await element("apply-preset").click();
-    const imported = JSON.parse(xmpPackets.get(b.id));
-    assert.equal(imported.stages.length, 1);
-    assert.notEqual(imported.stages[0].id, "original-stage");
-    assert.equal(imported.stages[0].policy.idleAfterSeconds, 60);
-    assert.deepEqual(imported.sessions, []);
-    assert.deepEqual(imported.artists, []);
-    assert.deepEqual(writes, [b.id]);
-
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(element("history-summary").style.display, "block");
     await element("adjust-time").click();
     input("correction-duration", "00:15");
     await element("apply-correction").click();
-    const extended = JSON.parse(xmpPackets.get(b.id));
+    const extended = JSON.parse(xmpPackets.get(a.id));
     assert.equal(element("error").textContent, "");
-    assert.equal(element("history").textContent, "00:15:00,000");
+    assert.equal(element("history").textContent, "00:15:01,000");
     assert.equal(extended.corrections[0].deltaMs, 900000);
     assert.equal(extended.corrections[0].reason, "Inclusão manual");
-    assert.equal(extended.corrections[0].stageId, imported.stages[0].id);
+    assert.equal(extended.corrections[0].stageId, "original-stage");
     assert.equal(controls.has("correction-reason"), false);
-    assert.equal(element("clock-seconds").textContent, "00,000");
-    await element("tab-history").click();
-    assert.equal(element("page-history").style.display, "block");
-    assert.equal(element("page-tracker").style.display, "none");
-    await element("tab-pomodoro").click();
-    assert.equal(element("page-pomodoro").style.display, "block");
-    assert.equal(element("page-history").style.display, "none");
+    assert.equal(element("clock-seconds").textContent, "01");
+    assert.equal(element("clock-seconds").title, "00:15:01,000");
+    assert.equal(element("panel-tabs").style.display, "none");
     app.activeDocument = c;
     panel.refresh();
     await new Promise((resolve) => setImmediate(resolve));
@@ -219,9 +197,9 @@ test("panel reuses a preset in another document and records added hours through 
     assert.equal(copied.corrections[0].deltaMs, extended.corrections[0].deltaMs);
     assert.equal(copied.corrections[0].reason, "Importado");
     assert.equal(copied.projectBudget, undefined);
-    assert.equal(JSON.parse(xmpPackets.get(b.id)).corrections[0].reason, "Inclusão manual");
+    assert.equal(JSON.parse(xmpPackets.get(a.id)).corrections[0].reason, "Inclusão manual");
     await element("import-record").click();
-    assert.deepEqual(writes, [b.id, b.id, c.id]);
+    assert.deepEqual(writes, [a.id, c.id]);
   } finally {
     await panel.dispose();
   }

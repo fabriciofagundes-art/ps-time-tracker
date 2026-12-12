@@ -74,7 +74,7 @@ function makePanelObservation(lifecycle) {
         } catch (error) { importFailure = error; throw error; }
       }
     });
-    return { empty: !visible("welcome") };
+    return { empty: !visible("setup") && !visible("history-summary") && !visible("transport") };
   }
   async function panelImport() {
     const id = photoshop.app.activeDocument.id;
@@ -95,6 +95,14 @@ function makePanelObservation(lifecycle) {
     await close(id);
     return { importedMs: firstElapsedMs, attributionPreserved: true, budgetExcluded: true, openDocuments: 0 };
   }
+  async function layout(ids) {
+    await wait(200);
+    const origin = el("panel-scroll").getBoundingClientRect();
+    return Object.fromEntries(ids.map((id) => {
+      const box = el(id).getBoundingClientRect();
+      return [id, [box.left - origin.left, box.top - origin.top, box.width, box.height].map(Math.round)];
+    }));
+  }
   function panelLayout() {
     const state = lifecycle.fixtureSnapshot();
     check(state.safe, "Panel layout test requires the dedicated synthetic session.");
@@ -105,40 +113,44 @@ function makePanelObservation(lifecycle) {
     const id = photoshop.app.activeDocument.id;
     target(id);
     await until(() => visible("setup"), "onboarding");
-    await click("skip", () => !visible("skip"));
-    check((await host(id).read()).text === null && target(id).saved, "Opt-out modified the fixture.");
-    await click("inspect", () => visible("setup"));
-    await click("options", () => visible("settings"));
-    el("default-mode").selectedIndex = 0;
-    await click("save-settings", () => !visible("settings"));
-    check(!el("enable-idle").checked, "Inactivity should default to off.");
-    check(!el("auto-resume"), "Automatic idle resume needs no checkbox.");
-    el("enable-idle").checked = true;
-    await until(() => visible("idle-fields"), "inactivity options in Continuous mode");
-    el("idle").value = "1";
+    check((await host(id).read()).text === null && target(id).saved, "Setup modified the fixture before registration.");
+    const home = await layout(["panel-scroll", "doc-title", "doc-subtitle", "artist", "stage", "mode", "idle", "document-rate", "project-budget", "start", "import-record", "privacy-warning"]);
+    check(!el("options") && !el("inspect") && !el("stage-presets") && !el("retry") && !el("privacy"),
+      "A legacy control is still present.");
+    check(el("enable-idle").checked && el("idle").value === "3", "Expected the mockup inactivity default.");
+    el("artist").selectedIndex = 1;
+    el("artist").dispatchEvent(new Event("change"));
     el("artist-name").value = "Synthetic panel artist";
+    el("stage").selectedIndex = 1;
+    el("stage").dispatchEvent(new Event("change"));
     el("stage-name").value = "Layout";
+    el("mode").selectedIndex = 1;
+    el("idle").value = "1";
     check(!el("billing-enabled").checked && el("document-rate").disabled, "Billing must default to off.");
-    check(!el("document-currency") && !el("artist-currency"), "Project amounts should have no currency selector.");
     el("billing-enabled").checked = true;
     await until(() => !el("document-rate").disabled, "billing opt-in");
     el("document-rate").value = "120.5";
     el("project-budget").value = "2500";
     await click("start", () => visible("transport"));
-    check(el("document-rate").value === "120,50" && el("project-budget").value === "2500,00",
+    check(el("document-rate").value === "120,50" && el("project-budget").value === "2.500,00",
       "Expected both inputs formatted to two decimal places.");
     check(el("budget-status").textContent.startsWith("Dentro do orçamento"), "Expected a budget status.");
     check(el("clock-label").textContent === "Esta sessão" && el("stop").disabled, "Expected session view with recording controls.");
+    const running = await layout(["panel-tabs", "doc-title", "clock-ring", "pause", "stop", "session-info"]);
     await click("clock-next", () => el("clock-label").textContent === "Layout");
     await click("clock-next", () => el("clock-label").textContent === "Tempo total");
     await click("tab-history", () => visible("page-history") && !visible("page-tracker"));
     await click("tab-pomodoro", () => visible("page-pomodoro") && !visible("page-history"));
     await click("tab-budget", () => visible("page-budget") && visible("budget-chart"));
+    const budgetLayout = await layout(["budget-rate", "budget-price", "budget-chart", "budget-legend"]);
+    el("budget-rate").dispatchEvent(new Event("blur"));
     await click("tab-tracker", () => visible("page-tracker"));
     await wait(120);
     await click("pause", () => visible("resume"));
     await click("resume", () => visible("pause"));
     await finishSession();
+    check(!visible("panel-tabs"), "Summary must not display the recording tabs.");
+    const summary = await layout(["doc-title", "clock-ring", "session-info", "continue-stage", "new-stage", "adjust-time", "erase-record"]);
     const data = JSON.parse((await host(id).read()).text);
     check(data.sessions.length === 1 && data.sessions[0].elapsedMs > 0 && !target(id).saved, "Expected one pending timed session.");
     check(data.stages[0].policy.idleAfterSeconds === 60, "Expected one minute saved as 60 seconds.");
@@ -148,14 +160,9 @@ function makePanelObservation(lifecycle) {
     firstElapsedMs = data.sessions[0].elapsedMs;
     await save(id);
     await until(() => el("storage").textContent === "Histórico salvo no PSD.", "saved");
-    await click("options", () => visible("settings"));
-    el("default-mode").selectedIndex = 2;
-    check(el("default-mode").value === "document", "UXP did not select Document mode.");
-    await click("save-settings", () => !visible("settings"));
-    check(cache.getItem("pstt.default-mode.v1") === "document", "Default mode did not reach local storage.");
     await close(id);
-    return { optOutClean: true, timerControls: true, savedSessions: 1, budgetSaved: true, decimalFormat: true,
-      clockViews: 3, placeholderTabs: 2, budgetChart: true };
+    return { passiveSetup: true, timerControls: true, savedSessions: 1, budgetSaved: true, decimalFormat: true,
+      clockViews: 3, placeholderTabs: 2, budgetChart: true, home, running, budgetLayout, summary };
   }
   async function panelNext() {
     const id = photoshop.app.activeDocument.id;
@@ -164,27 +171,16 @@ function makePanelObservation(lifecycle) {
     const parts = /^(\d+):(\d{2}):(\d{2}),(\d{3})$/.exec(el("history").textContent);
     check(parts && ((Number(parts[1]) * 60 + Number(parts[2])) * 60 + Number(parts[3])) * 1000
       + Number(parts[4]) === firstElapsedMs, "Automatic preview lost recorded milliseconds.");
-    check(visible("welcome") && !visible("transport") && !visible("recovery") && target(id).saved,
-      "Reading saved time started tracking, offered recovery or modified the file.");
-    await click("inspect", () => visible("session-fields"));
-    check(el("enable-idle").checked && el("idle").value === "1", "Expected one minute on reopen.");
-    check(el("billing-enabled").checked && el("document-rate").value === "120,50"
-      && el("project-budget").value === "2500,00", "Expected saved hourly rate and project budget.");
-    el("document-rate").value = "3600";
-    el("project-budget").value = "0";
+    check(!visible("transport") && target(id).saved, "Reading saved time modified the file.");
     const originalThreshold = await photoshop.core.getUserIdleTime();
-    el("idle").value = "0,05";
-    await click("start", () => visible("transport"));
-    check(await photoshop.core.getUserIdleTime() === 3, "Expected three seconds for 0.05 minutes.");
-    await wait(4500);
-    panel.refresh();
-    const observedIdle = el("activity").textContent.includes("Pausado por inatividade");
-    if (observedIdle) {
-      const elapsed = el("elapsed").textContent;
-      await wait(300);
-      panel.refresh();
-      check(el("elapsed").textContent === elapsed && !visible("resume"), "Idle pause must freeze the timer and wait for activity.");
-    }
+    await click("continue-stage", () => visible("transport"));
+    check(await photoshop.core.getUserIdleTime() === 60, "Expected the saved idle policy when continuing.");
+    await click("tab-budget", () => visible("page-budget"));
+    el("budget-rate").value = "3600";
+    el("budget-price").value = "0";
+    el("budget-price").dispatchEvent(new Event("blur"));
+    await until(() => el("budget-status").textContent.startsWith("Acima do orçamento"), "live budget update");
+    await click("tab-tracker", () => visible("page-tracker"));
     await finishSession();
     const data = JSON.parse((await host(id).read()).text);
     check(await photoshop.core.getUserIdleTime() === originalThreshold, "Idle threshold was not restored.");
@@ -195,43 +191,39 @@ function makePanelObservation(lifecycle) {
       "Expected the current project rate applied to all elapsed time.");
     check(el("budget-status").textContent.startsWith("Acima do orçamento"), "Expected spending above the zero budget.");
     await close(id);
-    return { autoDisplayedMs: firstElapsedMs, observedIdle, idleThresholdRestored: true, reusedArtistAndStage: true,
+    return { autoDisplayedMs: firstElapsedMs, idleThresholdRestored: true, reusedArtistAndStage: true,
       discardedPendingEdit: true, totalTimeUsedForCost: true, aboveBudget: true };
   }
   async function panelRecover() {
     const id = photoshop.app.activeDocument.id;
     target(id);
-    await until(() => visible("history-summary"), "automatic saved history after reload");
-    check(cache.getItem("pstt.default-mode.v1") === "document", "Stored setting unavailable after reload.");
-    await click("options", () => visible("settings"));
-    check(el("default-mode").value === "document", "Default mode did not survive reload.");
-    await click("options", () => !visible("settings"));
-    await click("inspect", () => visible("recovery"));
-    await click("recover", () => visible("setup"));
-    check(JSON.parse((await host(id).read()).text).sessions.length === 2, "Panel recovery failed.");
+    await until(() => visible("history-summary"), "saved history after reload");
+    el("adjust-time").click();
+    await until(() => el("recovery-summary").textContent.includes("cópia local"), "recovery choice");
+    await wait(300);
+    el("recover").click();
+    await until(() => visible("correction-form"), "manual time after recovery");
+    check(JSON.parse((await host(id).read()).text).sessions.length === 2, "Recovery did not restore two sessions.");
     await save(id);
-    await until(() => el("storage").textContent === "Histórico salvo no PSD.", "saved recovery");
-    await click("cancel-setup", () => visible("history-summary"));
-    await click("tab-budget", () => visible("page-budget"));
-    el("budget-enabled").checked = false;
-    await click("apply-billing", () => !visible("project-finances"));
-    await click("tab-tracker", () => visible("page-tracker"));
+    await click("cancel-correction", () => visible("history-summary"));
     await click("continue-stage", () => visible("transport"));
     await wait(120);
     await finishSession();
-    const disabled = JSON.parse((await host(id).read()).text);
-    check(!disabled.projectBudget.enabled && disabled.projectBudget.hourlyCents === 360000
-      && disabled.projectBudget.budgetCents === 0 && disabled.sessions.length === 3,
-      "Disabling should hide the estimate and preserve recovered values and elapsed time.");
+    const unsaved = JSON.parse((await host(id).read()).text);
+    check(unsaved.sessions.length === 3 && !target(id).saved,
+      "Expected a third unsaved session in the recovery journal.");
     await close(id);
-    return { recoveredSessions: 2, settingsSurvivedReload: true, financialHistoryPreserved: true, openDocuments: 0 };
+    return { recoveredSessions: 2, openDocuments: 0 };
   }
   async function panelKeep() {
     const id = photoshop.app.activeDocument.id;
     target(id);
-    await until(() => visible("welcome"), "reopen before discard");
-    await click("inspect", () => visible("recovery"));
-    await click("keep", () => visible("setup"));
+    await until(() => visible("history-summary"), "reopen before discard");
+    el("adjust-time").click();
+    await until(() => el("recovery-summary").textContent.includes("cópia local"), "recovery choice");
+    await wait(300);
+    el("keep").click();
+    await until(() => visible("correction-form"), "return from discarded recovery");
     check(JSON.parse((await host(id).read()).text).sessions.length === 2 && target(id).saved,
       "Keeping the PSD changed the file or restored discarded time.");
     await close(id);
@@ -244,10 +236,9 @@ function makePanelObservation(lifecycle) {
     await until(() => visible("history-summary"), "recorded summary");
     await click("adjust-time", () => visible("correction-form"));
     check(!el("correction-operation") && !el("correction-reason"), "Manual time should only require attribution and duration.");
+    const addition = await layout(["doc-title", "artist", "stage", "correction-duration", "apply-correction", "cancel-correction"]);
     el("correction-duration").value = "00:15";
     await click("apply-correction", () => visible("history-summary"));
-    await click("toggle-correction-log", () => visible("correction-log"));
-    check(el("correction-items").textContent.includes("Inclusão manual"), "The addition is absent from the audit history.");
     const data = JSON.parse((await host(id).read()).text);
     const session = before.sessions[0];
     check(data.schemaVersion === 4 && JSON.stringify(data.sessions) === JSON.stringify(before.sessions)
@@ -262,72 +253,19 @@ function makePanelObservation(lifecycle) {
     await save(id);
     await until(() => el("storage").textContent === "Histórico salvo no PSD.", "saved corrections");
     await close(id);
-    return { additions: 1, addedMs: 900000, sessionsPreserved: true, costRecalculated: true };
+    return { additions: 1, addedMs: 900000, sessionsPreserved: true, costRecalculated: true, addition };
   }
   async function panelVerifyCorrections() {
     const id = photoshop.app.activeDocument.id;
     target(id);
-    await until(() => visible("correction-history"), "saved corrections preview");
+    await until(() => visible("history-summary"), "saved corrections preview");
     check(el("history").textContent === clock(firstElapsedMs + 900000, true)
       && el("storage").textContent === "Histórico salvo no PSD." && target(id).saved,
       "The PSD did not reopen with the adjusted duration.");
-    await click("toggle-correction-log", () => visible("correction-log"));
-    check(el("correction-items").textContent.includes("Inclusão manual"), "The audit entry did not survive save and reopen.");
+    const stored = JSON.parse((await host(id).read()).text);
+    check(stored.corrections[0].reason === "Inclusão manual", "The recorded adjustment was lost.");
     await close(id);
     return { adjustedTimeRestored: true, auditRestored: true, openDocuments: 0 };
-  }
-  async function panelSavePreset() {
-    const id = photoshop.app.activeDocument.id;
-    target(id);
-    const source = JSON.parse((await host(id).read()).text);
-    await until(() => visible("history-summary"), "recorded summary");
-    await click("adjust-time", () => visible("correction-form"));
-    el("stage").selectedIndex = source.stages.length;
-    el("stage-name").value = "Synthetic review";
-    el("correction-duration").value = "00:01:00";
-    await click("apply-correction", () => !visible("correction-form"));
-    await click("stage-presets", () => visible("preset-form"));
-    el("preset-name").value = "Synthetic workflow";
-    await click("save-preset", () => visible("preset-options"));
-    const presets = JSON.parse(cache.getItem("pstt.stage-presets.v1"));
-    check(presets.length === 1 && presets[0].name === "Synthetic workflow"
-      && presets[0].stages.map(({ name }) => name).join("|") === "Layout|Synthetic review"
-      && presets[0].stages[0].policy.idleAfterSeconds === 60, "The preset lost source stages or their policies.");
-    await save(id);
-    await close(id);
-    return { presetSaved: true, stageCount: 2 };
-  }
-  async function panelApplyPreset() {
-    const id = photoshop.app.activeDocument.id;
-    target(id);
-    check(lifecycle.fixtureSnapshot().active === "b" && (await host(id).read()).text === null,
-      "Expected blank generated fixture B.");
-    await until(() => visible("setup"), "onboarding");
-    await click("stage-presets", () => visible("preset-options"));
-    await click("apply-preset", () => el("preset-status").textContent.includes("Etapas adicionadas"));
-    const data = await host(id).read();
-    const log = JSON.parse(data.text);
-    check(log.stages.map(({ name }) => name).join("|") === "Layout|Synthetic review"
-      && log.stages[0].policy.idleAfterSeconds === 60 && log.artists.length === 0 && log.sessions.length === 0
-      && !log.corrections && !log.projectBudget, "The preset did not preserve stages independently of source history.");
-    await click("apply-preset", () => el("preset-status").textContent.includes("já tem"));
-    check((await host(id).read()).text === data.text, "A repeated preset application duplicated stages.");
-    await save(id);
-    await close(id);
-    return { presetReusedAfterReload: true, addedStages: 2, repeatedApplyUnchanged: true };
-  }
-  async function panelVerifyPreset() {
-    const id = photoshop.app.activeDocument.id;
-    target(id);
-    const { text, saved } = await host(id).read();
-    check(saved && JSON.parse(text).stages.length === 2, "The saved preset stages did not survive reopen.");
-    await until(() => visible("welcome"), "saved settings");
-    await click("inspect", () => visible("session-fields"));
-    await click("stage-presets", () => visible("preset-options"));
-    await click("delete-preset", () => !visible("preset-options"));
-    check((await host(id).read()).text === text, "Deleting a local preset modified the PSD.");
-    await close(id);
-    return { presetStagesRestored: true, localDeletionPreservedDocument: true, openDocuments: 0 };
   }
   async function seedPrivacyTest(id, withLayer = false) {
     const adapter = createXmpAdapter(photoshop.action, xmp);
@@ -393,17 +331,17 @@ function makePanelObservation(lifecycle) {
     target(id);
     const adapter = await seedPrivacyTest(id);
     await until(() => visible("history-summary"), "privacy summary");
-    await click("inspect", () => visible("session-fields"));
-    await click("start", () => visible("transport"));
     const { documentId } = JSON.parse((await host(id).read()).text);
     const key = "pstt.recovery.v1." + documentId;
-    check(cache.getItem(key) !== null, "Expected a pending checkpoint before erasure.");
-    el("privacy").click();
-    await until(() => visible("transport") && el("privacy-erase").style.display === "inline-block", "privacy dialog");
-    await wait(250);
-    el("privacy-dialog").close("erase");
-    await until(() => el("privacy-status").textContent.includes("Salve o PSD"), "unsaved erasure");
-    check(!visible("transport") && !visible("history-summary") && !visible("project-finances"), "Erasure left tracking active.");
+    const button = el("erase-record");
+    button.dispatchEvent(new Event("pointerdown"));
+    button.dispatchEvent(new Event("pointerup"));
+    check((await host(id).privacyStatus()).present, "A quick click erased tracker data.");
+    button.dispatchEvent(new Event("pointerdown"));
+    await wait(1300);
+    button.dispatchEvent(new Event("pointerup"));
+    await until(() => el("privacy-status").textContent.includes("Salve o PSD"), "held erase");
+    check(!visible("transport") && !visible("history-summary") && !visible("project-finances"), "Erasure left tracker UI active.");
     check(cache.getItem(key) === null, "Erasure left a matching recovery checkpoint.");
     check(!(await host(id).privacyStatus()).present && !target(id).saved, "Erasure did not clear the unsaved document.");
     const remaining = adapter.values(await adapter.read(id));
@@ -412,14 +350,14 @@ function makePanelObservation(lifecycle) {
     await save(id);
     await until(() => el("privacy-status").textContent.includes("confirmada"), "verified save");
     await close(id);
-    return { privacyDialog: true, trackingStopped: true, recoveryRemoved: true, namespaceRemoved: true };
+    return { holdToErase: true, quickClickDidNotErase: true, recoveryRemoved: true, namespaceRemoved: true };
   }
   async function panelVerifyErase() {
     const id = photoshop.app.activeDocument.id;
     target(id);
     check(!(await host(id).privacyStatus()).present, "Saved tracker metadata reappeared.");
     await until(() => visible("setup"), "clean onboarding");
-    check(!visible("recovery") && !visible("history-summary") && !visible("project-finances"),
+    check(!visible("history-summary") && !visible("project-finances"),
       "Clean PSD offered deleted tracker information.");
     await close(id);
     return { reopenedWithoutTracker: true, recoveryAbsent: true, openDocuments: 0 };
@@ -479,14 +417,11 @@ function makePanelObservation(lifecycle) {
       await photoshop.core.executeAsModal(() => target(id).closeWithoutSaving(), { commandName: "Close generated panel fixture" });
     }
     assertEmpty(photoshop.app);
-    cache.removeItem("pstt.default-mode.v1");
-    cache.removeItem("pstt.remembered-artist.v1");
-    cache.removeItem("pstt.stage-presets.v1");
     return { openDocuments: 0 };
   }
   return { panelConnect, panelLayout, panelFirst, panelNext, panelRecover, panelKeep, panelCopy, panelErase,
     panelVerifyErase, panelWatchPrivacy, panelCloseWarning, panelChooseReopen, panelConfirmReopened, panelCleanup,
     panelPreviewDelivery: () => panelCopy(true), panelSaveDelivery, panelCorrectTime, panelVerifyCorrections,
-    panelSavePreset, panelApplyPreset, panelVerifyPreset, panelImport };
+    panelImport };
 }
 module.exports = { makePanelObservation };

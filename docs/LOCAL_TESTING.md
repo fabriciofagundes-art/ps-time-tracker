@@ -33,7 +33,7 @@ Run `node --test` and `node --check plugin/index.js` from the repository root. T
 
 Before creating any Photoshop document, obtain the owner's authorization for the dedicated test session and verify the host reports zero open documents. The UDT Playground can evaluate `require("photoshop").app.documents.length` as a read-only check. Read the count only. When a development load is blocked by host Developer Mode, record the prompt and leave any preference changes to the owner.
 
-In UDT, use **Add Plugin** to select `plugin/manifest.json`, then **Load & Watch**. In Photoshop open **Plugins → PS Time Tracker Dev** and run **Configurações → Verificar conexão**. Check the panel and debugger console for `[PS Time Tracker]` markers. Use **Reload** and verify that the `plugin-load` instance ID changes. If the load fails, inspect UDT Logs and Photoshop dialogs before retrying. [Adobe UDT workflows](https://developer.adobe.com/uxp/guides/how-to/udt-deep-dive/plugin-workflows)
+In UDT, use **Add Plugin** to select `plugin/manifest.json`, then **Load & Watch**. In Photoshop open the **PS Time Tracker** panel under **Plugins → PS Time Tracker Dev**. Check the debugger console for `[PS Time Tracker]` markers. Use **Reload** and verify that the `plugin-load` instance ID changes. If the load fails, inspect UDT Logs and Photoshop dialogs before retrying. [Adobe UDT workflows](https://developer.adobe.com/uxp/guides/how-to/udt-deep-dive/plugin-workflows)
 
 After each load or reload, run the following command to capture the probe markers through Adobe's loopback debugger. It collects the latest instance from the debugger's replayed console history.
 
@@ -115,7 +115,7 @@ The harness loads the shipping panel markup, styles and controller under a dispo
 
 For hands-on practice, replace `-Panel` with `-Demo`. This opens fixture A and leaves the guarded demo loaded. Open **Plugins → PS Time Tracker Host Test → PS Time Tracker - Teste pratico** if needed. Follow the [walkthrough in Brazilian Portuguese](pt-BR/TESTE-DO-PAINEL.md). End the timer and save or discard the fixture yourself before closing it. The terminal prints the exact unload command for the demo instance. Do not start a second runner while the demo is open. Use `-Demo -FromRun run-…` with a prior generated demo run ID to copy its already saved PSD into the new run without modifying the original.
 
-The development plugin uses the product XMP namespace and appears under **Plugins → PS Time Tracker Dev**. Its connection probe is now under **Configurações**. Use the guarded demo for practice.
+The development plugin uses the product XMP namespace and appears under **Plugins → PS Time Tracker Dev**. Use the guarded demo for practice.
 
 ### Privacy cleanup
 
@@ -133,7 +133,7 @@ To test the full reopen flow, run `--panel-watch-privacy`, close the verified sa
 
 To exercise the native PSD import picker, run the same script with `-Import` instead. Select only the exact generated fixture A printed by the script. The fixture requires a blank generated B as the destination and verifies the persisted time and attribution after excluding project finances.
 
-The guarded panel fixture saves a timed session and adds fifteen minutes for the same artist and stage. It checks the unchanged session, the reason and the recomputed cost, then saves and reopens the PSD. It saves the stages from fixture A as a local preset, reloads the plugin and applies it twice to blank fixture B. It verifies the saved stages and removal from the local library. The remaining phases verify privacy cleanup and a clean layered delivery copy. Local tests cover recovery, validation of earlier signed records and idempotent preset application.
+The guarded panel fixture saves a timed session and adds fifteen minutes for the same artist and stage. It checks the unchanged session, the audit record and the recomputed cost, then saves and reopens the PSD. The privacy phases verify that a quick click preserves the log and a held confirmation removes it. Use `-Layout` to check the field, button, chart and dial bounds inside a 342 × 622 panel. [Reference CSS support](https://developer.adobe.com/uxp/guides/how-to/recipes/css-styling/)
 
 ### Measuring the floating panel
 

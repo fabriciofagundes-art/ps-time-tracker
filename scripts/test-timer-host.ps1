@@ -7,14 +7,15 @@ param(
     [switch]$Privacy,
     [switch]$Corrections,
     [switch]$Import,
+    [switch]$Layout,
     [switch]$Demo,
     [ValidatePattern('^run-[0-9a-f]{32}$')][string]$FromRun
 )
 
 $ErrorActionPreference = 'Stop'
 if ($FromRun -and -not $Demo) { throw '-FromRun requires -Demo.' }
-if (@($Demo, $Privacy, $Corrections, $Import).Where({ $_ }).Count -gt 1) { throw 'Select one panel scenario.' }
-if ($Demo -or $Privacy -or $Corrections -or $Import) { $Panel = $true }
+if (@($Demo, $Privacy, $Corrections, $Import, $Layout).Where({ $_ }).Count -gt 1) { throw 'Select one panel scenario.' }
+if ($Demo -or $Privacy -or $Corrections -or $Import -or $Layout) { $Panel = $true }
 $demoReady = $false
 $watchReady = $false
 if ($Panel -and $Storage) { throw 'Select one integration scenario.' }
@@ -37,6 +38,19 @@ function Invoke-TimerCommand([string]$command) {
         throw "Host check failed for $command. $detail"
     }
     $markers[-1].Substring($prefix.Length) | ConvertFrom-Json
+}
+
+function Assert-ReferenceBoxes($actual, [hashtable]$expected) {
+    foreach ($id in $expected.Keys) {
+        $observed = $actual.$id
+        $reference = $expected[$id]
+        if ($null -eq $observed) { throw "No layout measurement for $id." }
+        for ($axis = 0; $axis -lt $reference.Count; $axis++) {
+            if ([Math]::Abs($observed[$axis] - $reference[$axis]) -gt 2) {
+                throw "Reference geometry differs for $($id): actual $($observed -join ',') expected $($reference -join ',')."
+            }
+        }
+    }
 }
 
 & $uxp Load -PhotoshopVersion $PhotoshopVersion -HostRun $run.runId
@@ -62,16 +76,17 @@ try {
         }
         $operations = if ($Import) {
             @('--panel-first','--panel-import')
+        } elseif ($Layout) {
+            @('--panel-first','--panel-correct-time')
         } elseif ($Corrections) {
-            @('--panel-first','--panel-correct-time','--panel-verify-corrections','--panel-save-preset',
-              '--panel-apply-preset','--panel-verify-preset','--panel-copy','--panel-erase','--panel-verify-erase')
+            @('--panel-first','--panel-correct-time','--panel-verify-corrections','--panel-copy','--panel-erase','--panel-verify-erase')
         } elseif ($Privacy) {
             @('--panel-first','--panel-copy','--panel-erase','--panel-verify-erase')
         } else {
             @('--panel-first','--panel-next','--panel-recover','--panel-keep','--panel-copy','--panel-erase','--panel-verify-erase')
         }
         foreach ($operation in $operations) {
-            if ($operation -in @('--panel-recover', '--panel-apply-preset')) {
+            if ($operation -eq '--panel-recover') {
                 & $uxp Reload -PhotoshopVersion $PhotoshopVersion -HostRun $run.runId
                 if ($LASTEXITCODE -ne 0) { throw 'Panel reload failed.' }
                 $watch = Invoke-TimerCommand '--watch'
@@ -79,14 +94,45 @@ try {
                 $ready = Invoke-TimerCommand '--panel-connect'
                 if (-not $ready.empty) { throw 'Expected empty panel.' }
             }
-            $fixture = if ($operation -in @('--panel-apply-preset', '--panel-verify-preset', '--panel-import')) { 'b' } else { 'a' }
+            $fixture = if ($operation -eq '--panel-import') { 'b' } else { 'a' }
             & $opener -HostRun $run.runId -PhotoshopVersion $PhotoshopVersion -Fixture $fixture
             if ($operation -eq '--panel-import') {
                 Write-Output ('Select only synthetic fixture A in the PSD picker: ' + (Join-Path $run.fixtures ($run.runId + '-a.psd')))
             }
             $result = Invoke-TimerCommand $operation
             $result | Select-Object -ExcludeProperty request,runId | ConvertTo-Json -Compress
+            if ($Layout -and $operation -eq '--panel-first') {
+                # PNG coordinates after excluding the 42 px Photoshop title area.
+                Assert-ReferenceBoxes $result.home @{
+                    'panel-scroll' = @(0,0,342,622); 'doc-title' = @(19,20); 'doc-subtitle' = @(19,38)
+                    artist = @(19,87,304,26); stage = @(19,139,304,26); mode = @(19,190,304,26); idle = @(19,241,304,26)
+                    'document-rate' = @(19,296,304,26); 'project-budget' = @(19,331,304,26)
+                    start = @(81,388,180,32); 'import-record' = @(81,430,180,32); 'privacy-warning' = @(19,527,304,75)
+                }
+                Assert-ReferenceBoxes $result.running @{
+                    'panel-tabs' = @(0,0,342,44); 'doc-title' = @(19,68)
+                    'clock-ring' = @(67,118,208,208); pause = @(82,346,85,32); stop = @(175,346,85,32)
+                    'session-info' = @(19,416)
+                }
+                Assert-ReferenceBoxes $result.budgetLayout @{
+                    'budget-rate' = @(19,88,304,26); 'budget-price' = @(19,123,304,26)
+                    'budget-chart' = @(19,204,304,193); 'budget-legend' = @(59,409)
+                }
+                Assert-ReferenceBoxes $result.summary @{
+                    'clock-ring' = @(67,70,208,208); 'session-info' = @(19,292)
+                    'continue-stage' = @(81,446,180,32); 'new-stage' = @(81,488,180,32)
+                    'adjust-time' = @(81,530,180,32); 'erase-record' = @(81,572,180,32)
+                }
+            }
+            if ($Layout -and $operation -eq '--panel-correct-time') {
+                Assert-ReferenceBoxes $result.addition @{
+                    artist = @(19,87,304,26); stage = @(19,139,304,26); 'correction-duration' = @(19,190,304,26)
+                    'apply-correction' = @(81,247,180,32); 'cancel-correction' = @(81,289,180,32)
+                }
+                Write-Output '{"result":"PASS","referenceWidth":342,"tolerancePx":2}'
+            }
         }
+        if ($Layout) { return }
         $checkArgs = @($run.runId)
         if ($Import) { $checkArgs += '--import' }
         & node (Join-Path $PSScriptRoot 'check-psd-xmp.cjs') @checkArgs

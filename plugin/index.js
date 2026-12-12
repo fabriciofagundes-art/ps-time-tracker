@@ -21,10 +21,6 @@ function report(stage) {
   };
   const line = "[PS Time Tracker] " + JSON.stringify(status);
   console.log(line);
-  const output = document.getElementById("status");
-  if (output) {
-    output.textContent = line;
-  }
 }
 
 let panel;
@@ -44,8 +40,7 @@ function ensurePanel() {
       },
       closePrivacy: {
         mark: (id) => privacyObserver?.mark(id),
-        cleared: (id) => privacyObserver?.cleared(id),
-        closeWithDisclosure: (id, close) => privacyObserver ? privacyObserver.closeWithDisclosure(id, close) : close()
+        cleared: (id) => privacyObserver?.cleared(id)
       }
     });
   }
@@ -57,7 +52,7 @@ async function warnAfterClose() {
     const result = await reviewAfterNativeClose(photoshop, (id) => ensurePanel().reviewReopened(id));
     if (result === "removed") await app.showAlert("Dados do tracker apagados do documento aberto. Salve o PSD antes de compartilhar.");
   } catch {
-    await app.showAlert("Antes de compartilhar, reabra o PSD e use Fechar com privacidade no painel do PS Time Tracker.");
+    await app.showAlert("Antes de compartilhar, reabra o PSD e use Apagar registro no PS Time Tracker.");
   }
 }
 
@@ -66,7 +61,11 @@ function showPanel() {
   try {
     ensurePanel();
     void require("./panel.js").showResizeGripper(photoshop.core, "diagnostics");
-  } catch (error) { document.getElementById("error").textContent = error.message; }
+  } catch (error) {
+    const message = document.getElementById("error");
+    message.textContent = error.message;
+    message.style.display = "block";
+  }
 }
 
 uxp.entrypoints.setup({
@@ -87,5 +86,3 @@ uxp.entrypoints.setup({
   },
   panels: { diagnostics: { show: showPanel } }
 });
-
-document.getElementById("probe").addEventListener("click", () => report("manual-probe"));
