@@ -82,7 +82,10 @@ input[type="checkbox"] {
   margin-top: 65px; background-color: #424242; border-radius: 3px;
   padding: 10px; font-size: 11px; line-height: 13px;
 }
-#privacy-warning strong { color: #fc354c; }
+#privacy-warning-default { display: flex; align-items: flex-start; }
+#privacy-warning-icon { display: block; width: 10px; height: 11px; flex: 0 0 10px; margin: 1px 4px 0 0; }
+#privacy-warning-copy { flex: 1 1 0%; min-width: 0; margin: 0; text-align: left; font-weight: 400; }
+#privacy-warning strong { color: #fc354c; font-weight: 700; }
 #clock-view { position: relative; margin: 18px auto 0; height: 208px; }
 .summary #clock-view { margin-top: 18px; }
 .dial { position: relative; margin: 0 auto; width: 208px; height: 208px; }

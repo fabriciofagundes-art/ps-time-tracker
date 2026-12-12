@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — privacy warning alignment
+
+- Align all metadata warning lines to the text column beside an independent red triangle, following the Home A reference. Preserve the notice wording and erasure-result state.
+
 ## Unreleased — unified flat picker rendering
 
 - Render artist, stage and recording-mode pickers with the same solid frame as text fields. Native selects remain hidden selection models; custom listboxes provide pointer and keyboard selection without native border artifacts.

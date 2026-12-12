@@ -129,6 +129,10 @@ function makePanelObservation(lifecycle) {
     await until(() => visible("setup"), "onboarding");
     check((await host(id).read()).text === null && target(id).saved, "Setup modified the fixture before registration.");
     const home = await layout(["panel-scroll", "doc-title", "doc-subtitle", "artist", "stage", "mode", "idle", "document-rate", "project-budget", "start", "import-record", "privacy-warning"]);
+    const warning = await layout(["privacy-warning-icon", "privacy-warning-copy"]);
+    check(el("privacy-warning-default").style.display === "flex" &&
+      warning["privacy-warning-copy"][0] - warning["privacy-warning-icon"][0] === 14,
+      "Metadata warning must have an independent icon and a shared left edge for all text lines.");
     check(!el("options") && !el("inspect") && !el("stage-presets") && !el("retry") && !el("privacy"),
       "A legacy control is still present.");
     check(el("enable-idle").checked && el("idle").value === "3", "Expected the mockup inactivity default.");

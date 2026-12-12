@@ -54,7 +54,17 @@
               <div role="button" tabindex="0" class="pill secondary" id="cancel-correction"><img class="wide-art" src="assets/transport/wide-secondary.png" alt="" aria-hidden="true"><span class="wide-label">Voltar</span></div>
             </div>
           </div>
-          <p id="privacy-warning"><span id="privacy-warning-default"><strong>⚠ Atenção:</strong> todas as informações registradas pelo PS Time Tracker for Artists são armazenadas nos metadados do arquivo .psd. Antes de entregá-lo ao seu cliente, certifique-se de apagá-las do arquivo a ser enviado.</span><span id="privacy-warning-result" aria-live="polite"></span></p>
+          <div id="privacy-warning">
+            <div id="privacy-warning-default">
+              <svg id="privacy-warning-icon" aria-hidden="true" width="10" height="11" viewBox="0 0 10 11">
+                <path d="M 5 0.5 L 10 10.5 H 0 Z" fill="#fc354c"/>
+                <path d="M 5 3 V 6.5" stroke="#424242" stroke-width="1.2"/>
+                <circle cx="5" cy="8.3" r="0.7" fill="#424242"/>
+              </svg>
+              <p id="privacy-warning-copy"><strong>Atenção:</strong> todas as informações registradas pelo PS Time Tracker for Artists são armazenadas nos metadados do arquivo .psd. Antes de entregá-lo ao seu cliente, certifique-se de apagá-las do arquivo a ser enviado.</p>
+            </div>
+            <span id="privacy-warning-result" aria-live="polite"></span>
+          </div>
         </section>
         <section id="clock-view" aria-label="Tempo de trabalho">
           <div id="clock-viewport">

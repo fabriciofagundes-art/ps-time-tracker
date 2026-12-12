@@ -60,3 +60,7 @@ The ring is an attribution visualization, not a progress-to-deadline meter. Sess
 3. Confirm owner approval before publishing any reference imagery or changing the product design.
 
 Reviewed remote baseline `2097f1d` (v0.8.4). No runtime or host tests executed during this documentation-only review.
+
+## Privacy warning alignment
+
+Match the owner Home A reference: red warning triangle in a separate 10 px column, 4 px gap, and a left-aligned text block with a red bold inline `Atenção:`. All wrapped lines align with the first word of the text block, not with the icon. Keep the default notice wording and the post-erasure status presentation unchanged. At reference width, the text begins around x=44 px in full screenshot coordinates. Host visual verification pending.

@@ -552,7 +552,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     const privacy = doc ? privacyNotice(id, entry, preview, doc) : "";
     say("privacy-status", privacy);
     const erased = privacyChecks.has(id);
-    show("privacy-warning-default", !erased, "inline");
+    show("privacy-warning-default", !erased, "flex");
     show("privacy-warning-result", erased, "inline");
     say("privacy-warning-result", erased ? privacy : "");
     show("elapsed", !!tracking);
