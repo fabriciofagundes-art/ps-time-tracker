@@ -71,15 +71,18 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   function readField(field, read) {
     try { return read(); } catch (error) { throw fieldFailure(field, error); }
   }
+  const focusedFields = new Set();
+  function updateFieldFrame(field) {
+    const picker = ["artist", "stage", "mode"].includes(field);
+    byId(field + "-shell").setAttribute?.("class", "text-field-shell" + (picker ? " select-shell" : "") +
+      (focusedFields.has(field) ? " focused" : "") + (invalidFields.has(field) ? " invalid" : ""));
+  }
   function clearFieldError(field) {
     if (!invalidFields.delete(field)) return;
     say(field + "-error", "");
     show(field + "-error", false);
     byId(field).setAttribute?.("aria-invalid", "false");
-    if (!["artist", "stage", "mode"].includes(field)) {
-      const focused = document.activeElement === byId(field);
-      byId(field + "-shell").setAttribute?.("class", "text-field-shell" + (focused ? " focused" : ""));
-    }
+    updateFieldFrame(field);
   }
   function clearFieldErrors() {
     for (const field of [...invalidFields]) clearFieldError(field);
@@ -89,7 +92,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     const field = error.fieldId;
     invalidFields.add(field);
     byId(field).setAttribute?.("aria-invalid", "true");
-    if (!["artist", "stage", "mode"].includes(field)) byId(field + "-shell").setAttribute?.("class", "text-field-shell invalid");
+    updateFieldFrame(field);
     say(field + "-error", error.message);
     show(field + "-error", true);
     return true;
@@ -915,11 +918,8 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     return runAction(shownId, (id, entry) => reviewPrivacy(id, entry));
   });
   for (const field of fieldIds) {
-    if (!["artist", "stage", "mode"].includes(field)) {
-      const shell = byId(field + "-shell");
-      byId(field).addEventListener("focus", () => shell.setAttribute?.("class", "text-field-shell focused" + (invalidFields.has(field) ? " invalid" : "")));
-      byId(field).addEventListener("blur", () => shell.setAttribute?.("class", "text-field-shell" + (invalidFields.has(field) ? " invalid" : "")));
-    }
+    byId(field).addEventListener("focus", () => { focusedFields.add(field); updateFieldFrame(field); });
+    byId(field).addEventListener("blur", () => { focusedFields.delete(field); updateFieldFrame(field); });
     byId(field).addEventListener("input", () => clearFieldError(field));
     byId(field).addEventListener("change", () => clearFieldError(field));
   }

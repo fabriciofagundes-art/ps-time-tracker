@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — field edge and type refinement
+
+- Replace native/CSS field borders with shared antialiased frame strips; the rounded corners stay fixed at every panel width. Preserve native text editing, select choices and validation.
+- Add subtle letter spacing to small labels, form text, captions and validation messages without changing clock digits.
+
 ## Unreleased — native field appearance, tab layering and clock slide
 
 - Explicitly opt out of native text field appearance and retain white text, editable values and visible focus styling.

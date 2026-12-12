@@ -149,9 +149,10 @@ function makePanelObservation(lifecycle) {
     el("start").click();
     await until(() => visible("stage-name-error"), "inline stage validation");
     check(!el("error").textContent && el("stage-name").getAttribute("aria-invalid") === "true", "Stage error must belong to its field.");
+    check(el("stage-name-shell").getAttribute("class").includes("invalid"), "Invalid field must select its red frame.");
     el("stage-name").value = "Layout";
     el("stage-name").dispatchEvent(new Event("input"));
-    check(!visible("stage-name-error"), "Editing the stage should clear its error.");
+    check(!visible("stage-name-error") && !el("stage-name-shell").getAttribute("class").includes("invalid"), "Editing the stage should clear its error and red frame.");
     check(["artist", "stage", "mode"].every((id) => !visible(id + "-placeholder")), "The field title covered a selected value.");
     el("idle").value = "1";
     check(!el("billing-enabled").checked && el("document-rate").disabled, "Billing must default to off.");
