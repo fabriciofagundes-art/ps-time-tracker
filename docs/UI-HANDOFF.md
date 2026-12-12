@@ -1,0 +1,38 @@
+# UI development handoff
+
+## Baseline — 2026-12-12
+
+Branch `feature/ui-redesign` starts from `2097f1dc3bfaf67473e62fe26ffbc439869e9896` (v0.8.4) on `chore/autonomous-dev`. The main and autonomous development branches are not modified by this handoff. Follow `AGENTS.md` and the existing product, privacy and host-testing requirements.
+
+## Reference status
+
+The existing handoff records eight Illustrator PNG mockups and a Miro flow supplied by the owner. These are not present in the baseline tracked tree. Obtain approved, non-confidential references before changing visual direction; store only owner-approved assets in this public repository. Existing reference geometry is 342 × 622 px with a 2 px tolerance; this is not a comprehensive visual acceptance criterion.
+
+## UI inventory
+
+- `plugin/index.html`: setup, existing-record summary, active/paused timer, manual time entry and budget; History and Pomodoro are empty placeholders.
+- `plugin/panel.css`: visual styles and narrow-panel breakpoint.
+- `plugin/panel-display.js`: SVG clock and budget graphics and presentation calculations.
+- `plugin/panel.js`: shared controller; coordinate changes with functional development.
+- `plugin/manifest.json`: UXP panel dimensions and configuration.
+- `tests/panel.test.cjs`, `tests/panel-display.test.cjs` and guarded host fixtures: regression coverage.
+
+## Parallel work protocol
+
+1. UI work stays on `feature/ui-redesign`; functional development stays on `chore/autonomous-dev`. Do not merge into main without owner approval.
+2. Before each change inspect both remote heads and coordinate overlapping controller, markup, manifest and test changes. Integrate upstream functional updates explicitly; avoid force pushes and preserve user work.
+3. Keep core, host and storage behavior unchanged for visual-only changes. Preserve accessibility, tracking semantics, privacy and recovery.
+4. Preserve known UXP workarounds: transparent SVG image graphics, styled keyboard-accessible actions and native selectors with separate empty-field labels. Do not assume browser CSS/API support.
+5. Use small commits and document visual acceptance, dimensions, reference version and actual test evidence. Do not claim host validation from browser previews or mocked tests.
+
+## Proposed backlog (not yet approved or implemented)
+
+- Obtain approved mockups and flow; identify screen/state mapping and exact visual discrepancies.
+- Audit current UI against the references in Photoshop; record synthetic screenshots, with no private artwork or machine information.
+- Consolidate recurring visual values into a UXP-compatible design system without changing approved appearance.
+- Validate docked, floating, narrow and short layouts, keyboard access and supported theme behavior.
+- Specify History and Pomodoro with the owner before implementing their content; keep functional scope unchanged until approved.
+
+## Verification
+
+The Codex handoff reports 77 local tests passing and host rendering/geometry checks passing on Photoshop 27.11.2 / UXP 9.4.1 for v0.8.4. This handoff independently inspected remote source and documentation only; no tests or Photoshop host session were run. The source mockups and any unpushed local changes remain unverified.
