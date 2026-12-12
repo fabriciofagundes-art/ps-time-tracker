@@ -61,6 +61,36 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     if (element.textContent !== text) element.textContent = text;
     if (id === "activity" || id === "error") show(id, !!text);
   }
+  const fieldIds = ["artist","artist-name","stage","stage-name","mode","idle","document-rate","project-budget","correction-duration","budget-rate","budget-price"];
+  const invalidFields = new Set();
+  function fieldFailure(field, error) {
+    const failure = new Error(typeof error === "string" ? error : error.message);
+    failure.fieldId = field;
+    return failure;
+  }
+  function readField(field, read) {
+    try { return read(); } catch (error) { throw fieldFailure(field, error); }
+  }
+  function clearFieldError(field) {
+    if (!invalidFields.delete(field)) return;
+    say(field + "-error", "");
+    show(field + "-error", false);
+    byId(field).setAttribute?.("aria-invalid", "false");
+    if (!["artist", "stage", "mode"].includes(field)) byId(field + "-shell").setAttribute?.("class", "text-field-shell");
+  }
+  function clearFieldErrors() {
+    for (const field of [...invalidFields]) clearFieldError(field);
+  }
+  function reportFieldError(error) {
+    if (!fieldIds.includes(error.fieldId)) return false;
+    const field = error.fieldId;
+    invalidFields.add(field);
+    byId(field).setAttribute?.("aria-invalid", "true");
+    if (!["artist", "stage", "mode"].includes(field)) byId(field + "-shell").setAttribute?.("class", "text-field-shell invalid");
+    say(field + "-error", error.message);
+    show(field + "-error", true);
+    return true;
+  }
   const active = () => app.documents.length ? app.activeDocument.id : null;
   const entries = new Map();
   const inspected = new Map();
@@ -128,6 +158,9 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     if (id === "stop") {
       show("stop-enabled", !disabled);
       show("stop-disabled", disabled);
+    } else if (["continue-stage", "new-stage", "adjust-time"].includes(id)) {
+      show(id + "-enabled-art", !disabled);
+      show(id + "-disabled-art", disabled);
     }
   }
   const money = (cents) => decimalAmount(cents).replace(/\B(?=(\d{3})+,)/g, ".");
@@ -147,8 +180,8 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       work.setProjectBudget(false);
       return;
     }
-    const hourlyCents = amount(byId(rate).value);
-    const budgetCents = amount(byId(price).value);
+    const hourlyCents = readField(rate, () => amount(byId(rate).value));
+    const budgetCents = readField(price, () => amount(byId(price).value));
     work.setProjectBudget(true, hourlyCents, budgetCents);
     byId(rate).value = hourlyCents === null ? "" : money(hourlyCents);
     byId(price).value = budgetCents === null ? "" : money(budgetCents);
@@ -367,6 +400,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     if (shownId !== id) {
       cancelErase();
       clearRingTooltip();
+      clearFieldErrors();
       shownId = id;
       formEntry = null;
       editingEntry = null;
@@ -562,13 +596,15 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     } else {
       const name = byId("stage-name").value.trim();
       const chosenStage = stageChoice();
-      if (!chosenStage && !name) throw new Error("Digite o nome da etapa para iniciar.");
+      if (!chosenStage && !name) throw fieldFailure(selectedChoice("stage") === stageChoices.length ? "stage-name" : "stage",
+        selectedChoice("stage") === stageChoices.length ? "Digite o nome da etapa para iniciar." : "Escolha ou crie uma etapa para iniciar.");
       artist = artistChoice() ?? profiles.create(byId("artist-name").value.trim() || null);
       work.addArtist(artist.id);
       applyBilling(work);
       const idle = byId("enable-idle").checked ? byId("idle").value.trim() : "";
-      if (byId("enable-idle").checked && !idle) throw new Error("Informe após quantos minutos deseja pausar.");
-      const policy = stagePolicy([...modes.keys()][selectedChoice("mode")], idle);
+      if (byId("enable-idle").checked && !idle) throw fieldFailure("idle", "Informe após quantos minutos deseja pausar.");
+      const mode = [...modes.keys()][selectedChoice("mode")];
+      const policy = readField(modes.has(mode) ? "idle" : "mode", () => stagePolicy(mode, idle));
       stage = chosenStage ? { ...chosenStage, policy } : work.addStage(name, policy);
       if (chosenStage) work.updateStagePolicy(stage.id, policy);
     }
@@ -600,11 +636,12 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
 
   async function applyCorrection(id, entry) {
     if (!entry || correctingEntry !== entry || tracking || entry.needsRetry || entry.store.recoveryText) return;
-    const duration = parseCorrectionDuration(byId("correction-duration").value);
+    const duration = readField("correction-duration", () => parseCorrectionDuration(byId("correction-duration").value));
     const chosenArtist = artistChoice();
     const chosenStage = stageChoice();
     const name = byId("stage-name").value.trim();
-    if (!chosenStage && !name) throw new Error("Digite o nome da etapa para adicionar tempo.");
+    if (!chosenStage && !name) throw fieldFailure(selectedChoice("stage") === stageChoices.length ? "stage-name" : "stage",
+      selectedChoice("stage") === stageChoices.length ? "Digite o nome da etapa para adicionar tempo." : "Escolha ou crie uma etapa para adicionar tempo.");
     const work = cloneWork(entry);
     const artist = chosenArtist ?? profiles.create(byId("artist-name").value.trim() || null);
     work.addArtist(artist.id);
@@ -693,12 +730,13 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       let complete;
       actionDone = new Promise((resolve) => { complete = resolve; });
       closedNotice = "";
+      clearFieldErrors();
       say("error", "");
       try {
         target(id);
         return await action(id, entries.get(id), event);
       } catch (error) {
-        say("error", error.message);
+        if (!reportFieldError(error)) say("error", error.message);
       }
       finally { busy = false; complete(); refresh(); }
   }
@@ -729,9 +767,12 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     if (!tabs.includes(next)) return;
     cancelErase();
     clearRingTooltip();
+    if (selectedTab !== next) clearFieldErrors();
     selectedTab = next;
     for (const tab of tabs) {
       show("page-" + tab, tab === next);
+      show("tab-" + tab + "-active", tab === next);
+      show("tab-" + tab + "-inactive", tab !== next);
       byId("tab-" + tab).setAttribute?.("aria-selected", String(tab === next));
       byId("tab-" + tab).setAttribute?.("tabindex", tab === next ? "0" : "-1");
     }
@@ -820,18 +861,23 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     if (event?.detail > 0 || Date.now() - lastPointerErase < 500 || shownId == null || active() !== shownId || tracking) return;
     return runAction(shownId, (id, entry) => reviewPrivacy(id, entry));
   });
-  byId("artist").addEventListener("change", () => { showPickerTitle("artist"); artistFields(); });
-  byId("stage").addEventListener("change", () => { showPickerTitle("stage"); stageFields(); });
+  for (const field of fieldIds) {
+    byId(field).addEventListener("input", () => clearFieldError(field));
+    byId(field).addEventListener("change", () => clearFieldError(field));
+  }
+  byId("artist").addEventListener("change", () => { clearFieldError("artist-name"); clearFieldError("stage"); clearFieldError("stage-name"); showPickerTitle("artist"); artistFields(); });
+  byId("stage").addEventListener("change", () => { clearFieldError("stage-name"); clearFieldError("mode"); clearFieldError("idle"); showPickerTitle("stage"); stageFields(); });
   byId("mode").addEventListener("change", () => showPickerTitle("mode"));
   byId("setup").addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !editingEntry || correctingEntry || busy) return;
     editingEntry = null;
     formEntry = null;
+    clearFieldErrors();
     refresh();
     byId("new-stage").focus?.();
   });
-  byId("enable-idle").addEventListener("change", () => { byId("idle").disabled = !byId("enable-idle").checked; });
-  byId("billing-enabled").addEventListener("change", billingFields);
+  byId("enable-idle").addEventListener("change", () => { clearFieldError("idle"); byId("idle").disabled = !byId("enable-idle").checked; });
+  byId("billing-enabled").addEventListener("change", () => { clearFieldError("document-rate"); clearFieldError("project-budget"); billingFields(); });
   for (const id of ["recover", "keep"]) byId(id).addEventListener("click", () => recoveryDialog?.close(id));
   async function commitBudget() {
     const entry = tracking;
@@ -852,8 +898,8 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       try {
         const cents = amount(input.value);
         input.value = cents === null ? "" : money(cents);
-      } catch {
-        // The write or session start reports the validation failure.
+      } catch (error) {
+        reportFieldError(fieldFailure(id, error));
       }
       if (id === "budget-rate" || id === "budget-price") return commitBudget();
     });

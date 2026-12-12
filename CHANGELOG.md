@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — flat fields, inline validation and shared button artwork
+
+- Frame native text inputs with a flat shell and explicitly set white text; show field-specific validation beneath the affected control.
+- Reuse five antialiased capsule backgrounds across the full-size panel buttons, retaining live labels and the existing erase hold gate.
+- Render tabs with open-bottom SVG active shapes and independent inactive baselines instead of per-edge CSS colors.
+
 ## Unreleased — transport smoothing and contextual feedback
 
 - Use local supersampled PNG transport artwork at the reference dimensions.

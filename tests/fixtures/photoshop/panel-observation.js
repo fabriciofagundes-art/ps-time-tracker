@@ -103,7 +103,7 @@ function makePanelObservation(lifecycle) {
     await wait(200);
     const origin = el("panel-scroll").getBoundingClientRect();
     return Object.fromEntries(ids.map((id) => {
-      const box = el(id).getBoundingClientRect();
+      const box = (el(id + "-shell") ?? el(id)).getBoundingClientRect();
       return [id, [box.left - origin.left, box.top - origin.top, box.width, box.height].map(Math.round)];
     }));
   }
@@ -144,8 +144,14 @@ function makePanelObservation(lifecycle) {
     selectChoice("artist", 0);
     el("artist-name").value = "Synthetic panel artist";
     selectChoice("stage", 0);
-    el("stage-name").value = "Layout";
+    el("stage-name").value = "";
     selectChoice("mode", 0);
+    el("start").click();
+    await until(() => visible("stage-name-error"), "inline stage validation");
+    check(!el("error").textContent && el("stage-name").getAttribute("aria-invalid") === "true", "Stage error must belong to its field.");
+    el("stage-name").value = "Layout";
+    el("stage-name").dispatchEvent(new Event("input"));
+    check(!visible("stage-name-error"), "Editing the stage should clear its error.");
     check(["artist", "stage", "mode"].every((id) => !visible(id + "-placeholder")), "The field title covered a selected value.");
     el("idle").value = "1";
     check(!el("billing-enabled").checked && el("document-rate").disabled, "Billing must default to off.");
@@ -161,6 +167,7 @@ function makePanelObservation(lifecycle) {
       "Expected session view with recording controls.");
     check(!visible("stop-enabled") && visible("stop-disabled"),
       "Expected disabled vector transport styling.");
+    check(visible("tab-tracker-active") && !visible("tab-tracker-inactive"), "Active tab must use the open-bottom art.");
     const running = await layout(["panel-tabs", "doc-title", "clock-ring", "pause", "stop", "session-info"]);
     check(el("clock-ring").firstChild?.getAttribute("fill") === "none", "The clock did not produce a transparent vector.");
     await click("clock-next", () => el("clock-label").textContent === "Layout");
@@ -168,6 +175,7 @@ function makePanelObservation(lifecycle) {
     await click("tab-history", () => visible("page-history") && !visible("page-tracker"));
     await click("tab-pomodoro", () => visible("page-pomodoro") && !visible("page-history"));
     await click("tab-budget", () => visible("page-budget") && visible("budget-chart"));
+    check(visible("tab-budget-active") && !visible("tab-budget-inactive") && visible("tab-tracker-inactive"), "Tab art must follow selection.");
     const budgetLayout = await layout(["budget-rate", "budget-price", "budget-chart", "budget-legend"]);
     check(el("chart-plot").children.length === 6 && el("chart-plot").children[2]?.getAttribute("stroke") === "#ff0000", "The budget did not produce the expected transparent vector marks.");
     el("budget-rate").dispatchEvent(new Event("blur"));
