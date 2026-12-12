@@ -131,7 +131,7 @@ To test the full reopen flow, run `--panel-watch-privacy`, close the verified sa
 
     .\scripts\test-timer-host.ps1 -PhotoshopVersion 27.11.2 -Corrections
 
-The guarded panel fixture saves a timed session, adds fifteen minutes and subtracts five for the same artist and stage. It checks the unchanged session, both reasons and the recomputed cost, then saves and reopens the PSD. The remaining phases verify privacy cleanup for the corrected log and a clean layered delivery copy. Local tests also exercise underflow, invalid attribution and recovery from a discarded save.
+The guarded panel fixture saves a timed session and adds fifteen minutes for the same artist and stage. It checks the unchanged session, the reason and the recomputed cost, then saves and reopens the PSD. It saves the stages from fixture A as a local preset, reloads the plugin and applies it twice to blank fixture B. It verifies the saved stages and removal from the local library. The remaining phases verify privacy cleanup and a clean layered delivery copy. Local tests cover recovery, validation of earlier signed records and idempotent preset application.
 
 ### Measuring the floating panel
 

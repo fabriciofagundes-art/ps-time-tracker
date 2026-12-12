@@ -1,7 +1,7 @@
 const { readTrackingPolicy } = require("./timer.js");
 const { decodeWorkLog } = require("./work-log-schema.js");
 const { isAmount } = require("./billing.js");
-const { validateCorrection, validateCorrectedBalances } = require("./time-corrections.js");
+const { validateCorrection } = require("./time-corrections.js");
 
 function durableId() { return window.crypto.randomUUID(); }
 
@@ -168,14 +168,15 @@ function createWorkLog({ newId = durableId, documentId = newId(), profiles, stor
       }
       stages.splice(index, 1);
     },
-    correctTime(artistId, stageId, deltaMs, reason) {
-      if (pending) throw new Error("Encerre a sessão antes de ajustar o tempo.");
+    addManualTime(artistId, stageId, elapsedMs, reason) {
+      if (pending) throw new Error("Encerre a sessão antes de incluir horas.");
       if (!artistIds.has(artistId)) throw new Error("Escolha um artista deste documento.");
       stageIndex(stageId);
-      validateCorrection(deltaMs, reason);
-      const correction = { artistId, stageId, deltaMs, reason };
-      validateCorrectedBalances(sessions, [...corrections, correction]);
-      corrections.push({ id: allocateId(newId, usedIds), ...correction });
+      if (!Number.isSafeInteger(elapsedMs) || elapsedMs <= 0) {
+        throw new Error("Use uma duração positiva para incluir horas.");
+      }
+      validateCorrection(elapsedMs, reason);
+      corrections.push({ id: allocateId(newId, usedIds), artistId, stageId, deltaMs: elapsedMs, reason });
     },
     beginSession(artistId, stageId) {
       if (pending) throw new Error("This document already has a session in progress.");

@@ -6,6 +6,7 @@ const { createWorkLogXmp } = require("./storage/work-log-xmp.js");
 const { openWorkLogStore, removeWorkLogRecovery } = require("./storage/work-log-store.js");
 const { parseAmount, estimateProject, decimalAmount } = require("./core/billing.js");
 const { recordedTime, parseCorrectionDuration, validateCorrection } = require("./core/time-corrections.js");
+const { openStagePresets, stagesToAdd } = require("./core/stage-presets.js");
 const { requestPrivacyChoice, cancelPrivacyChoice } = require("./privacy-dialog.js");
 
 const modes = new Map([["free", "Contínuo"], ["photoshop", "Janela ativa"], ["document", "Documento ativo"]]);
@@ -62,6 +63,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   const inspected = new Map();
   const privacyChecks = new Map();
   const profiles = createArtistProfiles();
+  const presets = openStagePresets(cache);
   const modeKey = "pstt.default-mode.v1";
   const artistKey = "pstt.remembered-artist.v1";
   let mode = cache.getItem(modeKey) || "free";
@@ -78,6 +80,8 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   let shownId;
   let formEntry;
   let correctingEntry;
+  let presetEntry;
+  let presetChoices = [];
   let artistChoices = [];
   let stageChoices = [];
   let summarizedHistory;
@@ -101,7 +105,8 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   function choices(id, items, selected, extra) {
     const select = byId(id);
     while (select.firstChild) select.removeChild(select.firstChild);
-    for (const [index, item] of [...items, extra].entries()) {
+    const available = extra === undefined ? items : [...items, extra];
+    for (const [index, item] of available.entries()) {
       const option = document.createElement("option");
       option.setAttribute("value", String(index));
       option.textContent = item;
@@ -113,6 +118,15 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
 
   function artistChoice() { return artistChoices[Number(byId("artist").value)]; }
   function stageChoice() { return stageChoices[Number(byId("stage").value)]; }
+  function selectedPreset() { return presetChoices[byId("preset-list").selectedIndex]; }
+  function refreshPresetList(selectedName) {
+    presetChoices = presets.list();
+    const selected = presetChoices.findIndex((item) => item.name === selectedName);
+    const index = selected < 0 && presetChoices.length ? 0 : selected;
+    choices("preset-list", presetChoices.map(({ name }) => name), index);
+    show("preset-options", presetChoices.length > 0);
+    if (!presetChoices.length) say("preset-status", "Nenhum preset salvo neste computador.");
+  }
   const financeEnabled = (data) => data.projectBudget?.enabled ?? data.billing?.enabled ?? false;
   function billingFields() {
     show("billing-fields", byId("billing-enabled").checked);
@@ -300,6 +314,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     inspected.delete(id);
     privacyChecks.delete(id);
     if (correctingEntry === entry) correctingEntry = null;
+    if (presetEntry === entry) presetEntry = null;
     formEntry = null;
     const knownId = entry?.documentId;
     const { saved } = await host.erase((portableId) => {
@@ -337,6 +352,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       shownId = id;
       formEntry = null;
       correctingEntry = null;
+      presetEntry = null;
       correctionPage = null;
       say("error", "");
     }
@@ -358,6 +374,9 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       show("tracking-setup", !correcting);
       show("adjust-time", !correcting && !entry.needsRetry);
       show("correction-form", correcting);
+      show("stage-presets", !correcting && !entry.needsRetry);
+      show("preset-form", !correcting && presetEntry === entry);
+      show("save-preset-fields", entry.data.stages.some((stage) => !stage.archived));
       show("idle-fields", byId("enable-idle").checked);
       billingFields();
     }
@@ -478,22 +497,18 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
 
   async function applyCorrection(id, entry) {
     if (!entry || correctingEntry !== entry || tracking || entry.needsRetry || entry.store.recoveryText) return;
-    const operation = byId("correction-operation").value;
-    if (operation !== "add" && operation !== "subtract") throw new Error("Escolha a ação da correção.");
     const duration = parseCorrectionDuration(byId("correction-duration").value);
-    const deltaMs = operation === "subtract" ? -duration : duration;
     const reason = byId("correction-reason").value.trim();
-    validateCorrection(deltaMs, reason);
+    validateCorrection(duration, reason);
     const chosenArtist = artistChoice();
     const chosenStage = stageChoice();
-    if (deltaMs < 0 && (!chosenArtist || !chosenStage)) throw new Error("Escolha um artista e uma etapa com tempo registrado.");
     const name = byId("stage-name").value.trim();
     if (!chosenStage && !name) throw new Error("Digite o nome da etapa para registrar a correção.");
     const work = cloneWork(entry);
     const artist = chosenArtist ?? profiles.create(byId("artist-name").value.trim() || null);
     work.addArtist(artist.id);
     const stage = chosenStage ?? work.addStage(name, { mode });
-    work.correctTime(artist.id, stage.id, deltaMs, reason);
+    work.addManualTime(artist.id, stage.id, duration, reason);
     privacyChecks.delete(id);
     entry.work = work;
     entry.written = true;
@@ -524,6 +539,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       inspected.delete(id);
       skipped.add(id);
       if (correctingEntry === entry) correctingEntry = null;
+      if (presetEntry === entry) presetEntry = null;
       formEntry = null;
     },
     async recover(id, entry) {
@@ -536,7 +552,6 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       if (!entry || tracking || entry.needsRetry || entry.store.recoveryText) return;
       const selectedStageId = stageChoice()?.id;
       correctingEntry = entry;
-      byId("correction-operation").selectedIndex = 0;
       byId("correction-duration").value = "";
       byId("correction-reason").value = "";
       artistFields(selectedStageId);
@@ -548,6 +563,50 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       artistFields(selectedStageId);
     },
     "apply-correction": applyCorrection,
+    "stage-presets"(id, entry) {
+      if (!entry || tracking || entry.needsRetry || entry.store.recoveryText) return;
+      if (presetEntry === entry) {
+        presetEntry = null;
+        return;
+      }
+      byId("preset-name").value = "";
+      say("preset-status", "");
+      refreshPresetList();
+      presetEntry = entry;
+    },
+    "save-preset"(id, entry) {
+      if (!entry || presetEntry !== entry || entry.needsRetry) return;
+      const name = byId("preset-name").value.trim();
+      presets.save(name, entry.data.stages);
+      byId("preset-name").value = "";
+      refreshPresetList(name);
+      say("preset-status", "Preset salvo neste computador.");
+    },
+    "delete-preset"(id, entry) {
+      const selected = selectedPreset();
+      if (!entry || presetEntry !== entry || !selected) return;
+      presets.remove(selected.name);
+      say("preset-status", "Preset excluído.");
+      refreshPresetList();
+    },
+    async "apply-preset"(id, entry) {
+      const selected = selectedPreset();
+      if (!entry || presetEntry !== entry || !selected || tracking || entry.needsRetry || entry.store.recoveryText) return;
+      const stages = stagesToAdd(selected, entry.data.stages);
+      if (!stages.length) {
+        say("preset-status", "Este PSD já tem as etapas do preset.");
+        return;
+      }
+      const work = cloneWork(entry);
+      for (const { name, policy } of stages) work.addStage(name, policy);
+      decodeWorkLog(JSON.stringify(work.snapshot()));
+      privacyChecks.delete(id);
+      entry.work = work;
+      entry.written = true;
+      formEntry = null;
+      await write(entry);
+      say("preset-status", "Etapas adicionadas. Salve o PSD para gravá-las.");
+    },
     async "apply-billing"(id, entry) {
       if (tracking || !entry || entry.store.recoveryText) return;
       const work = cloneWork(entry);

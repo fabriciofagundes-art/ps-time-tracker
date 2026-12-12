@@ -26,7 +26,7 @@ function makePanelObservation(lifecycle) {
   function check(condition, message) { if (!condition) throw new Error(message); }
   function target(id) {
     const state = lifecycle.fixtureSnapshot();
-    check(state.safe && state.docs.some((doc) => doc.id === id && doc.label === "a"), "Expected generated fixture A.");
+    check(state.safe && state.docs.some((doc) => doc.id === id), "Expected a generated fixture.");
     return Array.from(photoshop.app.documents).find((doc) => doc.id === id);
   }
   async function until(predicate, label) {
@@ -198,23 +198,19 @@ function makePanelObservation(lifecycle) {
     target(id);
     const before = JSON.parse((await host(id).read()).text);
     await click("inspect", () => visible("setup"));
-    for (const [operation, duration, reason] of [[0, "00:15:00", "Offline synthetic study"],
-      [1, "00:05:00", "Exclude synthetic setup"]]) {
-      await click("adjust-time", () => visible("correction-form"));
-      el("correction-operation").selectedIndex = operation;
-      el("correction-duration").value = duration;
-      el("correction-reason").value = reason;
-      await click("apply-correction", () => !visible("correction-form") && visible("correction-log"));
-      check(el("correction-items").textContent.includes(reason), "The adjustment is absent from the audit history.");
-    }
+    await click("adjust-time", () => visible("correction-form"));
+    check(!el("correction-operation"), "Manual hours should only offer addition.");
+    el("correction-duration").value = "00:15:00";
+    el("correction-reason").value = "Offline synthetic study";
+    await click("apply-correction", () => !visible("correction-form") && visible("correction-log"));
+    check(el("correction-items").textContent.includes("Offline synthetic study"), "The addition is absent from the audit history.");
     const data = JSON.parse((await host(id).read()).text);
     const session = before.sessions[0];
     check(data.schemaVersion === 4 && JSON.stringify(data.sessions) === JSON.stringify(before.sessions)
-      && data.corrections.length === 2 && data.corrections[0].deltaMs === 900000
-      && data.corrections[1].deltaMs === -300000
-      && data.corrections.every((item) => item.artistId === session.artistId && item.stageId === session.stageId),
+      && data.corrections.length === 1 && data.corrections[0].deltaMs === 900000
+      && data.corrections[0].artistId === session.artistId && data.corrections[0].stageId === session.stageId,
       "The corrections modified original sessions or changed attribution.");
-    const adjusted = firstElapsedMs + 600000;
+    const adjusted = firstElapsedMs + 900000;
     const labor = String(Math.round(adjusted * 12050 / 3600000)).padStart(3, "0");
     check(el("history").textContent === clock(adjusted, true)
       && el("project-cost").textContent.endsWith(labor.slice(0, -2) + "," + labor.slice(-2)),
@@ -222,21 +218,73 @@ function makePanelObservation(lifecycle) {
     await save(id);
     await until(() => el("storage").textContent === "Histórico salvo no PSD.", "saved corrections");
     await close(id);
-    return { corrections: 2, netAdjustmentMs: 600000, sessionsPreserved: true, costRecalculated: true };
+    return { additions: 1, addedMs: 900000, sessionsPreserved: true, costRecalculated: true };
   }
   async function panelVerifyCorrections() {
     const id = photoshop.app.activeDocument.id;
     target(id);
     await until(() => visible("correction-history"), "saved corrections preview");
-    check(el("history").textContent === clock(firstElapsedMs + 600000, true)
+    check(el("history").textContent === clock(firstElapsedMs + 900000, true)
       && el("storage").textContent === "Histórico salvo no PSD." && target(id).saved,
       "The PSD did not reopen with the adjusted duration.");
     await click("toggle-correction-log", () => visible("correction-log"));
-    check(el("correction-items").textContent.includes("Offline synthetic study")
-      && el("correction-items").textContent.includes("Exclude synthetic setup"),
-      "The two correction reasons did not survive save and reopen.");
+    check(el("correction-items").textContent.includes("Offline synthetic study"),
+      "The reason did not survive save and reopen.");
     await close(id);
     return { adjustedTimeRestored: true, auditRestored: true, openDocuments: 0 };
+  }
+  async function panelSavePreset() {
+    const id = photoshop.app.activeDocument.id;
+    target(id);
+    const source = JSON.parse((await host(id).read()).text);
+    await click("inspect", () => visible("setup"));
+    await click("adjust-time", () => visible("correction-form"));
+    el("stage").selectedIndex = source.stages.length;
+    el("stage-name").value = "Synthetic review";
+    el("correction-duration").value = "00:01:00";
+    el("correction-reason").value = "Synthetic offline review";
+    await click("apply-correction", () => !visible("correction-form"));
+    await click("stage-presets", () => visible("preset-form"));
+    el("preset-name").value = "Synthetic workflow";
+    await click("save-preset", () => visible("preset-options"));
+    const presets = JSON.parse(cache.getItem("pstt.stage-presets.v1"));
+    check(presets.length === 1 && presets[0].name === "Synthetic workflow"
+      && presets[0].stages.map(({ name }) => name).join("|") === "Layout|Synthetic review"
+      && presets[0].stages[0].policy.idleAfterSeconds === 60, "The preset lost source stages or their policies.");
+    await save(id);
+    await close(id);
+    return { presetSaved: true, stageCount: 2 };
+  }
+  async function panelApplyPreset() {
+    const id = photoshop.app.activeDocument.id;
+    target(id);
+    check(lifecycle.fixtureSnapshot().active === "b" && (await host(id).read()).text === null,
+      "Expected blank generated fixture B.");
+    await click("inspect", () => visible("setup"));
+    await click("stage-presets", () => visible("preset-options"));
+    await click("apply-preset", () => el("preset-status").textContent.includes("Etapas adicionadas"));
+    const data = await host(id).read();
+    const log = JSON.parse(data.text);
+    check(log.stages.map(({ name }) => name).join("|") === "Layout|Synthetic review"
+      && log.stages[0].policy.idleAfterSeconds === 60 && log.artists.length === 0 && log.sessions.length === 0
+      && !log.corrections && !log.projectBudget, "The preset did not preserve stages independently of source history.");
+    await click("apply-preset", () => el("preset-status").textContent.includes("já tem"));
+    check((await host(id).read()).text === data.text, "A repeated preset application duplicated stages.");
+    await save(id);
+    await close(id);
+    return { presetReusedAfterReload: true, addedStages: 2, repeatedApplyUnchanged: true };
+  }
+  async function panelVerifyPreset() {
+    const id = photoshop.app.activeDocument.id;
+    target(id);
+    const { text, saved } = await host(id).read();
+    check(saved && JSON.parse(text).stages.length === 2, "The saved preset stages did not survive reopen.");
+    await click("inspect", () => visible("setup"));
+    await click("stage-presets", () => visible("preset-options"));
+    await click("delete-preset", () => !visible("preset-options"));
+    check((await host(id).read()).text === text, "Deleting a local preset modified the PSD.");
+    await close(id);
+    return { presetStagesRestored: true, localDeletionPreservedDocument: true, openDocuments: 0 };
   }
   async function seedPrivacyTest(id, withLayer = false) {
     const adapter = createXmpAdapter(photoshop.action, xmp);
@@ -379,7 +427,7 @@ function makePanelObservation(lifecycle) {
       deliveryCopy = undefined;
     }
     const state = lifecycle.fixtureSnapshot();
-    check(state.safe && state.docs.every((doc) => doc.label === "a"), "Test cleanup refused an unknown document.");
+    check(state.safe, "Test cleanup refused an unknown document.");
     cancelPrivacyChoice();
     await privacyWatcher?.dispose();
     await panel?.dispose();
@@ -389,10 +437,12 @@ function makePanelObservation(lifecycle) {
     assertEmpty(photoshop.app);
     cache.removeItem("pstt.default-mode.v1");
     cache.removeItem("pstt.remembered-artist.v1");
+    cache.removeItem("pstt.stage-presets.v1");
     return { openDocuments: 0 };
   }
   return { panelConnect, panelLayout, panelFirst, panelNext, panelRecover, panelKeep, panelCopy, panelErase,
     panelVerifyErase, panelWatchPrivacy, panelCloseWarning, panelChooseReopen, panelConfirmReopened, panelCleanup,
-    panelPreviewDelivery: () => panelCopy(true), panelSaveDelivery, panelCorrectTime, panelVerifyCorrections };
+    panelPreviewDelivery: () => panelCopy(true), panelSaveDelivery, panelCorrectTime, panelVerifyCorrections,
+    panelSavePreset, panelApplyPreset, panelVerifyPreset };
 }
 module.exports = { makePanelObservation };

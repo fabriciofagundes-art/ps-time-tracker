@@ -1,5 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
 const { mountPanel, showResizeGripper, lastStage, clock, stagePolicy } = require("../plugin/panel.js");
 
 test("artist selection prefers that artist's latest available stage", () => {
@@ -102,4 +103,97 @@ test("requests the native resize handle only for the requested plugin panel", as
   assert.equal(await showResizeGripper(core, "hostTest"), true);
   assert.deepEqual(calls, [{ type: "panel", target: "hostTest", value: false }]);
   assert.equal(await showResizeGripper({}, "hostTest"), false);
+});
+
+test("panel reuses a preset in another document and records added hours through its normal controls", async (t) => {
+  function control() {
+    const children = [];
+    return {
+      style: {}, selectedIndex: 0, textContent: "",
+      get firstChild() { return children[0]; },
+      get value() { return children[this.selectedIndex]?.value ?? ""; },
+      appendChild(child) { children.push(child); },
+      removeChild(child) { children.splice(children.indexOf(child), 1); },
+      setAttribute(name, value) { Object.defineProperty(this, name, { value, configurable: true }); },
+      addEventListener(event, listener) { this[event] = listener; }
+    };
+  }
+  const controls = new Map();
+  function element(id) {
+    if (!controls.has(id)) controls.set(id, control());
+    return controls.get(id);
+  }
+  function input(id, value) { element(id).setAttribute("value", value); }
+  t.mock.method(globalThis, "setInterval", () => 0);
+  const previous = { document: globalThis.document, window: globalThis.window };
+  globalThis.document = { getElementById: element, createElement: control };
+  globalThis.window = { crypto: { randomUUID } };
+  t.after(() => Object.assign(globalThis, previous));
+
+  const a = { id: 201, name: "A.psd", saved: true };
+  const b = { id: 202, name: "B.psd", saved: true };
+  const app = { documents: [a, b], activeDocument: a };
+  const xmpPackets = new Map([[a.id, JSON.stringify({
+    schemaVersion: 1, documentId: "test-source", artists: [{ id: "a", displayName: null }],
+    stages: [{ id: "original-stage", name: "Draft", archived: false,
+      policy: { mode: "document", idleAfterSeconds: 60, autoResumeAfterIdle: true } }],
+    sessions: [{ id: "s", artistId: "a", stageId: "original-stage", elapsedMs: 1000 }]
+  })]]);
+  const writes = [];
+  const cache = new Map();
+  const panel = mountPanel({
+    photoshop: {
+      app, core: { executeAsModal: (callback) => callback() },
+      action: { async batchPlay([request]) {
+        const id = request._target[1]._id;
+        if (request._obj === "get") return [{ XMPMetadataAsUTF8: xmpPackets.get(id) ?? "" }];
+        assert.equal(id, b.id);
+        writes.push(id);
+        b.saved = false;
+        xmpPackets.set(id, request.to.XMPMetadataAsUTF8);
+        return [{}];
+      } }
+    },
+    xmp: { XMPMeta: class {
+      constructor(text) { this.text = text; }
+      static registerNamespace() {}
+      getProperty() { return this.text ? { value: this.text } : undefined; }
+      setProperty(ns, key, value) { this.text = value; }
+      serialize() { return this.text; }
+    } },
+    cache: { getItem: (key) => cache.get(key), setItem: (key, value) => cache.set(key, value), removeItem: (key) => cache.delete(key) }
+  });
+  try {
+    await element("inspect").click();
+    await element("stage-presets").click();
+    input("preset-name", "Workflow");
+    await element("save-preset").click();
+    assert.equal(element("preset-status").textContent, "Preset salvo neste computador.");
+    assert.deepEqual(writes, []);
+    app.activeDocument = b;
+    panel.refresh();
+    await element("inspect").click();
+    await element("stage-presets").click();
+    await element("apply-preset").click();
+    await element("apply-preset").click();
+    const imported = JSON.parse(xmpPackets.get(b.id));
+    assert.equal(imported.stages.length, 1);
+    assert.notEqual(imported.stages[0].id, "original-stage");
+    assert.equal(imported.stages[0].policy.idleAfterSeconds, 60);
+    assert.deepEqual(imported.sessions, []);
+    assert.deepEqual(imported.artists, []);
+    assert.deepEqual(writes, [b.id]);
+
+    await element("adjust-time").click();
+    input("correction-duration", "00:15:00");
+    input("correction-reason", "Offline draft");
+    await element("apply-correction").click();
+    const extended = JSON.parse(xmpPackets.get(b.id));
+    assert.equal(element("error").textContent, "");
+    assert.equal(element("history").textContent, "00:15:00,000");
+    assert.equal(extended.corrections[0].deltaMs, 900000);
+    assert.equal(extended.corrections[0].stageId, imported.stages[0].id);
+  } finally {
+    await panel.dispose();
+  }
 });

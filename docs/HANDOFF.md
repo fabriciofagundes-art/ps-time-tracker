@@ -242,3 +242,15 @@ The panel records a signed duration, an artist, a stage and a reason as a separa
 | Development panel | Manifest validation, load and panel-show passed in the empty Photoshop session. | PASS |
 
 Stage presets and Save As history handling are the remaining v0.8 work.
+
+## v0.8.1 manual hours and stage presets — 2026-12-11
+
+The owner chose positive-only manual entry. **Incluir horas** keeps the artist, stage, duration and reason. Previously saved negative entries remain readable and keep their effect on the accumulated time. The stage preset library saves ordered names and tracking policies from active stages on this computer. Applying a preset adds missing stages, preserves the destination history and uses the normal PSD save path.
+
+| Scenario | Observed | Result |
+| --- | --- | --- |
+| Local suite | 74 tests passed. Covered positive-only writes, legacy negative entries, recovery, retention of local presets, repeated application and a simulated panel workflow across two documents. | PASS |
+| Photoshop 27.11.2 manifest and session | Adobe accepted the manifest. A count-only probe confirmed one open document. | PASS for validation |
+| Native panel, synthetic PSD save/reopen and reload | The test runner is prepared. The authorized test session needs to be empty before running the fixture or loading v0.8.1. | BLOCKED by the occupied session |
+
+The next product milestone is Save As history handling.

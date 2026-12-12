@@ -60,14 +60,15 @@ try {
             return
         }
         $operations = if ($Corrections) {
-            @('--panel-first','--panel-correct-time','--panel-verify-corrections','--panel-copy','--panel-erase','--panel-verify-erase')
+            @('--panel-first','--panel-correct-time','--panel-verify-corrections','--panel-save-preset',
+              '--panel-apply-preset','--panel-verify-preset','--panel-copy','--panel-erase','--panel-verify-erase')
         } elseif ($Privacy) {
             @('--panel-first','--panel-copy','--panel-erase','--panel-verify-erase')
         } else {
             @('--panel-first','--panel-next','--panel-recover','--panel-keep','--panel-copy','--panel-erase','--panel-verify-erase')
         }
         foreach ($operation in $operations) {
-            if ($operation -eq '--panel-recover') {
+            if ($operation -in @('--panel-recover', '--panel-apply-preset')) {
                 & $uxp Reload -PhotoshopVersion $PhotoshopVersion -HostRun $run.runId
                 if ($LASTEXITCODE -ne 0) { throw 'Panel reload failed.' }
                 $watch = Invoke-TimerCommand '--watch'
@@ -75,7 +76,8 @@ try {
                 $ready = Invoke-TimerCommand '--panel-connect'
                 if (-not $ready.empty) { throw 'Expected empty panel.' }
             }
-            & $opener -HostRun $run.runId -PhotoshopVersion $PhotoshopVersion -Fixture a
+            $fixture = if ($operation -in @('--panel-apply-preset', '--panel-verify-preset')) { 'b' } else { 'a' }
+            & $opener -HostRun $run.runId -PhotoshopVersion $PhotoshopVersion -Fixture $fixture
             $result = Invoke-TimerCommand $operation
             $result | Select-Object -ExcludeProperty request,runId | ConvertTo-Json -Compress
         }

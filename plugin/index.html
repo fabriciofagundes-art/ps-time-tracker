@@ -71,16 +71,29 @@
           <p>O artista, a etapa e o tempo acompanham o PSD quando você o salva.</p>
           <sp-button id="start" variant="cta">Iniciar sessão</sp-button>
         </div>
-        <sp-button id="adjust-time">Ajustar tempo…</sp-button>
+        <sp-button id="adjust-time">Incluir horas…</sp-button>
         <div id="correction-form">
-          <label for="correction-operation">Ação</label>
-          <select id="correction-operation"><option value="add">Adicionar tempo</option><option value="subtract">Subtrair tempo</option></select>
           <label for="correction-duration">Duração (hh:mm:ss)</label>
           <input id="correction-duration" type="text" placeholder="00:15:00">
           <label for="correction-reason">Motivo</label>
           <input id="correction-reason" type="text" maxlength="200">
-          <sp-button id="apply-correction" variant="cta">Registrar correção</sp-button>
+          <sp-button id="apply-correction" variant="cta">Registrar horas</sp-button>
           <sp-button id="cancel-correction">Cancelar</sp-button>
+        </div>
+        <sp-button id="stage-presets">Presets de etapas…</sp-button>
+        <div id="preset-form">
+          <div id="preset-options">
+            <label for="preset-list">Preset salvo</label>
+            <select id="preset-list"></select>
+            <sp-button id="apply-preset" variant="cta">Aplicar a este PSD</sp-button>
+            <sp-button id="delete-preset">Excluir preset</sp-button>
+          </div>
+          <div id="save-preset-fields">
+            <label for="preset-name">Nome do novo preset</label>
+            <input id="preset-name" type="text">
+            <sp-button id="save-preset">Salvar etapas deste PSD</sp-button>
+          </div>
+          <p id="preset-status" aria-live="polite"></p>
         </div>
         <sp-button id="leave">Deixar de acompanhar</sp-button>
       </section>

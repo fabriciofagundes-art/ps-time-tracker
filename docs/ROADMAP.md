@@ -23,6 +23,7 @@ The Windows Photoshop 27.11.2 host passed the environment, XMP, timer, attributi
 | v0.7 | Privacy prompt, full tracker-data removal, save verification and native post-close notice. |
 | v0.7.1 | Layered delivery copy with original history preserved. Native reopen for privacy review and clean PSD on-disk verification passed on Photoshop 27.11.2. |
 | v0.8 | Manual corrections with an audit history and adjusted project cost. Stage presets and Save As handling are the next parts of this milestone. |
+| v0.8.1 | Positive-only manual time entry and a local library of stage presets. Save As history handling is next. |
 | v0.9 | Consolidated donut chart, artist bar charts, filters and exports |
 | v1.0 | Integration tests, documentation and first stable public release |
 

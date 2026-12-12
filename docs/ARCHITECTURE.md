@@ -38,9 +38,13 @@ The workLog property accepts JSON schema versions 1 through 4. The product names
 
 ## Manual time corrections
 
-The first correction upgrades the log to schema version 4. Each append-only entry contains a durable ID, artist ID, stage ID, signed millisecond adjustment and reason. Older logs open with their original version until a correction is added. An adjustment leaves timed sessions intact. Correcting an earlier adjustment adds an inverse entry. The model and reader reject a negative adjusted total for any artist and stage. Stages with a correction are kept available for audit, including when archived.
+The first manual addition upgrades the log to schema version 4. Each append-only entry contains a durable ID, artist ID, stage ID, millisecond adjustment and reason. Older logs open with their original version until a manual entry is added. The writer accepts positive durations. The reader preserves valid negative entries from v0.8.0 and rejects a negative adjusted total for any artist and stage. Stages with manual entries remain available for audit, including when archived.
 
 The document total and project cost use the sum of timed sessions and corrections. The existing checkpoint and recovery paths save the complete log, including the list of audit entries. All correction data lives in the tracker namespace and is covered by privacy cleanup and the delivery copy workflow.
+
+## Stage presets
+
+The preset library lives in plugin-local storage under its own versioned key. A named preset contains only ordered stage names and validated tracking policies from the source PSD's active stages. Application matches existing stage names case-insensitively by occurrence, including archived stages, then appends missing entries with new IDs. Existing stages, policies and histories are preserved. Applying the same preset again is idempotent. The destination work log stores the new stage records through the existing checkpoint path.
 
 ## Project budget and estimated cost
 

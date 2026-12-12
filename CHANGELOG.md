@@ -90,4 +90,8 @@
 - Save corrections alongside the original timed sessions and use the adjusted total for project cost.
 - Show correction history in the panel and include it in tracker privacy cleanup.
 
+## Unreleased — v0.8.1 manual hours and stage presets
+- Offer positive manual time entry and preserve signed records saved by earlier builds.
+- Save named local presets from active stages and add missing stages to another PSD.
+
 No installable release yet.

@@ -28,12 +28,17 @@ Clique em **Aplicar valores do projeto**, inicie uma sessão e acompanhe o custo
 
 Para preservar o histórico de trabalho, abra **Fechar com privacidade… → Criar cópia limpa**. O Photoshop abre a duplicata com **- entrega** no nome. Salve essa aba como um **novo PSD** e aguarde a confirmação da limpeza antes de enviar. Use a aba original para continuar registrando tempo.
 
-### Ajustes manuais de tempo
+### Incluir horas manualmente
 
-1. Com a sessão encerrada, clique em **Ajustar tempo…** e confira o artista e a etapa selecionados.
-2. Escolha **Adicionar tempo** ou **Subtrair tempo**, informe a duração no formato `hh:mm:ss` e descreva o motivo. Por exemplo, use `00:15:00` para registrar quinze minutos trabalhados fora do Photoshop.
-3. Clique em **Registrar correção**. Confira o total atualizado e use **Ver correções** para consultar o motivo e a atribuição. Salve o PSD para guardar a alteração.
-4. Para desfazer um ajuste, registre a mesma duração com a ação oposta e informe o motivo. A subtração precisa caber no total do artista na etapa escolhida.
+1. Com a sessão encerrada, clique em **Incluir horas…** e confira o artista e a etapa selecionados.
+2. Informe a duração no formato `hh:mm:ss` e descreva o motivo. Use `00:15:00` para registrar quinze minutos trabalhados fora do Photoshop.
+3. Clique em **Registrar horas**. Confira o total atualizado e use **Ver correções** para consultar o motivo e a atribuição. Salve o PSD para guardar a inclusão.
+
+### Reutilizar etapas em outro PSD
+
+1. No PSD com as etapas prontas, abra **Presets de etapas…**, dê um nome ao preset e clique em **Salvar etapas deste PSD**.
+2. Em outro PSD acompanhado, abra **Presets de etapas…**, escolha o preset e clique em **Aplicar a este PSD**. As etapas adicionadas mantêm a ordem e a política de registro do preset. As etapas que já existem ficam como estão.
+3. Salve o PSD de destino. Para remover um preset da biblioteca local, selecione-o e clique em **Excluir preset**. As etapas que você já aplicou continuam nos respectivos PSDs.
 
 ## Ajustar o tamanho do painel
 
