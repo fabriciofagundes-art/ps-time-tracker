@@ -167,15 +167,20 @@ function makePanelObservation(lifecycle) {
       "Expected session view with recording controls.");
     check(!visible("stop-enabled") && visible("stop-disabled"),
       "Expected disabled vector transport styling.");
-    check(visible("tab-tracker-active") && !visible("tab-tracker-inactive"), "Active tab must use the open-bottom art.");
+    check(visible("tab-tracker-active") && !visible("tab-tracker-inactive") && !visible("tab-tracker-baseline") && visible("tab-history-baseline"), "Active tab must use the open-bottom art and only inactive tabs have a baseline.");
     const running = await layout(["panel-tabs", "doc-title", "clock-ring", "pause", "stop", "session-info"]);
     check(el("clock-ring").firstChild?.getAttribute("fill") === "none", "The clock did not produce a transparent vector.");
     await click("clock-next", () => el("clock-label").textContent === "Layout");
+    await until(() => !visible("clock-outgoing") && el("clock-current").style.left === "0px", "forward slide settled");
+    await click("clock-previous", () => el("clock-label").textContent === "Esta sessão");
+    await until(() => !visible("clock-outgoing") && el("clock-current").style.left === "0px", "backward slide settled");
+    await click("clock-next", () => el("clock-label").textContent === "Layout");
     await click("clock-next", () => el("clock-label").textContent === "Tempo total");
+    await until(() => !visible("clock-outgoing") && el("clock-current").style.left === "0px", "rapid navigation settled");
     await click("tab-history", () => visible("page-history") && !visible("page-tracker"));
     await click("tab-pomodoro", () => visible("page-pomodoro") && !visible("page-history"));
     await click("tab-budget", () => visible("page-budget") && visible("budget-chart"));
-    check(visible("tab-budget-active") && !visible("tab-budget-inactive") && visible("tab-tracker-inactive"), "Tab art must follow selection.");
+    check(visible("tab-budget-active") && !visible("tab-budget-inactive") && visible("tab-tracker-inactive") && !visible("tab-budget-baseline") && visible("tab-tracker-baseline"), "Tab art and baseline must follow selection.");
     const budgetLayout = await layout(["budget-rate", "budget-price", "budget-chart", "budget-legend"]);
     check(el("chart-plot").children.length === 6 && el("chart-plot").children[2]?.getAttribute("stroke") === "#ff0000", "The budget did not produce the expected transparent vector marks.");
     el("budget-rate").dispatchEvent(new Event("blur"));

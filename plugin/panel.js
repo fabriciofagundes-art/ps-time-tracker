@@ -7,7 +7,7 @@ const { openWorkLogStore, removeWorkLogRecovery } = require("./storage/work-log-
 const { parseAmount, estimateProject, decimalAmount } = require("./core/billing.js");
 const { recordedTime, parseCorrectionDuration } = require("./core/time-corrections.js");
 const { requestPrivacyChoice, cancelPrivacyChoice } = require("./privacy-dialog.js");
-const { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt } = require("./panel-display.js");
+const { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets } = require("./panel-display.js");
 
 const modes = new Map([["free", "Contínuo"], ["photoshop", "Janela ativa"], ["document", "Documento ativo"]]);
 const states = { active: "Contando tempo", "manual-paused": "Pausa manual", "auto-paused": "Pausa automática" };
@@ -76,7 +76,10 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     say(field + "-error", "");
     show(field + "-error", false);
     byId(field).setAttribute?.("aria-invalid", "false");
-    if (!["artist", "stage", "mode"].includes(field)) byId(field + "-shell").setAttribute?.("class", "text-field-shell");
+    if (!["artist", "stage", "mode"].includes(field)) {
+      const focused = document.activeElement === byId(field);
+      byId(field + "-shell").setAttribute?.("class", "text-field-shell" + (focused ? " focused" : ""));
+    }
   }
   function clearFieldErrors() {
     for (const field of [...invalidFields]) clearFieldError(field);
@@ -111,6 +114,8 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   let recent = null;
   let clockPage = 0;
   let drawnRing = "";
+  let lastClockBands = [];
+  let clockSlide;
   let selectedTab = "tracker";
   let budgetSource;
   let drawnBudget;
@@ -234,6 +239,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     if (!visibleBands.some(({ time }) => time > 0n)) {
       visibleBands.push({ time: 1n, color: stage ? visibleBands[0]?.color ?? colors[0] : "#b3b3b3", thick: !!stage });
     }
+    lastClockBands = visibleBands;
     tooltipBands = !session && !stage ? visibleBands : [];
     updateRingTooltip();
     const signature = visibleBands.map(({ time, color, thick }) => [visibleBands.length === 1 ? 1 : time, color, thick].join(":")).join(";");
@@ -398,6 +404,8 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     const id = tracking?.id ?? activeId;
     const entry = entries.get(id);
     if (shownId !== id) {
+      cancelClockSlide();
+      lastClockBands = [];
       cancelErase();
       clearRingTooltip();
       clearFieldErrors();
@@ -490,6 +498,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       void runAction(id, () => write(entry));
     }
     show("history-summary", summary);
+    if (!tracking && clockSlide) cancelClockSlide();
     show("clock-view", !!tracking || summary);
     show("session-info", !!tracking || summary);
     if (tracking || summary) showClock(history, timer, hasHistory);
@@ -765,6 +774,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   const tabs = ["tracker", "history", "budget", "pomodoro"];
   function selectTab(next) {
     if (!tabs.includes(next)) return;
+    cancelClockSlide();
     cancelErase();
     clearRingTooltip();
     if (selectedTab !== next) clearFieldErrors();
@@ -773,6 +783,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       show("page-" + tab, tab === next);
       show("tab-" + tab + "-active", tab === next);
       show("tab-" + tab + "-inactive", tab !== next);
+      show("tab-" + tab + "-baseline", tab !== next);
       byId("tab-" + tab).setAttribute?.("aria-selected", String(tab === next));
       byId("tab-" + tab).setAttribute?.("tabindex", tab === next ? "0" : "-1");
     }
@@ -790,8 +801,49 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       byId("tab-" + next).focus?.();
     });
   }
+  function cancelClockSlide() {
+    if (clockSlide) clearInterval(clockSlide.interval);
+    clockSlide = undefined;
+    byId("clock-current").style.left = "0px";
+    show("clock-outgoing", false);
+  }
+  function navigateClock(offset) {
+    if (!tracking || selectedTab !== "tracker" || busy || disposed) return;
+    cancelClockSlide();
+    clearRingTooltip();
+    const viewport = byId("clock-viewport").getBoundingClientRect?.();
+    const distance = viewport?.width ?? 0;
+    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    let animate = distance > 0 && lastClockBands.length > 0 && !reduced;
+    if (animate) {
+      try {
+        for (const part of ["label", "hours", "minutes", "seconds"]) {
+          say("clock-old-" + part, byId("clock-" + part).textContent);
+        }
+        drawRing(byId("clock-old-ring"), lastClockBands);
+      } catch { animate = false; }
+    }
+    clockPage = (clockPage + offset + 3) % 3;
+    if (!animate) { refresh(); return; }
+    const outgoing = byId("clock-outgoing");
+    const incoming = byId("clock-current");
+    outgoing.style.left = "0px";
+    incoming.style.left = offset * distance + "px";
+    show("clock-outgoing", true);
+    const state = { when: Date.now(), interval: undefined };
+    clockSlide = state;
+    refresh();
+    state.interval = setInterval(() => {
+      if (clockSlide !== state) return;
+      if (!tracking || selectedTab !== "tracker" || disposed) { cancelClockSlide(); return; }
+      const frame = slideOffsets(Date.now() - state.when, distance, offset);
+      if (frame.done) { cancelClockSlide(); return; }
+      outgoing.style.left = frame.outgoing.toFixed(2) + "px";
+      incoming.style.left = frame.incoming.toFixed(2) + "px";
+    }, 16);
+  }
   for (const [button, offset] of [["clock-previous", -1], ["clock-next", 1]]) {
-    wirePress(byId(button), () => { clockPage = (clockPage + offset + 3) % 3; refresh(); });
+    wirePress(byId(button), () => navigateClock(offset));
   }
   function clearRingTooltip() {
     ringPointer = undefined;
@@ -799,13 +851,14 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     show("clock-tooltip", false);
   }
   function updateRingTooltip() {
-    const name = ringPointer && selectedTab === "tracker"
+    const name = !clockSlide && ringPointer && selectedTab === "tracker"
       ? ringStageAt(tooltipBands, ringPointer.x, ringPointer.y) : null;
     if (name) say("clock-tooltip", name);
     show("clock-tooltip", !!name);
   }
   const ring = byId("clock-ring");
   function pointRing(event) {
+    if (clockSlide) return;
     const box = ring.getBoundingClientRect?.();
     if (!box?.width || !box.height || !Number.isFinite(event.clientX) || !Number.isFinite(event.clientY)) return;
     ringPointer = { x: (event.clientX - box.left) * 208 / box.width, y: (event.clientY - box.top) * 208 / box.height };
@@ -862,6 +915,11 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     return runAction(shownId, (id, entry) => reviewPrivacy(id, entry));
   });
   for (const field of fieldIds) {
+    if (!["artist", "stage", "mode"].includes(field)) {
+      const shell = byId(field + "-shell");
+      byId(field).addEventListener("focus", () => shell.setAttribute?.("class", "text-field-shell focused" + (invalidFields.has(field) ? " invalid" : "")));
+      byId(field).addEventListener("blur", () => shell.setAttribute?.("class", "text-field-shell" + (invalidFields.has(field) ? " invalid" : "")));
+    }
     byId(field).addEventListener("input", () => clearFieldError(field));
     byId(field).addEventListener("change", () => clearFieldError(field));
   }
@@ -909,6 +967,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   return { refresh, reviewReopened: (id) => runAction(id, reviewPrivacy), async dispose() {
     disposed = true;
     clearInterval(interval);
+    cancelClockSlide();
     cancelErase();
     clearRingTooltip();
     cancelPrivacyChoice();

@@ -41,6 +41,7 @@ input, .pill, select, .tab, .clock-arrow { color: inherit; font-family: inherit;
 }
 #panel-tabs .tab-art { position: absolute; top: 0; left: 0; width: 100%; height: 28px; pointer-events: none; }
 #panel-tabs .tab-label { position: relative; pointer-events: none; }
+#panel-tabs .tab-baseline { position: absolute; left: 0; top: 27px; width: 100%; height: 1px; background-color: #838383; pointer-events: none; }
 .running main { padding-top: 24px; }
 #setup { margin-top: 35px; }
 .field { margin: 0 0 25px; }
@@ -85,12 +86,15 @@ input[type="checkbox"] {
 #clock-view { position: relative; margin: 18px auto 0; height: 208px; }
 .summary #clock-view { margin-top: 18px; }
 .dial { position: relative; margin: 0 auto; width: 208px; height: 208px; }
-#clock-ring { display: block; width: 100%; height: 100%; }
+#clock-viewport { position: relative; width: 100%; height: 100%; overflow: hidden; }
+.clock-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+#clock-outgoing { display: none; pointer-events: none; }
+.dial-ring { display: block; width: 100%; height: 100%; }
 .dial-text { position: absolute; top: 56px; left: 0; right: 0; text-align: center; }
-#clock-label { height: 17px; line-height: 17px; font-size: 11px; margin: 0 22px 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dial-label { height: 17px; line-height: 17px; font-size: 11px; margin: 0 22px 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dial-digits { font-size: 48px; line-height: 54px; font-weight: 700; }
 .dial-digits small { font-size: 24px; font-weight: 400; }
-#clock-seconds { height: 29px; line-height: 29px; font-size: 24px; }
+.dial-seconds { height: 29px; line-height: 29px; font-size: 24px; }
 .clock-arrow {
   position: absolute; top: 88px; border: 0; width: 32px; height: 32px; cursor: pointer;
   align-items: center; justify-content: center;
@@ -160,7 +164,9 @@ input[type="checkbox"] {
 
 /* Text widgets keep native editing but no longer own the decorative frame. */
 .text-field-shell { display: flex; width: 100%; height: 26px; box-sizing: border-box; border: 1px solid #838383; border-radius: 3px; background-color: #535353; }
-.text-field-shell input { display: block; width: 100%; height: 24px; min-height: 24px; margin: 0; padding: 0 4px; border: 0; border-radius: 0; background-color: #535353; color: #ffffff; opacity: 1; font-weight: 400; box-shadow: none; }
+.text-field-shell input { appearance: none; display: block; width: 100%; height: 24px; min-height: 24px; margin: 0; padding: 0 4px; border: 0; border-radius: 0; background-color: #535353; color: #ffffff; opacity: 1; font-weight: 400; box-shadow: none; }
+.text-field-shell input:focus { appearance: none; background-color: #535353; color: #ffffff; outline: none; }
+.text-field-shell.focused { border-color: #8fbdff; }
 .text-field-shell input::placeholder { color: #ffffff; opacity: 1; }
 .text-field-shell input:disabled { opacity: 0.34; }
 .field-error { display: none; margin: 4px 0 0; font-size: 11px; line-height: 14px; color: #ffb2bb; font-weight: 400; }

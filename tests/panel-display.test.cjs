@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { colors, clockBands, drawRing, drawBudget, eraseProgress, ringStageAt } = require("../plugin/panel-display.js");
+const { colors, clockBands, drawRing, drawBudget, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS } = require("../plugin/panel-display.js");
 
 function fakePlot() {
   const children = [];
@@ -105,4 +105,21 @@ test("total ring tooltip identifies clockwise segments and excludes center or em
   assert.equal(ringStageAt(bands, 104, 104), null);
   assert.equal(ringStageAt(bands, 104, 0), null);
   assert.equal(ringStageAt([], 171, 37), null);
+});
+
+test("clock slide travels in opposite directions and settles at the original center", () => {
+  for (const direction of [-1, 1]) {
+    const start = slideOffsets(0, 304, direction);
+    assert.equal(start.outgoing, 0);
+    assert.equal(start.incoming, direction * 304);
+    assert.equal(start.done, false);
+    const middle = slideOffsets(CLOCK_SLIDE_MS / 2, 304, direction);
+    assert.equal(middle.outgoing, -direction * 152);
+    assert.equal(middle.incoming, direction * 152);
+    assert.equal(middle.done, false);
+    const finish = slideOffsets(CLOCK_SLIDE_MS + 100, 304, direction);
+    assert.equal(finish.outgoing, -direction * 304);
+    assert.equal(finish.incoming, 0);
+    assert.equal(finish.done, true);
+  }
 });

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — native field appearance, tab layering and clock slide
+
+- Explicitly opt out of native text field appearance and retain white text, editable values and visible focus styling.
+- End inactive tab artwork above a separate one-pixel baseline matching the inter-tab gaps.
+- Slide between session, stage and total clock views in 220 ms using persistent incoming/outgoing layers. Keep navigation arrows stationary and cancel motion on a tab/document change.
+
 ## Unreleased — flat fields, inline validation and shared button artwork
 
 - Frame native text inputs with a flat shell and explicitly set white text; show field-specific validation beneath the affected control.

@@ -77,6 +77,13 @@ function clockBands(stages, totals, currentStage, live) {
   })).reverse();
 }
 
+const CLOCK_SLIDE_MS = 220;
+function slideOffsets(elapsed, distance, direction) {
+  const progress = Math.max(0, Math.min(1, elapsed / CLOCK_SLIDE_MS));
+  // Smoothstep: both ends settle at zero velocity.
+  const eased = progress * progress * (3 - 2 * progress);
+  return { outgoing: eased === 0 ? 0 : -direction * distance * eased, incoming: eased === 1 ? 0 : direction * distance * (1 - eased), done: progress === 1 };
+}
 const ERASE_HOLD_MS = 1200;
 function eraseProgress(elapsed) {
   return Math.max(0, Math.min(1, elapsed / ERASE_HOLD_MS));
@@ -149,4 +156,4 @@ function drawBudget(plot, budget, cost) {
   return { budgetY, costY };
 }
 
-module.exports = { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt };
+module.exports = { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS };
