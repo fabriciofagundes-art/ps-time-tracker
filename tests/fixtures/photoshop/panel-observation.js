@@ -213,6 +213,21 @@ function makePanelObservation(lifecycle) {
       Math.abs(titleW - plotW * 222 / 304) <= 2 &&
       Math.abs(titleY + titleH - plotY) <= 2, "Budget zone heading must align with the hatch.");
     check(el("chart-plot").children.length === 6 && el("chart-plot").children[2]?.getAttribute("stroke") === "#ff0000", "The budget did not produce the expected transparent vector marks.");
+    const liveBar = el("chart-plot").children[1];
+    const initialCost = el("chart-cost-value").textContent;
+    const initialHeight = Number(liveBar.getAttribute("height"));
+    // Do not call panel.refresh(): verify actual scheduled updates while
+    // the Budget tab remains visible and the timer is still active.
+    let advanced = false;
+    for (let i = 0; i < 30; i++) {
+      await wait(100);
+      if (el("error").textContent) throw new Error(el("error").textContent);
+      if (el("chart-cost-value").textContent !== initialCost &&
+          Number(liveBar.getAttribute("height")) > initialHeight) {
+        advanced = true; break;
+      }
+    }
+    check(advanced && el("chart-plot").children[1] === liveBar, "The budget must update on its own without replacing the cost bar.");
     el("budget-rate").dispatchEvent(new Event("blur"));
     await click("tab-tracker", () => visible("page-tracker"));
     await wait(120);

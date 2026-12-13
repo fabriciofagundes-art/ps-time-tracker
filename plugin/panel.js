@@ -7,7 +7,7 @@ const { openWorkLogStore, removeWorkLogRecovery } = require("./storage/work-log-
 const { parseAmount, estimateProject, decimalAmount } = require("./core/billing.js");
 const { recordedTime, parseCorrectionDuration } = require("./core/time-corrections.js");
 const { requestPrivacyChoice, cancelPrivacyChoice } = require("./privacy-dialog.js");
-const { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry } = require("./panel-display.js");
+const { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry, BUDGET_REFRESH_MS, liveBudgetElapsed } = require("./panel-display.js");
 
 const modes = new Map([["free", "Contínuo"], ["photoshop", "Janela ativa"], ["document", "Documento ativo"]]);
 const states = { active: "Contando tempo", "manual-paused": "Pausa manual", "auto-paused": "Pausa automática" };
@@ -275,7 +275,10 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   function showProjectBudget(budget, elapsedMs) {
     const hasValues = budget?.enabled && (budget.hourlyCents !== null || budget.budgetCents !== null);
     show("project-finances", !!hasValues);
-    if (!hasValues) return "";
+    if (!hasValues) {
+      drawnBudget = undefined;
+      return "";
+    }
     const { costCents, balanceCents } = estimateProject(budget, elapsedMs);
     show("budget-total", budget.budgetCents !== null);
     if (budget.budgetCents !== null) say("budget-total", "Orçamento do projeto · " + decimalAmount(budget.budgetCents));
@@ -283,7 +286,10 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     if (costCents !== null) say("project-cost", "Custo estimado · " + decimalAmount(costCents));
     show("budget-status", balanceCents !== null);
     show("budget-chart", balanceCents !== null);
-    if (balanceCents === null) return "sem orçamento para comparar";
+    if (balanceCents === null) {
+      drawnBudget = undefined;
+      return "sem orçamento para comparar";
+    }
     const signature = budget.budgetCents + ":" + costCents;
     if (selectedTab === "budget" && drawnBudget !== signature) {
       const { budgetY, costY } = drawBudget(byId("chart-plot"), budget.budgetCents, costCents);
@@ -299,6 +305,24 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       : balanceCents < 0n ? " · excedente de " + decimalAmount(-balanceCents) : "";
     say("budget-status", title + detail);
     return status;
+  }
+
+  function refreshLiveBudget() {
+    if (disposed || busy || !tracking || selectedTab !== "budget" || !adapter) return;
+    try {
+      const history = tracking.data;
+      if (!history) return;
+      const timer = adapter.peekElapsed();
+      const elapsed = liveBudgetElapsed(timer, tracking.id,
+        history === summarizedHistory ? recordedMs : recordedTime(history));
+      if (elapsed === null) return;
+      // Same committed settings and cost arithmetic as the full refresh,
+      // without touching forms, other plots, host APIs or metadata.
+      showProjectBudget(history.projectBudget, elapsed);
+    } catch (error) {
+      say("error", error.message);
+      // Do not mark a failed draw as complete; the next sample retries.
+    }
   }
 
   function displayedDuration(timer) {
@@ -554,7 +578,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     byId("panel-scroll").setAttribute?.("class", layout + (byId("error").textContent ? " error" : ""));
     if (!tracking && selectedTab !== "tracker") selectTab("tracker");
     show("panel-tabs", !!tracking, "flex");
-    if (tracking) resizeTabArt();
+    if (tracking) onPanelResize();
     if (!editing) closePicker();
     show("setup", editing);
     show("transport", !!tracking, "flex");
@@ -609,7 +633,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     if (!tracking && clockSlide) cancelClockSlide();
     show("clock-view", !!tracking || summary);
     show("session-info", !!tracking || summary);
-    if (tracking || summary) showClock(history, timer, hasHistory);
+    if ((tracking || summary) && selectedTab === "tracker") showClock(history, timer, hasHistory);
     if (hasHistory) {
       say("history", clock(recordedMs, true));
       say("session-count", sessions.length + (sessions.length === 1 ? " sessão" : " sessões"));
@@ -923,7 +947,10 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     cancelClockSlide();
     cancelErase();
     clearRingTooltip();
-    if (selectedTab !== next) clearFieldErrors();
+    if (selectedTab !== next) {
+      clearFieldErrors();
+      if (next === "budget") drawnBudget = undefined;
+    }
     selectedTab = next;
     for (const tab of tabs) {
       show("page-" + tab, tab === next);
@@ -933,6 +960,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       byId("tab-" + tab).setAttribute?.("aria-selected", String(tab === next));
       byId("tab-" + tab).setAttribute?.("tabindex", tab === next ? "0" : "-1");
     }
+    if (next === "budget") refreshLiveBudget();
   }
   for (const [index, tab] of tabs.entries()) {
     const button = byId("tab-" + tab);
@@ -1136,10 +1164,12 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   refresh();
   const interval = setInterval(refresh, 750);
   const digitInterval = setInterval(refreshClockDigits, CLOCK_DIGIT_REFRESH_MS);
+  const budgetInterval = setInterval(refreshLiveBudget, BUDGET_REFRESH_MS);
   return { refresh, reviewReopened: (id) => runAction(id, reviewPrivacy), async dispose() {
     disposed = true;
     clearInterval(interval);
     clearInterval(digitInterval);
+    clearInterval(budgetInterval);
     tabResizeObserver?.disconnect();
     closePicker();
     cancelClockSlide();

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — independent live budget refresh
+
+- Sample the same monotonic session timer every 250 ms while the Budget tab is visible; refresh the existing plot and cost label without querying Photoshop or writing metadata. Keep the general 750 ms refresh as reconciliation.
+- Isolate tab geometry errors from the full panel refresh, skip hidden clock drawing and retry the budget plot on tab entry or after a failed draw.
+
 ## Unreleased — responsive tracker and tab geometry
 
 - Limit the dial/arrow cluster to 304 px and keep it centered in wide panels.

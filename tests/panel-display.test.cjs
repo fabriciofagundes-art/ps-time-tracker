@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { colors, clockBands, drawRing, drawBudget, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry } = require("../plugin/panel-display.js");
+const { colors, clockBands, drawRing, drawBudget, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry, BUDGET_REFRESH_MS, liveBudgetElapsed } = require("../plugin/panel-display.js");
 
 function fakePlot() {
   const children = [];
@@ -220,4 +220,36 @@ test("active and inactive tab corners retain fixed pixel geometry when width cha
   assert.equal(tabGeometry(0), null);
   assert.equal(tabGeometry(undefined), null);
   assert.equal(tabGeometry(73.3333).width, 73.333);
+});
+
+test("live budget samples include recorded time, freeze on pauses and reject stale sessions", () => {
+  assert.equal(BUDGET_REFRESH_MS, 250);
+  const sample = (state, elapsedMs, documentId = 7) => ({state, elapsedMs, documentId});
+  assert.equal(liveBudgetElapsed(sample("active", 1000), 7, 5000n), 6000n);
+  assert.equal(liveBudgetElapsed(sample("active", 1250), 7, 5000n), 6250n);
+  assert.equal(liveBudgetElapsed(sample("manual-paused", 1250), 7, 5000n), 6250n);
+  assert.equal(liveBudgetElapsed(sample("auto-paused", 1250), 7, 5000n), 6250n);
+  assert.equal(liveBudgetElapsed(sample("active", 1500), 7, 5000n), 6500n);
+  assert.equal(liveBudgetElapsed(sample("active", 1500, 8), 7, 5000n), null);
+  assert.equal(liveBudgetElapsed(sample("stopped", 1500), 7, 5000n), null);
+  assert.equal(liveBudgetElapsed(null, 7, 5000n), null);
+});
+
+test("successive live budget samples grow the mounted cost bar, and paused samples leave it unchanged", () => {
+  const plot = fakePlot();
+  // 3600 currency units/hour = 1 unit/second, 100 cents/second.
+  const paint = (elapsed, state) => {
+    const ms = liveBudgetElapsed({documentId: 7, state, elapsedMs: elapsed}, 7, 3000n);
+    const cents = (360000n * ms + 1800000n) / 3600000n;
+    return drawBudget(plot, 10000, cents);
+  };
+  const first = paint(1000, "active");
+  const nodes = [...plot.children];
+  const later = paint(2000, "active");
+  assert.ok(later.costY < first.costY);
+  const mutations = plot.mutations;
+  assert.equal(paint(2000, "manual-paused").costY, later.costY);
+  assert.equal(plot.mutations, mutations);
+  assert.ok(paint(3000, "active").costY < later.costY);
+  plot.children.forEach((node,i) => assert.equal(node,nodes[i]));
 });

@@ -81,6 +81,14 @@ function clockBands(stages, totals, currentStage, live) {
 // Numeric-only refresh: keep the full host/graph reconciliation at its
 // existing cadence, and sample the same monotonic timer more often for digits.
 const CLOCK_DIGIT_REFRESH_MS = 100;
+const BUDGET_REFRESH_MS = 250;
+// A presentation sample must belong to the tracked document. Paused
+// samples are valid, but a stopped timer must be reconciled by the controller.
+function liveBudgetElapsed(timer, documentId, recordedMs) {
+  if (!timer || timer.documentId !== documentId ||
+      !["active", "manual-paused", "auto-paused"].includes(timer.state)) return null;
+  return BigInt(recordedMs) + BigInt(timer.elapsedMs);
+}
 function clockViewDuration(page, live, stageTotal, recordedTotal) {
   const elapsed = BigInt(live);
   if (page === 0) return elapsed;
@@ -201,4 +209,4 @@ function drawBudget(plot, budget, cost) {
   return { budgetY, costY };
 }
 
-module.exports = { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry };
+module.exports = { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry, BUDGET_REFRESH_MS, liveBudgetElapsed };
