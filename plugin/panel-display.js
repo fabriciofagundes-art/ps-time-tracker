@@ -1,4 +1,5 @@
-const colors = ["#ffbb4d", "#0abfbc", "#ff4d85", "#a5d945", "#458dd9", "#bd8fef"];
+// Owner-supplied palette, sampled from the reference image in creation order.
+const colors = ["#ffba4d","#0abfbb","#fe4d84","#a6d946","#29231e","#fdf7c5","#8b41e7"];
 
 function stageTotals(data) {
   const totals = new Map(data.stages.map(({ id }) => [id, 0n]));
@@ -133,9 +134,20 @@ function drawRing(plot, bands) {
   updatePlot(plot, shapes);
 }
 
+// Compare integer cents exactly; both ends of the 95–105% window are inclusive.
+function financialStatus(budgetCents, costCents) {
+  if (budgetCents == null || costCents == null) return "sem orçamento para comparar";
+  const budget = BigInt(budgetCents);
+  const cost = BigInt(costCents) * 100n;
+  if (cost < budget * 95n) return "dentro do orçamento";
+  if (cost > budget * 105n) return "acima do orçamento";
+  return "no limite do orçamento";
+}
+
 function financialIcon(status) {
   if (status === "acima do orçamento") return "❌";
-  if (status === "dentro do orçamento" || status === "no limite do orçamento") return "✔️";
+  if (status === "no limite do orçamento") return "⚠️";
+  if (status === "dentro do orçamento") return "✔️";
   return "";
 }
 
@@ -162,4 +174,4 @@ function drawBudget(plot, budget, cost) {
   return { budgetY, costY };
 }
 
-module.exports = { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon };
+module.exports = { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus };

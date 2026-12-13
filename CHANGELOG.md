@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — budget warning tolerance and seven stage colors
+
+- Show the warning emoji and near-budget status for costs from 95% to 105% of the budget, inclusive, using exact cent arithmetic. Zero budget allows only zero cost in the warning band.
+- Cycle seven reference colors in stage creation order, retaining the existing clockwise ring geometry and attribution.
+
 ## Unreleased — active tab and financial detail polish
 
 - Round the lower outward joins of the active tab without closing its open bottom edge.

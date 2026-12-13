@@ -7,7 +7,7 @@ const { openWorkLogStore, removeWorkLogRecovery } = require("./storage/work-log-
 const { parseAmount, estimateProject, decimalAmount } = require("./core/billing.js");
 const { recordedTime, parseCorrectionDuration } = require("./core/time-corrections.js");
 const { requestPrivacyChoice, cancelPrivacyChoice } = require("./privacy-dialog.js");
-const { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, financialIcon } = require("./panel-display.js");
+const { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, financialIcon, financialStatus } = require("./panel-display.js");
 
 const modes = new Map([["free", "Contínuo"], ["photoshop", "Janela ativa"], ["document", "Documento ativo"]]);
 const states = { active: "Contando tempo", "manual-paused": "Pausa manual", "auto-paused": "Pausa automática" };
@@ -293,10 +293,12 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       say("chart-cost-value", money(costCents));
       drawnBudget = signature;
     }
-    if (balanceCents === 0n) say("budget-status", "No limite do orçamento");
-    else if (balanceCents > 0n) say("budget-status", "Dentro do orçamento · folga de " + decimalAmount(balanceCents));
-    else say("budget-status", "Acima do orçamento · excedente de " + decimalAmount(-balanceCents));
-    return balanceCents > 0n ? "dentro do orçamento" : balanceCents < 0n ? "acima do orçamento" : "no limite do orçamento";
+    const status = financialStatus(budget.budgetCents, costCents);
+    const title = status[0].toUpperCase() + status.slice(1);
+    const detail = balanceCents > 0n ? " · folga de " + decimalAmount(balanceCents)
+      : balanceCents < 0n ? " · excedente de " + decimalAmount(-balanceCents) : "";
+    say("budget-status", title + detail);
+    return status;
   }
 
   function showClock(history, timer, hasHistory) {

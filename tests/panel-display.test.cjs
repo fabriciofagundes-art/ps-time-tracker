@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { colors, clockBands, drawRing, drawBudget, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon } = require("../plugin/panel-display.js");
+const { colors, clockBands, drawRing, drawBudget, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus } = require("../plugin/panel-display.js");
 
 function fakePlot() {
   const children = [];
@@ -124,10 +124,39 @@ test("clock slide travels in opposite directions and settles at the original cen
   }
 });
 
-test("financial emoji distinguishes excess from within or exactly at budget", () => {
+test("financial emoji distinguishes excess, within and near budget", () => {
   assert.equal(financialIcon("dentro do orçamento"), "✔️");
-  assert.equal(financialIcon("no limite do orçamento"), "✔️");
+  assert.equal(financialIcon("no limite do orçamento"), "⚠️");
   assert.equal(financialIcon("acima do orçamento"), "❌");
   assert.equal(financialIcon("sem orçamento para comparar"), "");
   assert.equal(financialIcon(""), "");
+});
+
+test("financial status uses inclusive 95–105 percent window with exact integer cents", () => {
+  for (const [cost, expected] of [
+    [94999n, "dentro do orçamento"], [95000n, "no limite do orçamento"],
+    [100000n, "no limite do orçamento"], [105000n, "no limite do orçamento"],
+    [105001n, "acima do orçamento"]
+  ]) assert.equal(financialStatus(100000, cost), expected);
+  assert.equal(financialStatus(101, 95n), "dentro do orçamento");
+  assert.equal(financialStatus(101, 96n), "no limite do orçamento");
+  assert.equal(financialStatus(101, 106n), "no limite do orçamento");
+  assert.equal(financialStatus(101, 107n), "acima do orçamento");
+  assert.equal(financialStatus(0, 0n), "no limite do orçamento");
+  assert.equal(financialStatus(0, 1n), "acima do orçamento");
+  assert.equal(financialStatus(null, 1n), "sem orçamento para comparar");
+  assert.equal(financialStatus(100, null), "sem orçamento para comparar");
+});
+
+test("seven reference colors repeat in stage creation order, including archived and empty stages", () => {
+  const expected = ["#ffba4d","#0abfbb","#fe4d84","#a6d946","#29231e","#fdf7c5","#8b41e7"];
+  assert.deepEqual(colors, expected);
+  const stages = Array.from({length: 16}, (_, i) => ({id: String(i), name: "Stage " + i, archived: i === 1}));
+  const totals = new Map(stages.map((s,i) => [s.id, i === 3 ? 0n : 1000n]));
+  const bands = clockBands(stages, totals, "15", 100n);
+  for (let i = 0; i < stages.length; i++) {
+    assert.equal(bands.find(b => b.id === String(i)).color, expected[i % 7]);
+  }
+  assert.equal(bands[0].id, "15");
+  assert.equal(bands[0].thick, true);
 });
