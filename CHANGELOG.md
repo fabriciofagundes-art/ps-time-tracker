@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — responsive tracker and tab geometry
+
+- Limit the dial/arrow cluster to 304 px and keep it centered in wide panels.
+- Recalculate active and inactive SVG tab outlines in actual measured CSS pixels, with fixed corner geometry and unchanged baseline behavior. Use ResizeObserver when supported and the existing panel refresh as fallback.
+
 ## Unreleased — smoother Tracker navigation
 
 - Extend clock slides to 300 ms and use a quintic ease-in/ease-out curve with zero endpoint velocity and acceleration. Keep both directions, stationary controls and reduced-motion behavior unchanged.

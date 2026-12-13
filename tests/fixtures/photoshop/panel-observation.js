@@ -177,6 +177,21 @@ function makePanelObservation(lifecycle) {
       "Expected disabled vector transport styling.");
     check(visible("tab-tracker-active") && !visible("tab-tracker-inactive") && !visible("tab-tracker-baseline") && visible("tab-history-baseline"), "Active tab must use the open-bottom art and only inactive tabs have a baseline.");
     const running = await layout(["panel-tabs", "doc-title", "clock-ring", "pause", "stop", "session-info"]);
+    const cluster = await layout(["clock-view", "clock-previous", "clock-next", "clock-ring"]);
+    const [clusterX, , clusterW] = cluster["clock-view"];
+    const [leftX, , leftW] = cluster["clock-previous"];
+    const [rightX, , rightW] = cluster["clock-next"];
+    check(clusterW <= 305 && Math.abs(leftX - clusterX) <= 2 &&
+      Math.abs(rightX + rightW - clusterX - clusterW) <= 2 &&
+      Math.abs(leftW - rightW) <= 1, "Tracker arrows must stay inside a centered 304 px maximum cluster.");
+    for (const tab of ["tracker", "history", "budget", "pomodoro"]) {
+      const width = el("tab-" + tab).getBoundingClientRect().width;
+      for (const state of ["active", "inactive"]) {
+        const viewBox = el("tab-" + tab + "-" + state).getAttribute("viewBox").split(" ").map(Number);
+        check(Math.abs(viewBox[2] - width) <= 0.5 && viewBox[3] === 28,
+          "Tab artwork must use actual width rather than stretch its corners.");
+      }
+    }
     check(el("clock-ring").firstChild?.getAttribute("fill") === "none", "The clock did not produce a transparent vector.");
     await click("clock-next", () => el("clock-label").textContent === "Layout");
     await until(() => !visible("clock-outgoing") && el("clock-current").style.left === "0px", "forward slide settled");

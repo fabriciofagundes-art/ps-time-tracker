@@ -86,7 +86,9 @@ input[type="checkbox"] {
 #privacy-warning-icon { display: block; width: 10px; height: 11px; flex: 0 0 10px; margin: 1px 4px 0 0; }
 #privacy-warning-copy { flex: 1 1 0%; min-width: 0; margin: 0; text-align: left; font-weight: 400; }
 #privacy-warning strong { color: #fc354c; font-weight: 700; }
-#clock-view { position: relative; margin: 18px auto 0; height: 208px; }
+/* Keep arrows and dial together on wide/floating panels. Reference layout:
+   208 px dial in a 304 px cluster. Narrow panels retain the existing breakpoint. */
+#clock-view { position: relative; width: 100%; max-width: 304px; margin: 18px auto 0; height: 208px; }
 .summary #clock-view { margin-top: 18px; }
 .dial { position: relative; margin: 0 auto; width: 208px; height: 208px; }
 #clock-viewport { position: relative; width: 100%; height: 100%; overflow: hidden; }

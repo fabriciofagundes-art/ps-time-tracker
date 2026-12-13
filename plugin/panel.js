@@ -7,7 +7,7 @@ const { openWorkLogStore, removeWorkLogRecovery } = require("./storage/work-log-
 const { parseAmount, estimateProject, decimalAmount } = require("./core/billing.js");
 const { recordedTime, parseCorrectionDuration } = require("./core/time-corrections.js");
 const { requestPrivacyChoice, cancelPrivacyChoice } = require("./privacy-dialog.js");
-const { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS } = require("./panel-display.js");
+const { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry } = require("./panel-display.js");
 
 const modes = new Map([["free", "Contínuo"], ["photoshop", "Janela ativa"], ["document", "Documento ativo"]]);
 const states = { active: "Contando tempo", "manual-paused": "Pausa manual", "auto-paused": "Pausa automática" };
@@ -554,6 +554,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     byId("panel-scroll").setAttribute?.("class", layout + (byId("error").textContent ? " error" : ""));
     if (!tracking && selectedTab !== "tracker") selectTab("tracker");
     show("panel-tabs", !!tracking, "flex");
+    if (tracking) resizeTabArt();
     if (!editing) closePicker();
     show("setup", editing);
     show("transport", !!tracking, "flex");
@@ -880,6 +881,43 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     });
   }
   const tabs = ["tracker", "history", "budget", "pomodoro"];
+  const tabWidths = new Map();
+  function resizeTabArt() {
+    if (disposed || !tracking) return;
+    for (const tab of tabs) {
+      const bounds = byId("tab-" + tab).getBoundingClientRect?.();
+      const geometry = tabGeometry(bounds?.width);
+      if (!geometry || tabWidths.get(tab) === geometry.width) continue;
+      for (const state of ["active", "inactive"]) {
+        const svg = byId("tab-" + tab + "-" + state);
+        svg.setAttribute("viewBox", geometry.viewBox);
+        svg.setAttribute("width", String(geometry.width));
+        byId("tab-" + tab + "-" + state + "-path").setAttribute("d", geometry[state]);
+      }
+      tabWidths.set(tab, geometry.width);
+    }
+  }
+  function onPanelResize() {
+    if (disposed) return;
+    try {
+      resizeTabArt();
+      if (clockSlide) {
+        const width = byId("clock-viewport").getBoundingClientRect?.()?.width;
+        if (Number.isFinite(width) && Math.abs(width - clockSlide.distance) > 0.5) cancelClockSlide();
+      }
+    } catch { /* Regular panel refresh retries geometry reconciliation. */ }
+  }
+  let tabResizeObserver;
+  if (typeof window !== "undefined" && typeof window.ResizeObserver === "function") {
+    try {
+      tabResizeObserver = new window.ResizeObserver(onPanelResize);
+      tabResizeObserver.observe(byId("panel-tabs"));
+      tabResizeObserver.observe(byId("panel-scroll"));
+    } catch {
+      tabResizeObserver?.disconnect();
+      tabResizeObserver = undefined;
+    }
+  }
   function selectTab(next) {
     if (!tabs.includes(next)) return;
     cancelClockSlide();
@@ -938,7 +976,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     outgoing.style.left = "0px";
     incoming.style.left = offset * distance + "px";
     show("clock-outgoing", true);
-    const state = { when: Date.now(), interval: undefined };
+    const state = { when: Date.now(), distance, interval: undefined };
     clockSlide = state;
     refresh();
     state.interval = setInterval(() => {
@@ -1102,6 +1140,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     disposed = true;
     clearInterval(interval);
     clearInterval(digitInterval);
+    tabResizeObserver?.disconnect();
     closePicker();
     cancelClockSlide();
     cancelErase();

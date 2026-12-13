@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { colors, clockBands, drawRing, drawBudget, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS } = require("../plugin/panel-display.js");
+const { colors, clockBands, drawRing, drawBudget, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry } = require("../plugin/panel-display.js");
 
 function fakePlot() {
   const children = [];
@@ -203,4 +203,21 @@ test("clock slide eases in and out symmetrically with gentle endpoints and no ov
   }
   assert.equal(at(-1).outgoing, 0);
   assert.equal(at(2).incoming, 0);
+});
+
+test("active and inactive tab corners retain fixed pixel geometry when width changes", () => {
+  for (const width of [48, 74, 100, 270, 480]) {
+    const g = tabGeometry(width);
+    assert.equal(g.width, width);
+    assert.equal(g.viewBox, "0 0 " + width + " 28");
+    assert.equal(g.active, "M 0 27.5 Q 4 27.5 4 23.5 V 5.5 Q 4 0.5 9 0.5 H " +
+      (width-9) + " Q " + (width-4) + " 0.5 " + (width-4) + " 5.5 V 23.5 Q " +
+      (width-4) + " 27.5 " + width + " 27.5");
+    assert.equal(g.inactive, "M 0.5 27 V 5.5 Q 0.5 0.5 5.5 0.5 H " +
+      (width-5.5) + " Q " + (width-0.5) + " 0.5 " + (width-0.5) + " 5.5 V 27");
+    assert.ok(!g.active.endsWith("Z"));
+  }
+  assert.equal(tabGeometry(0), null);
+  assert.equal(tabGeometry(undefined), null);
+  assert.equal(tabGeometry(73.3333).width, 73.333);
 });

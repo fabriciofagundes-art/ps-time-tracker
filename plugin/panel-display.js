@@ -87,6 +87,23 @@ function clockViewDuration(page, live, stageTotal, recordedTotal) {
   return BigInt(page === 1 ? stageTotal : recordedTotal) + elapsed;
 }
 
+// Tab outlines are drawn in the actual CSS-pixel width, not stretched
+// from a fixed 100-unit drawing. Only the straight horizontal spans grow.
+function tabGeometry(width) {
+  if (!Number.isFinite(width) || width < 20) return null;
+  const w = Math.round(width * 1000) / 1000;
+  const right = offset => Math.round((w - offset) * 1000) / 1000;
+  return {
+    width: w,
+    viewBox: "0 0 " + w + " 28",
+    active: "M 0 27.5 Q 4 27.5 4 23.5 V 5.5 Q 4 0.5 9 0.5 H " +
+      right(9) + " Q " + right(4) + " 0.5 " + right(4) + " 5.5 V 23.5 Q " +
+      right(4) + " 27.5 " + w + " 27.5",
+    inactive: "M 0.5 27 V 5.5 Q 0.5 0.5 5.5 0.5 H " +
+      right(5.5) + " Q " + right(0.5) + " 0.5 " + right(0.5) + " 5.5 V 27"
+  };
+}
+
 const CLOCK_SLIDE_MS = 300;
 function slideOffsets(elapsed, distance, direction) {
   const progress = Math.max(0, Math.min(1, elapsed / CLOCK_SLIDE_MS));
@@ -184,4 +201,4 @@ function drawBudget(plot, budget, cost) {
   return { budgetY, costY };
 }
 
-module.exports = { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS };
+module.exports = { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry };
