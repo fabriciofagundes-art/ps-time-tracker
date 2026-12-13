@@ -290,3 +290,34 @@ test("the observed didMinimizeWindow sequence freezes and resumes without pointe
   assert.equal(timer.snapshot().state, "active");
   await timer.disconnect();
 });
+
+test("presentation samples are exact after delayed callbacks and do not enumerate host documents", async () => {
+  const f = photoshopFixture();
+  const timer = await f.connect();
+  try {
+    f.focus(true);
+    await timer.start({ documentId: 1, mode: "document" });
+    const docs = f.app.documents;
+    let enumerations = 0;
+    Object.defineProperty(f.app, "documents", { configurable: true, get() { enumerations++; return docs; } });
+    for (const ms of [100, 750, 1000, 1100, 2000, 5500, 60420]) {
+      f.at(ms);
+      assert.equal(timer.peekElapsed().elapsedMs, ms);
+    }
+    assert.equal(enumerations, 0);
+    timer.pause();
+    f.at(65420);
+    assert.equal(timer.peekElapsed().elapsedMs, 60420);
+    assert.equal(timer.peekElapsed().state, "manual-paused");
+    timer.resume();
+    f.at(66420);
+    assert.equal(timer.peekElapsed().elapsedMs, 61420);
+    f.focus(false);
+    f.at(70000);
+    assert.equal(timer.peekElapsed().elapsedMs, 61420);
+    assert.equal(timer.peekElapsed().state, "auto-paused");
+    f.focus(true);
+    f.at(71000);
+    assert.equal(timer.snapshot().elapsedMs, 62420);
+  } finally { await timer.disconnect(); }
+});

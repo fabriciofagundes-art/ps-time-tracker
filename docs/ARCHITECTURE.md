@@ -103,3 +103,5 @@ OS activationChanged updates foreground state. A positive UI activationChanged i
 ### Native minimize/restore descriptor
 
 A live Photoshop 27.11.2 observation showed that UI/minimizeAppWindow carries didMinimizeWindow. True means minimized, and false means restored. The adapter now updates both its minimization latch and foreground state from that boolean. This handles restoration even without an OS activation notification. A missing field retains the conservative minimization fallback. The descriptor shape was observed on the installed host and requires checking on other supported versions.
+
+The visible Tracker digits use a separate 100 ms presentation-only sample of the same monotonic timer. The host adapter's `peekElapsed()` does not reconcile host documents or complete sessions; the 750 ms full panel refresh continues to do so. The numeric path neither redraws plots nor writes metadata and never estimates or increments elapsed time independently.

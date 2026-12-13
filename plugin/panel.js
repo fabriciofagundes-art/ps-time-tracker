@@ -7,7 +7,7 @@ const { openWorkLogStore, removeWorkLogRecovery } = require("./storage/work-log-
 const { parseAmount, estimateProject, decimalAmount } = require("./core/billing.js");
 const { recordedTime, parseCorrectionDuration } = require("./core/time-corrections.js");
 const { requestPrivacyChoice, cancelPrivacyChoice } = require("./privacy-dialog.js");
-const { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, financialIcon, financialStatus } = require("./panel-display.js");
+const { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS } = require("./panel-display.js");
 
 const modes = new Map([["free", "Contínuo"], ["photoshop", "Janela ativa"], ["document", "Documento ativo"]]);
 const states = { active: "Contando tempo", "manual-paused": "Pausa manual", "auto-paused": "Pausa automática" };
@@ -301,19 +301,41 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     return status;
   }
 
+  function displayedDuration(timer) {
+    return tracking ? clockViewDuration(clockPage, timer.elapsedMs, totals.get(tracking.stage.id) ?? 0n, recordedMs) : recordedMs;
+  }
+  function showClockDigits(duration, exactLabel = false) {
+    const [hours, minutes, seconds] = clock(duration).split(":");
+    const changed = byId("clock-hours").textContent !== hours ||
+      byId("clock-minutes").textContent !== minutes || byId("clock-seconds").textContent !== seconds;
+    if (changed) {
+      say("clock-hours", hours);
+      say("clock-minutes", minutes);
+      say("clock-seconds", seconds);
+    }
+    if (changed || exactLabel) {
+      byId("clock-view").setAttribute?.("aria-label", "Tempo de trabalho " + clock(duration, true));
+    }
+  }
+  function refreshClockDigits() {
+    // No rendering of forms, graphs, no persistence and no host document
+    // enumeration on this fast path. The outgoing slide remains a snapshot.
+    if (disposed || busy || !tracking || selectedTab !== "tracker" || !adapter) return;
+    try {
+      const timer = adapter.peekElapsed();
+      if (timer.documentId !== tracking.id || !["active", "manual-paused", "auto-paused"].includes(timer.state)) return;
+      showClockDigits(displayedDuration(timer));
+    } catch {
+      // The regular refresh retains error reporting and host reconciliation.
+    }
+  }
   function showClock(history, timer, hasHistory) {
     const live = tracking ? BigInt(timer.elapsedMs) : 0n;
     const currentStage = tracking?.stage.id;
     const session = tracking && clockPage === 0;
     const stage = tracking && clockPage === 1;
-    const duration = session ? live : stage ? (totals.get(currentStage) ?? 0n) + live : recordedMs + live;
-    const [hours, minutes, seconds] = clock(duration).split(":");
     say("clock-label", session ? "Esta sessão" : stage ? tracking.stage.name : "Tempo total");
-    say("clock-hours", hours);
-    say("clock-minutes", minutes);
-    say("clock-seconds", seconds);
-    const exact = clock(duration, true);
-    byId("clock-view").setAttribute?.("aria-label", "Tempo de trabalho " + exact);
+    showClockDigits(displayedDuration(timer), true);
     show("clock-previous", !!tracking, "flex");
     show("clock-next", !!tracking, "flex");
     if (!tracking && !hasHistory) return;
@@ -1075,9 +1097,11 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   }
   refresh();
   const interval = setInterval(refresh, 750);
+  const digitInterval = setInterval(refreshClockDigits, CLOCK_DIGIT_REFRESH_MS);
   return { refresh, reviewReopened: (id) => runAction(id, reviewPrivacy), async dispose() {
     disposed = true;
     clearInterval(interval);
+    clearInterval(digitInterval);
     closePicker();
     cancelClockSlide();
     cancelErase();

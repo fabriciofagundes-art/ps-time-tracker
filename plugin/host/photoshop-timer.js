@@ -222,6 +222,10 @@ async function connectPhotoshopTimer({ app, action, core }, { eventTarget = glob
       return stopped;
     },
     snapshot() { return refresh(); },
+    // Presentation-only read: host notifications still update the underlying
+    // timer, but this does not enumerate documents, reconcile sessions, or
+    // move any pause/stop boundaries. Full snapshot() retains that duty.
+    peekElapsed() { return timer.snapshot(); },
     disconnect
   };
 }

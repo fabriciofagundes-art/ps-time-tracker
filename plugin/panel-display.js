@@ -78,6 +78,15 @@ function clockBands(stages, totals, currentStage, live) {
   })).reverse();
 }
 
+// Numeric-only refresh: keep the full host/graph reconciliation at its
+// existing cadence, and sample the same monotonic timer more often for digits.
+const CLOCK_DIGIT_REFRESH_MS = 100;
+function clockViewDuration(page, live, stageTotal, recordedTotal) {
+  const elapsed = BigInt(live);
+  if (page === 0) return elapsed;
+  return BigInt(page === 1 ? stageTotal : recordedTotal) + elapsed;
+}
+
 const CLOCK_SLIDE_MS = 220;
 function slideOffsets(elapsed, distance, direction) {
   const progress = Math.max(0, Math.min(1, elapsed / CLOCK_SLIDE_MS));
@@ -174,4 +183,4 @@ function drawBudget(plot, budget, cost) {
   return { budgetY, costY };
 }
 
-module.exports = { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus };
+module.exports = { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS };

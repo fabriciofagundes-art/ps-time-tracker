@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — steadier tracker digits
+
+- Sample the monotonic timer every 100 ms for the visible Tracker digits, separately from the existing 750 ms host/graph refresh. Do not redraw graphics or write metadata on the fast path. Elapsed-time, pause and persistence semantics remain unchanged.
+
 ## Unreleased — budget warning tolerance and seven stage colors
 
 - Show the warning emoji and near-budget status for costs from 95% to 105% of the budget, inclusive, using exact cent arithmetic. Zero budget allows only zero cost in the warning band.

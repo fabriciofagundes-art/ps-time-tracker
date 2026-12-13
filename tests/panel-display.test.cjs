@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { colors, clockBands, drawRing, drawBudget, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus } = require("../plugin/panel-display.js");
+const { colors, clockBands, drawRing, drawBudget, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS } = require("../plugin/panel-display.js");
 
 function fakePlot() {
   const children = [];
@@ -159,4 +159,28 @@ test("seven reference colors repeat in stage creation order, including archived 
   }
   assert.equal(bands[0].id, "15");
   assert.equal(bands[0].thick, true);
+});
+
+test("numeric refresh uses the current elapsed sample and exact offsets for all three views", () => {
+  assert.equal(CLOCK_DIGIT_REFRESH_MS, 100);
+  for (const live of [0, 999, 1000, 1500, 2000, 63421]) {
+    assert.equal(clockViewDuration(0, live, 375n, 19625n), BigInt(live));
+    assert.equal(clockViewDuration(1, live, 375n, 19625n), BigInt(live) + 375n);
+    assert.equal(clockViewDuration(2, live, 375n, 19625n), BigInt(live) + 19625n);
+  }
+  assert.equal(clockViewDuration(1, 625, 375n, 19625n), 1000n);
+  assert.equal(clockViewDuration(2, 375, 375n, 19625n), 20000n);
+});
+test("100 ms sampling avoids the 750 ms alternating display cadence in a simulated active session", () => {
+  function changes(period) {
+    const result = [];
+    let last = 0n;
+    for (let time = 0; time <= 6000; time += period) {
+      const seconds = clockViewDuration(0, time, 0n, 0n) / 1000n;
+      if (seconds !== last) { result.push(time); last = seconds; }
+    }
+    return result;
+  }
+  assert.deepEqual(changes(750), [1500,2250,3000,4500,5250,6000]);
+  assert.deepEqual(changes(CLOCK_DIGIT_REFRESH_MS), [1000,2000,3000,4000,5000,6000]);
 });
