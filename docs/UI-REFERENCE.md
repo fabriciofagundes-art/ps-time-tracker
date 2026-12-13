@@ -64,3 +64,7 @@ Reviewed remote baseline `2097f1d` (v0.8.4). No runtime or host tests executed d
 ## Privacy warning alignment
 
 Match the owner Home A reference: red warning triangle in a separate 10 px column, 4 px gap, and a left-aligned text block with a red bold inline `Atenção:`. All wrapped lines align with the first word of the text block, not with the icon. Keep the default notice wording and the post-erasure status presentation unchanged. At reference width, the text begins around x=44 px in full screenshot coordinates. Host visual verification pending.
+
+## Active tab and budget details
+
+Owner requested the curved lower joins visible in the updated reference, financial check/cross emoji, and a red title above the hatch. Active SVG outlines now flare outward to meet the bottom baseline, without drawing a bottom edge. To avoid changing the tab layout, the vertical sides are inset by five viewBox units; the full hit area stays unchanged. Financial status uses ✔️ for within/exactly at budget and ❌ above budget, with no icon when comparison is unavailable. The original textual status remains authoritative. The red zone title is always shown when the comparable budget chart is shown, even below budget, since it labels the region, not the current status. Its 16 px band occupies existing whitespace; x and width follow the hatch's 40..262 / 304 coordinates. No financial arithmetic, persisted data or SVG plot update mechanism changes. Host emoji font appearance and tab/heading geometry pending validation.

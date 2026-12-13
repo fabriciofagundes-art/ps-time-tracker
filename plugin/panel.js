@@ -7,7 +7,7 @@ const { openWorkLogStore, removeWorkLogRecovery } = require("./storage/work-log-
 const { parseAmount, estimateProject, decimalAmount } = require("./core/billing.js");
 const { recordedTime, parseCorrectionDuration } = require("./core/time-corrections.js");
 const { requestPrivacyChoice, cancelPrivacyChoice } = require("./privacy-dialog.js");
-const { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets } = require("./panel-display.js");
+const { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, financialIcon } = require("./panel-display.js");
 
 const modes = new Map([["free", "Contínuo"], ["photoshop", "Janela ativa"], ["document", "Documento ativo"]]);
 const states = { active: "Contando tempo", "manual-paused": "Pausa manual", "auto-paused": "Pausa automática" };
@@ -622,9 +622,9 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       say("session-idle-value", policy?.idleAfterSeconds == null ? "desativado"
         : String(Number((policy.idleAfterSeconds / 60).toFixed(3))).replace(".", ",") + " min");
       show("session-financial", !!finance);
-      show("financial-indicator", !!finance && finance !== "sem orçamento para comparar", "inline-block");
-      byId("financial-indicator").style.backgroundColor = finance === "dentro do orçamento" ? "#a5d945"
-        : finance === "no limite do orçamento" ? "#ffbb4d" : "#ff3f56";
+      const icon = financialIcon(finance);
+      say("financial-indicator", icon);
+      show("financial-indicator", !!icon, "inline");
       say("financial-result", finance);
     }
     let storageText = preview?.data

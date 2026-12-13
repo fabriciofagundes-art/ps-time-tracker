@@ -172,6 +172,7 @@ function makePanelObservation(lifecycle) {
     check(el("budget-status").textContent.startsWith("Dentro do orçamento"), "Expected a budget status.");
     check(el("clock-label").textContent === "Esta sessão" && el("stop").getAttribute("aria-disabled") === "true",
       "Expected session view with recording controls.");
+    check(el("financial-indicator").textContent === "✔️", "Expected within-budget check emoji.");
     check(!visible("stop-enabled") && visible("stop-disabled"),
       "Expected disabled vector transport styling.");
     check(visible("tab-tracker-active") && !visible("tab-tracker-inactive") && !visible("tab-tracker-baseline") && visible("tab-history-baseline"), "Active tab must use the open-bottom art and only inactive tabs have a baseline.");
@@ -189,6 +190,13 @@ function makePanelObservation(lifecycle) {
     await click("tab-budget", () => visible("page-budget") && visible("budget-chart"));
     check(visible("tab-budget-active") && !visible("tab-budget-inactive") && visible("tab-tracker-inactive") && !visible("tab-budget-baseline") && visible("tab-tracker-baseline"), "Tab art and baseline must follow selection.");
     const budgetLayout = await layout(["budget-rate", "budget-price", "budget-chart", "budget-legend"]);
+    const titleLayout = await layout(["budget-zone-title", "chart-plot"]);
+    const [titleX, titleY, titleW, titleH] = titleLayout["budget-zone-title"];
+    const [plotX, plotY, plotW] = titleLayout["chart-plot"];
+    check(el("budget-zone-title").textContent === "Acima do orçamento" &&
+      Math.abs(titleX - (plotX + plotW * 40 / 304)) <= 2 &&
+      Math.abs(titleW - plotW * 222 / 304) <= 2 &&
+      Math.abs(titleY + titleH - plotY) <= 2, "Budget zone heading must align with the hatch.");
     check(el("chart-plot").children.length === 6 && el("chart-plot").children[2]?.getAttribute("stroke") === "#ff0000", "The budget did not produce the expected transparent vector marks.");
     el("budget-rate").dispatchEvent(new Event("blur"));
     await click("tab-tracker", () => visible("page-tracker"));

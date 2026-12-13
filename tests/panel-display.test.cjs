@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { colors, clockBands, drawRing, drawBudget, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS } = require("../plugin/panel-display.js");
+const { colors, clockBands, drawRing, drawBudget, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon } = require("../plugin/panel-display.js");
 
 function fakePlot() {
   const children = [];
@@ -122,4 +122,12 @@ test("clock slide travels in opposite directions and settles at the original cen
     assert.equal(finish.incoming, 0);
     assert.equal(finish.done, true);
   }
+});
+
+test("financial emoji distinguishes excess from within or exactly at budget", () => {
+  assert.equal(financialIcon("dentro do orçamento"), "✔️");
+  assert.equal(financialIcon("no limite do orçamento"), "✔️");
+  assert.equal(financialIcon("acima do orçamento"), "❌");
+  assert.equal(financialIcon("sem orçamento para comparar"), "");
+  assert.equal(financialIcon(""), "");
 });

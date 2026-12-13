@@ -115,11 +115,14 @@ input[type="checkbox"] {
 .summary #session-info { margin-top: 14px; }
 #session-info-label { font-size: 11px; line-height: 16px; }
 #session-person, #session-stage, #session-duration, #session-mode { font-weight: 700; overflow-wrap: break-word; }
-#financial-indicator { width: 10px; height: 10px; margin-right: 1px; }
+#financial-indicator { font-family: "Segoe UI Emoji", "Apple Color Emoji", sans-serif; font-size: 12px; line-height: 16px; margin-right: 1px; }
 #history-summary { margin-top: 18px; }
 #page-budget .toggle { margin-top: 0; }
 #page-budget { padding-top: 3px; }
 #budget-chart { height: 193px; position: relative; margin-top: 55px; font-size: 11px; }
+/* Match the hatch's SVG horizontal extent: x=40..262 of 304. The
+   heading occupies the preceding space without moving the chart or bars. */
+#budget-zone-title { position: absolute; top: -16px; left: 13.157895%; width: 73.026316%; height: 16px; line-height: 16px; background-color: #ff0000; color: #fff; font-size: 12px; font-weight: 700; text-align: center; }
 #chart-plot { display: block; height: 193px; width: 100%; }
 #chart-budget-value, #chart-cost-value { position: absolute; max-width: 45%; }
 #chart-budget-value { left: 0; }

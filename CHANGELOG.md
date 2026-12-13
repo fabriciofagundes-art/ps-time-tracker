@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — active tab and financial detail polish
+
+- Round the lower outward joins of the active tab without closing its open bottom edge.
+- Replace square financial status marks with check/cross emoji; exact-budget status retains its distinct text and uses a check.
+- Add a red 'Acima do orçamento' heading directly above the hatched zone, aligned to the same width. The label names the zone regardless of current cost.
+
 ## Unreleased — privacy warning alignment
 
 - Align all metadata warning lines to the text column beside an independent red triangle, following the Home A reference. Preserve the notice wording and erasure-result state.

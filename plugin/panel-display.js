@@ -133,6 +133,12 @@ function drawRing(plot, bands) {
   updatePlot(plot, shapes);
 }
 
+function financialIcon(status) {
+  if (status === "acima do orçamento") return "❌";
+  if (status === "dentro do orçamento" || status === "no limite do orçamento") return "✔️";
+  return "";
+}
+
 function drawBudget(plot, budget, cost) {
   const bottom = 192;
   const ceiling = Math.max(Number(budget), Number(cost), 1) * 1.4;
@@ -156,4 +162,4 @@ function drawBudget(plot, budget, cost) {
   return { budgetY, costY };
 }
 
-module.exports = { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS };
+module.exports = { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon };
