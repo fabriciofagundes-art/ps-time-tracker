@@ -184,3 +184,23 @@ test("100 ms sampling avoids the 750 ms alternating display cadence in a simulat
   assert.deepEqual(changes(750), [1500,2250,3000,4500,5250,6000]);
   assert.deepEqual(changes(CLOCK_DIGIT_REFRESH_MS), [1000,2000,3000,4000,5000,6000]);
 });
+
+test("clock slide eases in and out symmetrically with gentle endpoints and no overshoot", () => {
+  assert.equal(CLOCK_SLIDE_MS, 300);
+  const distance = 256;
+  const at = fraction => slideOffsets(CLOCK_SLIDE_MS * fraction, distance, 1);
+  assert.equal(at(0.25).outgoing, -26.5);
+  assert.equal(at(0.75).outgoing, -229.5);
+  assert.ok(-at(0.1).outgoing < distance * 0.01);
+  assert.ok(at(0.9).incoming < distance * 0.01);
+  let previous = 0;
+  for (let ms = 0; ms <= CLOCK_SLIDE_MS; ms++) {
+    const frame = slideOffsets(ms, distance, 1);
+    const moved = -frame.outgoing;
+    assert.ok(moved >= previous && moved <= distance);
+    assert.ok(Math.abs(frame.incoming + moved - distance) < 1e-9);
+    previous = moved;
+  }
+  assert.equal(at(-1).outgoing, 0);
+  assert.equal(at(2).incoming, 0);
+});

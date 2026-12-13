@@ -87,11 +87,12 @@ function clockViewDuration(page, live, stageTotal, recordedTotal) {
   return BigInt(page === 1 ? stageTotal : recordedTotal) + elapsed;
 }
 
-const CLOCK_SLIDE_MS = 220;
+const CLOCK_SLIDE_MS = 300;
 function slideOffsets(elapsed, distance, direction) {
   const progress = Math.max(0, Math.min(1, elapsed / CLOCK_SLIDE_MS));
-  // Smoothstep: both ends settle at zero velocity.
-  const eased = progress * progress * (3 - 2 * progress);
+  // Quintic smootherstep: zero velocity and acceleration at both ends.
+  // More pronounced ease-in/ease-out without overshoot or bounce.
+  const eased = progress * progress * progress * (10 + progress * (-15 + 6 * progress));
   return { outgoing: eased === 0 ? 0 : -direction * distance * eased, incoming: eased === 1 ? 0 : direction * distance * (1 - eased), done: progress === 1 };
 }
 const ERASE_HOLD_MS = 1200;

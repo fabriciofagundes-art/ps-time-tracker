@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — smoother Tracker navigation
+
+- Extend clock slides to 300 ms and use a quintic ease-in/ease-out curve with zero endpoint velocity and acceleration. Keep both directions, stationary controls and reduced-motion behavior unchanged.
+
 ## Unreleased — steadier tracker digits
 
 - Sample the monotonic timer every 100 ms for the visible Tracker digits, separately from the existing 750 ms host/graph refresh. Do not redraw graphics or write metadata on the fast path. Elapsed-time, pause and persistence semantics remain unchanged.
