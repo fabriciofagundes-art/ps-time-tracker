@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — summary stage hover
+
+- Animate the hovered stage in the saved-history summary ring from 5 to 14 SVG units over 200 ms, easing both ways. Keep the ring centerlines, angular proportions, colors and contextual tooltips unchanged. Respect reduced-motion where available.
+
 ## Unreleased — independent live budget refresh
 
 - Sample the same monotonic session timer every 250 ms while the Budget tab is visible; refresh the existing plot and cost label without querying Photoshop or writing metadata. Keep the general 750 ms refresh as reconciliation.

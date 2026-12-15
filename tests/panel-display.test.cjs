@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { colors, clockBands, drawRing, drawBudget, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry, BUDGET_REFRESH_MS, liveBudgetElapsed } = require("../plugin/panel-display.js");
+const { colors, clockBands, drawRing, drawBudget, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry, BUDGET_REFRESH_MS, liveBudgetElapsed, ringBandAt, ringHoverFrame, RING_HOVER_MS, RING_HOVER_WIDTH } = require("../plugin/panel-display.js");
 
 function fakePlot() {
   const children = [];
@@ -252,4 +252,43 @@ test("successive live budget samples grow the mounted cost bar, and paused sampl
   assert.equal(plot.mutations, mutations);
   assert.ok(paint(3000, "active").costY < later.costY);
   plot.children.forEach((node,i) => assert.equal(node,nodes[i]));
+});
+
+test("summary ring thickens and returns smoothly without recreating arcs or moving their centers", () => {
+  const plot = fakePlot();
+  const bands = [{id:"a",name:"Draft",time:1n,color:colors[0]}, {id:"b",name:"Render",time:3n,color:colors[1]}];
+  drawRing(plot,bands);
+  const nodes = [...plot.children], paths = nodes.map(n=>n.attributes.d);
+  const middle = ringHoverFrame(new Map(), "a", RING_HOVER_MS / 2);
+  assert.equal(middle.widths.get("a"), 9.5);
+  assert.equal(middle.done,false);
+  drawRing(plot,bands,middle.widths);
+  assert.equal(nodes[0].attributes["stroke-width"], "9.5");
+  assert.equal(nodes[1].attributes["stroke-width"], "5");
+  const full = ringHoverFrame(new Map(), "a", RING_HOVER_MS);
+  assert.equal(full.widths.get("a"), RING_HOVER_WIDTH);
+  drawRing(plot,bands,full.widths);
+  assert.equal(nodes[0].attributes["stroke-width"], "14");
+  const exit = ringHoverFrame(full.widths, null, RING_HOVER_MS);
+  assert.equal(exit.widths.size,0);
+  drawRing(plot,bands,exit.widths);
+  assert.equal(nodes[0].attributes["stroke-width"],"5");
+  plot.children.forEach((node,i)=>{assert.equal(node,nodes[i]);assert.equal(node.attributes.d,paths[i]);});
+});
+test("hover changes use stable IDs, preserve current width, and recognize expanded geometry", () => {
+  const bands = [{id:"a",name:"Same",time:1n}, {id:"b",name:"Same",time:3n}];
+  const first = ringHoverFrame(new Map(),"a",100).widths;
+  const change = ringHoverFrame(first,"b",0);
+  assert.equal(change.widths.get("a"),first.get("a"));
+  const middle = ringHoverFrame(first,"b",100);
+  assert.ok(middle.widths.get("a") < first.get("a"));
+  assert.equal(middle.widths.get("b"),9.5);
+  const end = ringHoverFrame(first,"b",Infinity);
+  assert.equal(end.widths.size,1);
+  assert.equal(end.widths.get("b"),14);
+  assert.equal(ringBandAt(bands,104,9.5)?.id,"a");
+  assert.equal(ringBandAt(bands,104,204),null);
+  assert.equal(ringBandAt(bands,104,204,end.widths)?.id,"b");
+  assert.equal(ringBandAt(bands,104,104,end.widths),null);
+  assert.equal(ringHoverFrame(end.widths,null,200).widths.size,0);
 });

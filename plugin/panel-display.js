@@ -124,7 +124,28 @@ const ERASE_HOLD_MS = 1200;
 function eraseProgress(elapsed) {
   return Math.max(0, Math.min(1, elapsed / ERASE_HOLD_MS));
 }
-function ringStageAt(bands, x, y) {
+const RING_HOVER_MS = 200;
+const RING_HOVER_WIDTH = 14;
+const RING_BASE_WIDTH = 5;
+
+// Interpolate from the currently painted widths, including when the cursor
+// moves directly between two stages before the previous animation settles.
+function ringHoverFrame(from, targetId, elapsed) {
+  const progress = Math.max(0, Math.min(1, elapsed / RING_HOVER_MS));
+  const eased = progress * progress * (3 - 2 * progress);
+  const ids = new Set(from.keys());
+  if (targetId != null) ids.add(targetId);
+  const widths = new Map();
+  for (const id of ids) {
+    const start = from.get(id) ?? RING_BASE_WIDTH;
+    const end = id === targetId ? RING_HOVER_WIDTH : RING_BASE_WIDTH;
+    const width = Math.round((start + (end - start) * eased) * 100) / 100;
+    if (width > RING_BASE_WIDTH) widths.set(id, width);
+  }
+  return { widths, done: progress === 1 };
+}
+
+function ringBandAt(bands, x, y, widths = new Map()) {
   const dx = x - 104, dy = y - 104;
   const radius = Math.hypot(dx, dy);
   const turn = Math.PI * 2;
@@ -137,20 +158,24 @@ function ringStageAt(bands, x, y) {
     const end = start + turn * Number(band.time) / Number(total);
     if (angle >= start && angle < end) {
       const centerRadius = band.thick ? 95 : 94.5;
-      const tolerance = (band.thick ? 7 : 2.5) + 1;
-      return Math.abs(radius - centerRadius) <= tolerance ? band.name ?? null : null;
+      const width = band.thick ? 14 : widths.get(band.id) ?? RING_BASE_WIDTH;
+      const tolerance = width / 2 + 1;
+      return Math.abs(radius - centerRadius) <= tolerance ? band : null;
     }
     start = end;
   }
   return null;
 }
-function drawRing(plot, bands) {
+function ringStageAt(bands, x, y) {
+  return ringBandAt(bands, x, y)?.name ?? null;
+}
+function drawRing(plot, bands, widths = new Map()) {
   const center = 104;
   const turn = 2 * Math.PI;
   const total = bands.reduce((sum, band) => sum + band.time, 0n);
   const shapes = [];
   let start = -Math.PI / 2;
-  for (const { time, color, thick } of bands) {
+  for (const { id, time, color, thick } of bands) {
     if (time <= 0n) continue;
     const radius = thick ? center - 9 : center - 9.5;
     const sweep = turn * (Number(time) / Number(total));
@@ -163,7 +188,7 @@ function drawRing(plot, bands) {
     const d = "M " + point(start) + (time === total
       ? arc(start + Math.PI, 0) + arc(end, 0)
       : arc(end, sweep > Math.PI ? 1 : 0));
-    shapes.push(path(d, color, thick ? 14 : 5));
+    shapes.push(path(d, color, thick ? 14 : widths.get(id) ?? RING_BASE_WIDTH));
     start = end;
   }
   updatePlot(plot, shapes);
@@ -209,4 +234,4 @@ function drawBudget(plot, budget, cost) {
   return { budgetY, costY };
 }
 
-module.exports = { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry, BUDGET_REFRESH_MS, liveBudgetElapsed };
+module.exports = { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry, BUDGET_REFRESH_MS, liveBudgetElapsed, ringBandAt, ringHoverFrame, RING_HOVER_MS, RING_HOVER_WIDTH };

@@ -7,7 +7,7 @@ const { openWorkLogStore, removeWorkLogRecovery } = require("./storage/work-log-
 const { parseAmount, estimateProject, decimalAmount } = require("./core/billing.js");
 const { recordedTime, parseCorrectionDuration } = require("./core/time-corrections.js");
 const { requestPrivacyChoice, cancelPrivacyChoice } = require("./privacy-dialog.js");
-const { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry, BUDGET_REFRESH_MS, liveBudgetElapsed } = require("./panel-display.js");
+const { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, slideOffsets, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry, BUDGET_REFRESH_MS, liveBudgetElapsed, ringBandAt, ringHoverFrame } = require("./panel-display.js");
 
 const modes = new Map([["free", "Contínuo"], ["photoshop", "Janela ativa"], ["document", "Documento ativo"]]);
 const states = { active: "Contando tempo", "manual-paused": "Pausa manual", "auto-paused": "Pausa automática" };
@@ -133,6 +133,10 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   let eraseAnimation;
   let tooltipBands = [];
   let ringPointer;
+  let summaryHover = false;
+  let hoverTarget = null;
+  let hoverWidths = new Map();
+  let hoverAnimation;
   let lastPointerErase = 0;
   let busy = false;
   let closedNotice = "";
@@ -371,10 +375,15 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     lastClockBands = visibleBands;
     tooltipBands = !session && !stage ? visibleBands : [];
     updateRingTooltip();
-    const signature = visibleBands.map(({ time, color, thick }) => [visibleBands.length === 1 ? 1 : time, color, thick].join(":")).join(";");
+    paintClockRing(visibleBands);
+  }
+  function paintClockRing(bands) {
+    const widths = summaryHover ? hoverWidths : new Map();
+    const signature = bands.map(({ id, time, color, thick }) =>
+      [bands.length === 1 ? 1 : time, color, thick, widths.get(id) ?? 5].join(":")).join(";");
     if (signature === drawnRing) return;
     try {
-      drawRing(byId("clock-ring"), visibleBands);
+      drawRing(byId("clock-ring"), bands, widths);
       drawnRing = signature;
     } catch { /* The numeric clock is independent of graphics support. */ }
   }
@@ -571,6 +580,10 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     }
     const editing = !!entry && !tracking && (!hasHistory || editingEntry === entry || correctingEntry === entry);
     const summary = hasHistory && !tracking && !editing;
+    if (summaryHover !== summary) {
+      clearRingTooltip();
+      summaryHover = summary;
+    }
     if (!summary && heldErase) cancelErase();
     if (!tracking && !summary) clearRingTooltip();
     const correcting = editing && correctingEntry === entry;
@@ -1019,16 +1032,51 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   for (const [button, offset] of [["clock-previous", -1], ["clock-next", 1]]) {
     wirePress(byId(button), () => navigateClock(offset));
   }
+  function resetRingHover() {
+    if (hoverAnimation !== undefined) clearInterval(hoverAnimation);
+    hoverAnimation = undefined;
+    hoverTarget = null;
+    if (hoverWidths.size) drawnRing = "";
+    hoverWidths = new Map();
+  }
+  function setRingHover(id) {
+    if (!summaryHover || tracking || disposed || busy) return;
+    if (id === hoverTarget) return;
+    if (hoverAnimation !== undefined) clearInterval(hoverAnimation);
+    hoverAnimation = undefined;
+    hoverTarget = id;
+    const from = new Map(hoverWidths);
+    const when = Date.now();
+    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const frame = () => {
+      if (disposed || !summaryHover || tracking || busy || selectedTab !== "tracker") {
+        resetRingHover();
+        return;
+      }
+      const next = ringHoverFrame(from, id, reduced ? Infinity : Date.now() - when);
+      hoverWidths = next.widths;
+      paintClockRing(lastClockBands);
+      if (next.done && hoverAnimation !== undefined) {
+        clearInterval(hoverAnimation);
+        hoverAnimation = undefined;
+      }
+    };
+    if (reduced) frame();
+    else hoverAnimation = setInterval(frame, 16);
+  }
   function clearRingTooltip() {
+    resetRingHover();
     ringPointer = undefined;
     tooltipBands = [];
     show("clock-tooltip", false);
   }
   function updateRingTooltip() {
-    const name = !clockSlide && ringPointer && selectedTab === "tracker"
-      ? ringStageAt(tooltipBands, ringPointer.x, ringPointer.y) : null;
+    const band = !clockSlide && ringPointer && selectedTab === "tracker"
+      ? ringBandAt(tooltipBands, ringPointer.x, ringPointer.y, summaryHover ? hoverWidths : undefined) : null;
+    const name = band?.name;
     if (name) say("clock-tooltip", name);
     show("clock-tooltip", !!name);
+    if (summaryHover) setRingHover(band?.id ?? null);
   }
   const ring = byId("clock-ring");
   function pointRing(event) {
@@ -1040,7 +1088,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   }
   ring.addEventListener("pointermove", pointRing);
   ring.addEventListener("mousemove", pointRing);
-  function leaveRing() { ringPointer = undefined; show("clock-tooltip", false); }
+  function leaveRing() { ringPointer = undefined; updateRingTooltip(); }
   ring.addEventListener("pointerleave", leaveRing);
   ring.addEventListener("mouseleave", leaveRing);
   const erase = byId("erase-record");
