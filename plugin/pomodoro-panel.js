@@ -2,6 +2,7 @@
 const { defaults, validateSettings, createPomodoro, countdown, progressPath } = require("./core/pomodoro.js");
 const key = "ps-time-tracker.pomodoro.preferences.v1";
 const labels = { focus:"Foco", short:"Pausa curta", long:"Pausa longa" };
+const finished = { focus:"Foco concluído.", short:"Pausa curta concluída.", long:"Pausa longa concluída." };
 const phaseColors = { focus:"#ffba4d", short:"#0abfbb", long:"#a6d946" };
 
 function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
@@ -51,8 +52,9 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
     const before = timer.snapshot();
     const available = isAvailable();
     const state = available ? timer.tick() : before.running ? timer.pause() : before;
+    if (!available) notice = "";
     if (state.revision !== previousRevision) {
-      notice = available ? labels[previousPhase] + " concluído(a). " + labels[state.phase] +
+      notice = available ? finished[previousPhase] + " " + labels[state.phase] +
         (state.running ? " em andamento." : ": inicie quando estiver pronto.") : "";
     }
     previousRevision = state.revision;

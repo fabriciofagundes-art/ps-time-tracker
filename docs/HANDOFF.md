@@ -302,3 +302,5 @@ The separate UI branch implements the owner’s History mockup and introduces op
 ## Pomodoro development branch
 
 Initial implementation based on `feature/ui-redesign` at `9c8512f`. See UI-HANDOFF for scope, design and host acceptance. New deterministic pure timer tests in `tests/pomodoro.test.cjs`; run `node --test` and `node --check plugin/pomodoro-panel.js` locally. No local Windows/Photoshop session available to this remote change; no claim of host pass. Validate background timing and sleep behavior, notification visibility and tab/session transitions. Preserve work-log semantics and main.
+
+Remote verification: six pure timer test cases passed with a lightweight JavaScript assertion harness; five mocked-controller scenarios passed (display/pause, settings, hidden-tab transition, ending tracker and disposal). This is not the full Node suite or a UXP host run. A reproducible Node controller test is included; run the whole suite locally. Network restrictions prevented cloning into the remote test container.
