@@ -209,9 +209,9 @@ select.picker-model { display: none; }
 /* History follows the owner's 342px logical-width mockup. */
 #page-history { padding-top: 10px; }
 #history-legend { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; }
-.history-legend-item { display: flex; align-items: center; margin: 0 8px 5px; font-size: 11px; line-height: 14px; max-width: 100%; }
+.history-legend-item { display: flex; align-items: center; margin: 0 0 5px; padding: 0 8px; box-sizing: border-box; font-size: 11px; line-height: 14px; min-width: 0; max-width: 100%; }
 .history-legend-dot { width: 8px; height: 8px; border-radius: 4px; margin-right: 5px; flex: 0 0 8px; }
-.history-legend-name { min-width: 0; overflow-wrap: break-word; }
+.history-legend-name { display: block; flex: 0 1 auto; min-width: 0; }
 .history-bar-row { margin-top: 17px; }
 .history-bar-row.history-total { margin-top: 1px; }
 .history-bar-head { display: flex; align-items: flex-start; justify-content: space-between; font-size: 13px; line-height: 16px; margin-bottom: 3px; }
@@ -225,6 +225,10 @@ select.picker-model { display: none; }
 .history-record { display: flex; align-items: flex-start; min-height: 15px; font-size: 11px; line-height: 15px; }
 .history-cell { box-sizing: border-box; min-width: 0; overflow-wrap: break-word; padding-right: 4px; }
 .history-artist, .history-stage { flex: 1 1 0%; }
+/* Preserve full artist names in the DOM and stored history; truncate only
+   their presentation, including the current session and legend. */
+.history-artist, .history-legend-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.history-artist { display: block; }
 .history-date { flex: 0 0 72px; white-space: nowrap; }
 .history-time { flex: 0 0 61px; text-align: right; padding-right: 0; overflow-wrap: break-word; }
 .history-live { color: #fff; }
