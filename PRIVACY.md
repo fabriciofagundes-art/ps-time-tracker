@@ -21,3 +21,5 @@ The v0.4 prototype stores a saved baseline and pending snapshot in plugin-local 
 The panel checks the active document for plugin history. Opening the setup before registration leaves the document intact. Starting tracking embeds artist identifiers, an optional display name, stages and elapsed time.
 
 The v0.6.1 project budget option stores the project hourly rate and quoted price in XMP. Pending changes can also appear in the local recovery journal. Turning the feature off hides the comparison. Previously recorded document, artist and session rates from schema version 2 and stored project budget values remain in the file until explicitly removed.
+
+Schema v5 supports a local calendar date for new sessions and manual inclusions, which travels with the PSD and recovery data. No exact clock timestamp is added. Existing tracker namespace cleanup also removes these dates.

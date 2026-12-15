@@ -105,3 +105,7 @@ OS activationChanged updates foreground state. A positive UI activationChanged i
 A live Photoshop 27.11.2 observation showed that UI/minimizeAppWindow carries didMinimizeWindow. True means minimized, and false means restored. The adapter now updates both its minimization latch and foreground state from that boolean. This handles restoration even without an OS activation notification. A missing field retains the conservative minimization fallback. The descriptor shape was observed on the installed host and requires checking on other supported versions.
 
 The visible Tracker digits use a separate 100 ms presentation-only sample of the same monotonic timer. The host adapter's `peekElapsed()` does not reconcile host documents or complete sessions; the 750 ms full panel refresh continues to do so. The numeric path neither redraws plots nor writes metadata and never estimates or increments elapsed time independently.
+
+## Schema v5 record dates
+
+Optional validated YYYY-MM-DD local calendar dates on sessions and manual additions represent session start or inclusion date, not exact timestamps. Schema 5 accepts mixed dated and undated records, optional financial data and corrections. Readers accept versions 1–5; older builds cannot read v5. Checkpoints promote the version only when a dated session is present. No historical dates are inferred; dates never change elapsed duration or billing.

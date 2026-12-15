@@ -1,5 +1,5 @@
 const { readTrackingPolicy } = require("./timer.js");
-const { decodeWorkLog } = require("./work-log-schema.js");
+const { decodeWorkLog, validateRecordDate } = require("./work-log-schema.js");
 const { isAmount } = require("./billing.js");
 const { validateCorrection } = require("./time-corrections.js");
 
@@ -103,7 +103,8 @@ function createWorkLog({ newId = durableId, documentId = newId(), profiles, stor
 
   function snapshot() {
     return {
-      schemaVersion: corrections.length ? 4 : projectBudget ? 3 : legacyBilling ? 2 : 1,
+      schemaVersion: sessions.some(record => record.date) || corrections.some(record => record.date)
+        ? 5 : corrections.length ? 4 : projectBudget ? 3 : legacyBilling ? 2 : 1,
       documentId,
       artists: Array.from(artistIds, (id) => ({ ...(embeddedArtists.get(id) ?? profiles.get(id)) })),
       stages: stages.map((stage) => ({ ...stage, policy: { ...stage.policy } })),
@@ -168,7 +169,7 @@ function createWorkLog({ newId = durableId, documentId = newId(), profiles, stor
       }
       stages.splice(index, 1);
     },
-    addManualTime(artistId, stageId, elapsedMs, reason = "Inclusão manual") {
+    addManualTime(artistId, stageId, elapsedMs, reason = "Inclusão manual", date) {
       if (pending) throw new Error("Encerre a sessão antes de incluir horas.");
       if (!artistIds.has(artistId)) throw new Error("Escolha um artista deste documento.");
       stageIndex(stageId);
@@ -176,14 +177,17 @@ function createWorkLog({ newId = durableId, documentId = newId(), profiles, stor
         throw new Error("Use uma duração positiva para incluir horas.");
       }
       validateCorrection(elapsedMs, reason);
-      corrections.push({ id: allocateId(newId, usedIds), artistId, stageId, deltaMs: elapsedMs, reason });
+      if (date !== undefined) validateRecordDate(date);
+      corrections.push({ id: allocateId(newId, usedIds), artistId, stageId, deltaMs: elapsedMs, reason,
+        ...(date !== undefined && { date }) });
     },
-    beginSession(artistId, stageId) {
+    beginSession(artistId, stageId, date) {
       if (pending) throw new Error("This document already has a session in progress.");
       if (!artistIds.has(artistId)) throw new Error("This artist is not assigned to the document.");
       const stage = stages[stageIndex(stageId)];
       if (stage.archived) throw new Error("Restore the archived stage before tracking it.");
-      const entry = { id: allocateId(newId, usedIds), artistId, stageId };
+      if (date !== undefined) validateRecordDate(date);
+      const entry = { id: allocateId(newId, usedIds), artistId, stageId, ...(date !== undefined && { date }) };
       pending = entry;
 
       return {

@@ -20,13 +20,24 @@ function string(value) {
   return value;
 }
 
+// Retain only a local calendar date, not an exact clock timestamp.
+function validateRecordDate(value) {
+  const parts = typeof value === "string" && /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!parts) throw new Error("Invalid work-log record date.");
+  const [, y, m, d] = parts.map(Number);
+  const leap = y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (y < 1 || m < 1 || m > 12 || d < 1 || d > days[m - 1]) throw new Error("Invalid work-log record date.");
+  return value;
+}
 function decodeWorkLog(text) {
   if (typeof text !== "string" || text.length > MAX_TEXT) throw new Error("Invalid work-log size.");
   const data = JSON.parse(text);
-  if (![1, 2, 3, 4].includes(data?.schemaVersion)) throw new Error("Unsupported work-log schema.");
-  const corrected = data.schemaVersion === 4;
+  if (![1, 2, 3, 4, 5].includes(data?.schemaVersion)) throw new Error("Unsupported work-log schema.");
+  const dated = data.schemaVersion === 5;
   const owns = (key) => Object.prototype.hasOwnProperty.call(data, key);
-  const projectBudget = data.schemaVersion === 3 || (corrected && owns("projectBudget"));
+  const corrected = data.schemaVersion === 4 || (dated && owns("corrections"));
+  const projectBudget = data.schemaVersion === 3 || (data.schemaVersion >= 4 && owns("projectBudget"));
   const legacyBilling = data.schemaVersion === 2 || (data.schemaVersion >= 3 && owns("billing"));
   const logFields = ["schemaVersion", "documentId", "artists", "stages", "sessions"];
   if (legacyBilling) logFields.push("billing");
@@ -88,7 +99,12 @@ function decodeWorkLog(text) {
   for (const session of data.sessions) {
     const sessionFields = ["id", "artistId", "stageId", "elapsedMs"];
     const rated = legacyBilling && Object.prototype.hasOwnProperty.call(session ?? {}, "rate");
-    fields(session, rated ? [...sessionFields, "rate"] : sessionFields);
+    if (rated) sessionFields.push("rate");
+    if (dated && Object.prototype.hasOwnProperty.call(session ?? {}, "date")) {
+      sessionFields.push("date");
+      validateRecordDate(session.date);
+    }
+    fields(session, sessionFields);
     if (rated) validateRate(session.rate);
     unique(recordIds, session.id);
     if (!artists.has(session.artistId) || !stages.has(session.stageId)
@@ -97,7 +113,12 @@ function decodeWorkLog(text) {
   if (corrected) {
     if (!Array.isArray(data.corrections) || !data.corrections.length) throw new Error("Invalid time corrections.");
     for (const correction of data.corrections) {
-      fields(correction, ["id", "artistId", "stageId", "deltaMs", "reason"]);
+      const correctionFields = ["id", "artistId", "stageId", "deltaMs", "reason"];
+      if (dated && Object.prototype.hasOwnProperty.call(correction ?? {}, "date")) {
+        correctionFields.push("date");
+        validateRecordDate(correction.date);
+      }
+      fields(correction, correctionFields);
       unique(recordIds, correction.id);
       if (!artists.has(correction.artistId) || !stages.has(correction.stageId)) {
         throw new Error("Invalid time correction attribution.");
@@ -109,4 +130,4 @@ function decodeWorkLog(text) {
   return data;
 }
 
-module.exports = { decodeWorkLog, MAX_TEXT };
+module.exports = { decodeWorkLog, MAX_TEXT, validateRecordDate };

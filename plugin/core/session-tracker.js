@@ -21,11 +21,11 @@ function createSessionTracker(timer) {
   }
 
   return {
-    async start({ workLog, hostDocumentId, artistId, stageId }) {
+    async start({ workLog, hostDocumentId, artistId, stageId, date }) {
       requireReady();
       snapshot();
       if (current) throw new Error("Stop the current session before starting another.");
-      const reservation = workLog.beginSession(artistId, stageId);
+      const reservation = workLog.beginSession(artistId, stageId, date);
       current = { reservation, hostDocumentId, workLog };
       starting = true;
       try {
@@ -48,7 +48,10 @@ function createSessionTracker(timer) {
       const data = workLog.snapshot();
       if (!starting && current?.workLog === workLog) {
         const session = current.reservation.checkpoint(state.elapsedMs);
-        if (session) data.sessions.push(session);
+        if (session) {
+          data.sessions.push(session);
+          if (session.date) data.schemaVersion = 5;
+        }
       }
       return data;
     },
