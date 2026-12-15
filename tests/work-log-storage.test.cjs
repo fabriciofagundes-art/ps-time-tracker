@@ -304,3 +304,27 @@ test("checking a Photoshop save never rewrites divergent metadata or retires pen
   assert.equal(await store.confirmSaved(), true);
   assert.equal(f.cache.size, 0);
 });
+
+test("dated checkpoint recovers over an undated saved baseline without duplicating time",async()=>{
+  const f=setup();
+  const store=await f.open();
+  const timer=createTimer(()=>now);
+  let now=0;
+  const tracker=createSessionTracker(timer);
+  await tracker.start({workLog:f.work,hostDocumentId:9,artistId:f.a.id,stageId:f.stage.id,date:"2026-12-14"});
+  now=12345;
+  const pending=tracker.checkpoint(f.work);
+  assert.equal(pending.schemaVersion,5);
+  assert.equal(pending.sessions[1].date,"2026-12-14");
+  await store.checkpoint(pending);
+  Object.assign(f.state,{text:JSON.stringify(f.first),saved:true});
+  const recovered=await f.open();
+  const restored=decodeWorkLog(recovered.acceptRecovery());
+  assert.deepEqual(restored,pending);
+  assert.equal(restored.sessions[0].date,undefined);
+  assert.equal(recordedTime(restored),12370n);
+  await recovered.checkpoint(restored);
+  f.state.saved=true;
+  assert.equal(await recovered.confirmSaved(),true);
+  assert.equal((await f.open()).recoveryText,null);
+});
