@@ -195,6 +195,9 @@ test("the summary adds time and imports it into an empty PSD without older panel
     assert.equal(element("error").textContent, "");
     assert.equal(element("history").textContent, "00:15:01,000");
     assert.equal(extended.corrections[0].deltaMs, 900000);
+    assert.equal(extended.schemaVersion, 5);
+    assert.match(extended.corrections[0].date, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(extended.sessions[0].date, undefined);
     assert.equal(extended.corrections[0].reason, "Inclusão manual");
     assert.equal(extended.corrections[0].stageId, "original-stage");
     assert.equal(controls.has("correction-reason"), false);
@@ -212,6 +215,8 @@ test("the summary adds time and imports it into an empty PSD without older panel
     assert.deepEqual(copied.stages, extended.stages);
     assert.equal(copied.corrections[0].deltaMs, extended.corrections[0].deltaMs);
     assert.equal(copied.corrections[0].reason, "Importado");
+    assert.equal(copied.corrections[0].date, extended.corrections[0].date);
+    assert.equal(copied.schemaVersion, 5);
     assert.equal(copied.projectBudget, undefined);
     assert.equal(JSON.parse(xmpPackets.get(a.id)).corrections[0].reason, "Inclusão manual");
     await element("import-record").click();

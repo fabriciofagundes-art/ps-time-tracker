@@ -93,7 +93,7 @@ function makePanelObservation(lifecycle) {
     check(visible("history-summary"), "PSD selection did not produce the imported summary.");
     const data = JSON.parse((await host(id).read()).text);
     check(data.sessions.length === 1 && data.sessions[0].elapsedMs === firstElapsedMs
-      && data.artists.length === 1 && data.stages.length === 1 && !data.projectBudget,
+      && data.artists.length === 1 && data.stages.length === 1 && !data.projectBudget && /^\d{4}-\d{2}-\d{2}$/.test(data.sessions[0].date),
     "Import must preserve the source time and attribution and exclude its budget.");
     await save(id);
     await close(id);
@@ -201,6 +201,10 @@ function makePanelObservation(lifecycle) {
     await click("clock-next", () => el("clock-label").textContent === "Tempo total");
     await until(() => !visible("clock-outgoing") && el("clock-current").style.left === "0px", "rapid navigation settled");
     await click("tab-history", () => visible("page-history") && !visible("page-tracker"));
+    check(el("history-legend").children.length === 1 && el("history-bars").children.length === 2 &&
+      visible("history-active-row") && el("history-active-stage").textContent === "Layout" &&
+      /^\d{2}\/\d{2}\/\d{4}$/.test(el("history-active-date").textContent), "History must show live artist and stage totals and a dated current session.");
+    check(el("history-record-rows").children.length === 0, "Live session must not be duplicated in saved rows.");
     await click("tab-pomodoro", () => visible("page-pomodoro") && !visible("page-history"));
     await click("tab-budget", () => visible("page-budget") && visible("budget-chart"));
     check(visible("tab-budget-active") && !visible("tab-budget-inactive") && visible("tab-tracker-inactive") && !visible("tab-budget-baseline") && visible("tab-tracker-baseline"), "Tab art and baseline must follow selection.");
@@ -242,14 +246,14 @@ function makePanelObservation(lifecycle) {
     check(data.sessions.length === 1 && data.sessions[0].elapsedMs > 0 && !target(id).saved, "Expected one pending timed session.");
     check(data.stages[0].policy.idleAfterSeconds === 60, "Expected one minute saved as 60 seconds.");
     check(data.stages[0].policy.autoResumeAfterIdle === true, "Expected automatic idle resume for older readers.");
-    check(data.schemaVersion === 3 && data.projectBudget.hourlyCents === 12050
+    check(data.schemaVersion === 5 && /^\d{4}-\d{2}-\d{2}$/.test(data.sessions[0].date) && data.projectBudget.hourlyCents === 12050
       && data.projectBudget.budgetCents === 250000 && !data.sessions[0].rate, "Expected a document-level project budget.");
     firstElapsedMs = data.sessions[0].elapsedMs;
     await save(id);
     await until(() => el("storage").textContent === "Histórico salvo no PSD.", "saved");
     await close(id);
     return { passiveSetup: true, timerControls: true, savedSessions: 1, budgetSaved: true, decimalFormat: true,
-      clockViews: 3, placeholderTabs: 2, budgetChart: true, pickerOptions, home, running, budgetLayout, summary };
+      clockViews: 3, placeholderTabs: 1, historyReport: true, budgetChart: true, pickerOptions, home, running, budgetLayout, summary };
   }
   async function panelNext() {
     const id = photoshop.app.activeDocument.id;
@@ -328,7 +332,7 @@ function makePanelObservation(lifecycle) {
     await click("apply-correction", () => visible("history-summary"));
     const data = JSON.parse((await host(id).read()).text);
     const session = before.sessions[0];
-    check(data.schemaVersion === 4 && JSON.stringify(data.sessions) === JSON.stringify(before.sessions)
+    check(data.schemaVersion === 5 && /^\d{4}-\d{2}-\d{2}$/.test(data.corrections[0].date) && JSON.stringify(data.sessions) === JSON.stringify(before.sessions)
       && data.corrections.length === 1 && data.corrections[0].deltaMs === 900000
       && data.corrections[0].artistId === session.artistId && data.corrections[0].stageId === session.stageId,
       "The corrections modified original sessions or changed attribution.");

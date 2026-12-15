@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { colors, clockBands, drawRing, drawBudget, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry, BUDGET_REFRESH_MS, liveBudgetElapsed, ringBandAt, ringHoverFrame, RING_HOVER_MS, RING_HOVER_WIDTH } = require("../plugin/panel-display.js");
+const { colors, clockBands, drawRing, drawBudget, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry, BUDGET_REFRESH_MS, liveBudgetElapsed, ringBandAt, ringHoverFrame, RING_HOVER_MS, RING_HOVER_WIDTH, buildHistoryReport, historyBars, historyDuration, historyDate, localRecordDate } = require("../plugin/panel-display.js");
 
 function fakePlot() {
   const children = [];
@@ -291,4 +291,39 @@ test("hover changes use stable IDs, preserve current width, and recognize expand
   assert.equal(ringBandAt(bands,104,204,end.widths)?.id,"b");
   assert.equal(ringBandAt(bands,104,104,end.widths),null);
   assert.equal(ringHoverFrame(end.widths,null,200).widths.size,0);
+});
+
+test("history totals reconcile artists, stages, signed manual adjustments and current time", () => {
+  const data = {artists:[{id:"a",displayName:"Artist A"},{id:"b",displayName:null}],
+    stages:[{id:"s",name:"Draft"},{id:"r",name:"Render",archived:true},{id:"z",name:"Unused"}],
+    sessions:[{id:"1",artistId:"a",stageId:"s",elapsedMs:3600000,date:"2026-12-12"},
+      {id:"2",artistId:"b",stageId:"s",elapsedMs:1800000,date:"2026-12-14"},
+      {id:"3",artistId:"b",stageId:"r",elapsedMs:900000}],
+    corrections:[{id:"4",artistId:"a",stageId:"s",deltaMs:-600000,date:"2026-12-13"}]};
+  const report=buildHistoryReport(data);
+  assert.equal(report.artists[1].name,"Artista 2");
+  assert.deepEqual(report.artists.map(a=>a.color),colors.slice(0,2));
+  assert.deepEqual(report.rows.map(r=>r.id),["2","4","1","3"]);
+  const saved=historyBars(report);
+  assert.equal(saved[0].total,5700000n);
+  assert.equal(saved[1].total,4800000n);
+  assert.equal(saved[2].total,900000n);
+  assert.equal(saved[3].total,0n);
+  assert.equal(saved[3].segments[0].percent,0);
+  const live=historyBars(report,{artistId:"a",stageId:"r",elapsedMs:300000});
+  assert.equal(live[0].total,6000000n);
+  assert.equal(live[1].total,4800000n);
+  assert.equal(live[2].total,1200000n);
+  assert.equal(live[2].segments[0].percent,25);
+  assert.equal(live[2].segments[1].percent,75);
+  assert.equal(historyBars(report)[0].total,5700000n);
+});
+test("history formats dates without timezone conversion and durations without changing precision",()=>{
+  assert.equal(historyDate("2026-12-14"),"14/12/2026");
+  assert.equal(historyDate(undefined),"—");
+  assert.equal(localRecordDate(new Date(2026,11,14,23,55)),"2026-12-14");
+  assert.equal(historyDuration(67020000n),"18h37m");
+  assert.equal(historyDuration(-60000n),"−00h01m");
+  assert.equal(historyDuration(360000000n),"100h00m");
+  assert.equal(historyDuration(59999n),"00h00m");
 });

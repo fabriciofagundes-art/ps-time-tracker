@@ -7,7 +7,7 @@ const { openWorkLogStore, removeWorkLogRecovery } = require("./storage/work-log-
 const { parseAmount, estimateProject, decimalAmount } = require("./core/billing.js");
 const { recordedTime, parseCorrectionDuration } = require("./core/time-corrections.js");
 const { requestPrivacyChoice, cancelPrivacyChoice } = require("./privacy-dialog.js");
-const { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, slideOffsets, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry, BUDGET_REFRESH_MS, liveBudgetElapsed, ringBandAt, ringHoverFrame } = require("./panel-display.js");
+const { localRecordDate, historyDate, historyDuration, buildHistoryReport, historyBars, colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, slideOffsets, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry, BUDGET_REFRESH_MS, liveBudgetElapsed, ringBandAt, ringHoverFrame } = require("./panel-display.js");
 
 const modes = new Map([["free", "Contínuo"], ["photoshop", "Janela ativa"], ["document", "Documento ativo"]]);
 const states = { active: "Contando tempo", "manual-paused": "Pausa manual", "auto-paused": "Pausa automática" };
@@ -127,6 +127,9 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   let clockSlide;
   let selectedTab = "tracker";
   let budgetSource;
+  let historyReportSource;
+  let historyReport;
+  let historyBarNodes = [];
   let drawnBudget;
   let recoveryDialog;
   let heldErase;
@@ -327,6 +330,89 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       say("error", error.message);
       // Do not mark a failed draw as complete; the next sample retries.
     }
+  }
+
+
+  function historyNode(parent, tag, className, content, role) {
+    const node = document.createElement(tag);
+    if (className) node.setAttribute("class",className);
+    if (role) node.setAttribute("role",role);
+    if (content !== undefined) node.textContent = content;
+    parent.appendChild(node);
+    return node;
+  }
+  function clearChildren(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+  function historyExact(ms) {
+    const n = BigInt(ms);
+    return (n < 0n ? "−" : "") + clock(n < 0n ? -n : n, true);
+  }
+  function renderHistory(data, timer) {
+    if (!data) return;
+    if (historyReportSource !== data) {
+      const report = buildHistoryReport(data);
+      const legend = byId("history-legend"), chart = byId("history-bars"), records = byId("history-record-rows");
+      clearChildren(legend); clearChildren(chart); clearChildren(records);
+      for (const artist of report.artists) {
+        const item = historyNode(legend,"div","history-legend-item");
+        const dot = historyNode(item,"span","history-legend-dot");
+        dot.style.backgroundColor = artist.color;
+        dot.setAttribute("aria-hidden","true");
+        historyNode(item,"span","history-legend-name",artist.name);
+      }
+      historyBarNodes = historyBars(report).map((row,index)=>{
+        const section = historyNode(chart,"div","history-bar-row"+(index===0?" history-total":""));
+        const head = historyNode(section,"div","history-bar-head");
+        historyNode(head,"span","history-bar-name",row.name);
+        const duration = historyNode(head,"span","history-bar-duration");
+        if (index===0) duration.setAttribute("id","history-total-value");
+        const bar = historyNode(section,"div","history-bar");
+        bar.setAttribute("aria-hidden","true");
+        const segments = report.artists.map(artist=>{
+          const node = historyNode(bar,"div","history-bar-segment");
+          node.style.backgroundColor = artist.color;
+          return node;
+        });
+        return {section,duration,segments};
+      });
+      for (const row of report.rows) {
+        const node = historyNode(records,"div","history-record",undefined,"row");
+        node.setAttribute("aria-label",(row.kind==="manual"?"Ajuste de tempo, ":"Sessão, ")+
+          row.artist+", "+(row.date?historyDate(row.date):"data não registrada")+", "+row.stage+", "+historyExact(row.ms));
+        historyNode(node,"span","history-cell history-artist",row.artist,"cell");
+        historyNode(node,"span","history-cell history-date",historyDate(row.date),"cell");
+        historyNode(node,"span","history-cell history-stage",row.stage,"cell");
+        historyNode(node,"span","history-cell history-time",historyDuration(row.ms),"cell");
+      }
+      historyReport = report;
+      historyReportSource = data;
+    }
+    const live = tracking && timer && timer.documentId === tracking.id &&
+      ["active","manual-paused","auto-paused"].includes(timer.state) ? {
+        artistId:tracking.artist.id,stageId:tracking.stage.id,elapsedMs:timer.elapsedMs
+      } : null;
+    for (const [index,row] of historyBars(historyReport,live).entries()) {
+      const view = historyBarNodes[index];
+      const duration = historyDuration(row.total);
+      if (view.duration.textContent !== duration) view.duration.textContent = duration;
+      view.section.setAttribute("aria-label",row.name+", "+historyExact(row.total)+": "+
+        row.segments.map((segment,i)=>historyReport.artists[i].name+" "+historyExact(segment.ms)).join(", "));
+      for (const [i,segment] of row.segments.entries()) {
+        const width = segment.percent.toFixed(6)+"%";
+        if (view.segments[i].style.width !== width) view.segments[i].style.width = width;
+      }
+    }
+    show("history-active-row",!!live,"flex");
+    if (live) {
+      const artist = historyReport.artists.find(a=>a.id===live.artistId)?.name ?? tracking.artist.displayName ?? "Artista sem nome";
+      say("history-active-artist",artist);
+      say("history-active-date",historyDate(tracking.sessionDate));
+      say("history-active-stage",tracking.stage.name);
+      say("history-active-time",historyDuration(live.elapsedMs));
+      byId("history-active-row").setAttribute("aria-label","Sessão em andamento, "+artist+", "+
+        historyDate(tracking.sessionDate)+", "+tracking.stage.name+", "+historyExact(live.elapsedMs));
+      byId("history-active-time").setAttribute("aria-label",historyExact(live.elapsedMs));
+    }
+    show("history-empty",!live && historyReport.rows.length===0);
   }
 
   function displayedDuration(timer) {
@@ -554,6 +640,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       correctingEntry = null;
       clockPage = 0;
       budgetSource = undefined;
+      historyReportSource = undefined;
       selectTab("tracker");
       say("error", "");
     }
@@ -647,6 +734,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     show("clock-view", !!tracking || summary);
     show("session-info", !!tracking || summary);
     if ((tracking || summary) && selectedTab === "tracker") showClock(history, timer, hasHistory);
+    if (tracking && selectedTab === "history") renderHistory(history, timer);
     if (hasHistory) {
       say("history", clock(recordedMs, true));
       say("session-count", sessions.length + (sessions.length === 1 ? " sessão" : " sessões"));
@@ -770,7 +858,9 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     }
     if (active() !== entry.id) throw new Error("Selecione novamente o documento para iniciar.");
     target(entry.id);
-    await tracker.start({ workLog: work, hostDocumentId: entry.id, artistId: artist.id, stageId: stage.id });
+    const date = localRecordDate();
+    await tracker.start({ workLog: work, hostDocumentId: entry.id, artistId: artist.id, stageId: stage.id, date });
+    entry.sessionDate = date;
     privacyChecks.delete(entry.id);
     entry.work = work;
     entry.artist = artist;
@@ -800,7 +890,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     const artist = chosenArtist ?? profiles.create(byId("artist-name").value.trim() || null);
     work.addArtist(artist.id);
     const stage = chosenStage ?? work.addStage(name, { mode: "free" });
-    work.addManualTime(artist.id, stage.id, duration);
+    work.addManualTime(artist.id, stage.id, duration, "Inclusão manual", localRecordDate());
     privacyChecks.delete(id);
     entry.work = work;
     entry.written = true;
@@ -856,8 +946,11 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       const { artists, stages, sessions, corrections } = decodeWorkLog(text);
       if (!sessions.length && !corrections?.length) throw new Error("O PSD escolhido não tem tempo registrado.");
       const imported = {
-        schemaVersion: corrections ? 4 : 1, documentId: entry.documentId, artists, stages,
-        sessions: sessions.map(({ id, artistId, stageId, elapsedMs }) => ({ id, artistId, stageId, elapsedMs })),
+        schemaVersion: sessions.some(record => record.date) || corrections?.some(record => record.date) ? 5 : corrections ? 4 : 1,
+        documentId: entry.documentId, artists, stages,
+        sessions: sessions.map(({ id, artistId, stageId, elapsedMs, date }) => ({
+          id, artistId, stageId, elapsedMs, ...(date !== undefined && { date })
+        })),
         ...(corrections && { corrections: corrections.map((item) => ({ ...item, reason: "Importado" })) })
       };
       restore(entry, JSON.stringify(imported));

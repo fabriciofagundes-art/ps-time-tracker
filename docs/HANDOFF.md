@@ -294,3 +294,7 @@ The owner's screenshots showed opaque black canvas surfaces on Windows, native g
 | Photoshop 27.11.2 / UXP 9.4.1, visual check | The actual dial and budget rendered against the panel gray. Primary buttons were blue, secondary buttons were solid light gray and the destructive action retained the outlined warning state. | PASS |
 | Photoshop 27.11.2 / UXP 9.4.1, fields | The blank fixture displayed Artista, Etapa and Modo de registro. Opening the native mode list showed only the three recording modes. The guarded automation also checked the artist and stage option lists and confirmed the titles disappear after assigning a selection. | PASS |
 | Photoshop 27.11.2 / UXP 9.4.1, geometry | The reference layout check passed in a 342 × 622 panel with the 2 px tolerance. | PASS |
+
+## UI branch — History tab
+
+The separate UI branch implements the owner’s History mockup and introduces optional calendar dates in schema v5. Earlier empty-tab observations above are historical. See `UI-HANDOFF.md` for behavior and outstanding host validation. Older readers do not support schema v5; coordinate integration before using dated records in PSDs shared with earlier builds.

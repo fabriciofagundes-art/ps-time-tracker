@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — History tab
+
+- Implement the owner’s stacked artist-share chart, overall and per-stage durations, legend and scrollable session list. Include signed adjustments and the current session without changing timing or billing.
+- Store the calendar date of new sessions/manual inclusions in additive schema v5; preserve legacy undated records and import known dates. Older builds do not read v5.
+
 ## Unreleased — summary stage hover
 
 - Animate the hovered stage in the saved-history summary ring from 5 to 14 SVG units over 200 ms, easing both ways. Keep the ring centerlines, angular proportions, colors and contextual tooltips unchanged. Respect reduced-motion where available.

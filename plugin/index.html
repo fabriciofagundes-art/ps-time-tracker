@@ -127,7 +127,21 @@
         <p class="assistive-text" id="privacy-status" aria-live="polite"></p>
         <p id="activity" aria-live="polite"></p>
       </div>
-      <div role="tabpanel" id="page-history" aria-labelledby="tab-history"></div>
+      <div role="tabpanel" id="page-history" aria-labelledby="tab-history">
+        <div id="history-legend" aria-label="Artistas"></div>
+        <section id="history-bars" aria-label="Tempo por artista e etapa"></section>
+        <h2 id="history-sessions-title">Histórico de sessões</h2>
+        <section id="history-records" role="table" aria-labelledby="history-sessions-title">
+          <div id="history-active-row" class="history-record history-live" role="row">
+            <span id="history-active-artist" class="history-cell history-artist" role="cell"></span>
+            <span id="history-active-date" class="history-cell history-date" role="cell"></span>
+            <span id="history-active-stage" class="history-cell history-stage" role="cell"></span>
+            <span id="history-active-time" class="history-cell history-time" role="cell"></span>
+          </div>
+          <div id="history-record-rows" role="rowgroup"></div>
+          <p id="history-empty">Nenhuma sessão registrada.</p>
+        </section>
+      </div>
       <div role="tabpanel" id="page-budget" aria-labelledby="tab-budget">
         <div id="budget-settings">
           <label class="toggle" for="budget-enabled">Monitor financeiro<input type="checkbox" id="budget-enabled"></label>

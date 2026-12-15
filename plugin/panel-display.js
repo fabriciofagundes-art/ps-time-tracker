@@ -234,4 +234,56 @@ function drawBudget(plot, budget, cost) {
   return { budgetY, costY };
 }
 
-module.exports = { colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry, BUDGET_REFRESH_MS, liveBudgetElapsed, ringBandAt, ringHoverFrame, RING_HOVER_MS, RING_HOVER_WIDTH };
+
+function localRecordDate(date = new Date()) {
+  return String(date.getFullYear()).padStart(4,"0") + "-" +
+    String(date.getMonth()+1).padStart(2,"0") + "-" + String(date.getDate()).padStart(2,"0");
+}
+function historyDate(date) {
+  return date ? date.slice(8,10) + "/" + date.slice(5,7) + "/" + date.slice(0,4) : "—";
+}
+function historyDuration(ms) {
+  const value = BigInt(ms);
+  const minutes = (value < 0n ? -value : value) / 60000n;
+  return (value < 0n ? "−" : "") + String(minutes / 60n).padStart(2,"0") +
+    "h" + String(minutes % 60n).padStart(2,"0") + "m";
+}
+function buildHistoryReport(data) {
+  const artists = data.artists.map((artist,i) => ({
+    id: artist.id, name: artist.displayName || "Artista " + (i+1), color: colors[i % colors.length]
+  }));
+  const stages = data.stages.map(stage => ({id:stage.id,name:stage.name}));
+  const artistNames = new Map(artists.map(a=>[a.id,a.name]));
+  const stageNames = new Map(stages.map(s=>[s.id,s.name]));
+  const totals = new Map(artists.map(a=>[a.id,0n]));
+  const byStage = new Map(stages.map(s=>[s.id,new Map(totals)]));
+  const rows = [];
+  function add(record, ms, kind) {
+    const stage = byStage.get(record.stageId);
+    stage.set(record.artistId,stage.get(record.artistId)+ms);
+    totals.set(record.artistId,totals.get(record.artistId)+ms);
+    rows.push({id:record.id, artist:artistNames.get(record.artistId), stage:stageNames.get(record.stageId),
+      date:record.date, ms, kind, order:rows.length});
+  }
+  for (const session of data.sessions) add(session,BigInt(session.elapsedMs),"session");
+  for (const correction of data.corrections ?? []) add(correction,BigInt(correction.deltaMs),"manual");
+  rows.sort((a,b) => (b.date ?? "").localeCompare(a.date ?? "") || b.order-a.order);
+  return {artists,stages,totals,byStage,rows};
+}
+function historyBars(report, live) {
+  const results = [{id:null,name:"Total",values:report.totals},
+    ...report.stages.map(s=>({...s,values:report.byStage.get(s.id)}))];
+  return results.map(row=>{
+    const amounts = report.artists.map(artist=>{
+      const extra = live && live.artistId === artist.id && (row.id === null || row.id === live.stageId)
+        ? BigInt(live.elapsedMs) : 0n;
+      return (row.values.get(artist.id) ?? 0n)+extra;
+    });
+    const total = amounts.reduce((sum,ms)=>sum+ms,0n);
+    const segments = amounts.map((ms,i)=>({id:report.artists[i].id,ms,
+      percent:total > 0n ? Number(ms)*100/Number(total) : 0}));
+    return {id:row.id,name:row.name,total,segments};
+  });
+}
+
+module.exports = { localRecordDate, historyDate, historyDuration, buildHistoryReport, historyBars, colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, ringStageAt, slideOffsets, CLOCK_SLIDE_MS, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry, BUDGET_REFRESH_MS, liveBudgetElapsed, ringBandAt, ringHoverFrame, RING_HOVER_MS, RING_HOVER_WIDTH };
