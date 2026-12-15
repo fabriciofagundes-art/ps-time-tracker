@@ -200,3 +200,6 @@
 - Save named local presets from active stages and add missing stages to another PSD.
 
 No installable release yet.
+
+### Pomodoro (development)
+- Implement independent configurable countdown, focus rounds, short/long breaks, manual transport, optional auto-start and local preferences in the existing design system. Host validation pending; no XMP or billing changes.

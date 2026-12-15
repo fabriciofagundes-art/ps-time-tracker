@@ -298,3 +298,7 @@ The owner's screenshots showed opaque black canvas surfaces on Windows, native g
 ## UI branch — History tab
 
 The separate UI branch implements the owner’s History mockup and introduces optional calendar dates in schema v5. Earlier empty-tab observations above are historical. See `UI-HANDOFF.md` for behavior and outstanding host validation. Older readers do not support schema v5; coordinate integration before using dated records in PSDs shared with earlier builds.
+
+## Pomodoro development branch
+
+Initial implementation based on `feature/ui-redesign` at `9c8512f`. See UI-HANDOFF for scope, design and host acceptance. New deterministic pure timer tests in `tests/pomodoro.test.cjs`; run `node --test` and `node --check plugin/pomodoro-panel.js` locally. No local Windows/Photoshop session available to this remote change; no claim of host pass. Validate background timing and sleep behavior, notification visibility and tab/session transitions. Preserve work-log semantics and main.

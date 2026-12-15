@@ -24,3 +24,6 @@ Documentação complementar: [arquitetura](../ARCHITECTURE.md), [roadmap](../ROA
 ## Atualização v0.5.4
 
 Janela ativa e Documento ativo passam a observar também o evento específico de minimização. A inatividade nativa do Photoshop recebe sinais adicionais de movimento do cursor e teclas dentro do painel do plugin. O prazo continua em minutos e a pausa manual tem prioridade. A observação direta desses sinais na tela de pintura e nos painéis nativos ainda precisa de validação.
+
+## Pomodoro
+Cronômetro regressivo independente dos registros de trabalho: foco (25 min), pausa curta (5 min), pausa longa (15 min) a cada quatro rodadas, valores personalizáveis, início automático de foco/pausas opcional, reiniciar, pular e zerar ciclo. Preferências locais; aviso visual na transição de rodada. Mantém a navegação atual durante a sessão do Tracker, pausa ao finalizar a sessão e não altera o PSD ou o orçamento. Validação no Photoshop pendente; áudio e notificações do sistema não incluídos nesta etapa.

@@ -23,3 +23,5 @@ The panel checks the active document for plugin history. Opening the setup befor
 The v0.6.1 project budget option stores the project hourly rate and quoted price in XMP. Pending changes can also appear in the local recovery journal. Turning the feature off hides the comparison. Previously recorded document, artist and session rates from schema version 2 and stored project budget values remain in the file until explicitly removed.
 
 Schema v5 supports a local calendar date for new sessions and manual inclusions, which travels with the PSD and recovery data. No exact clock timestamp is added. Existing tracker namespace cleanup also removes these dates.
+
+Pomodoro preferences (durations, round count and auto-start flags) are stored locally under a separate plugin key. Countdown state and completed focus count are in memory only; no Pomodoro details are written to PSD metadata or sent externally.

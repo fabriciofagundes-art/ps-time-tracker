@@ -239,3 +239,23 @@ select.picker-model { display: none; }
   .history-date { flex-basis: 59px; }
   .history-time { flex-basis: 48px; }
 }
+
+/* Pomodoro: reuse the existing dial, artwork, flat fields and typography.
+   Phase colors reuse the approved stage palette; no new theme or icons. */
+#page-pomodoro { padding-top: 3px; }
+.pomodoro-dial-wrap { max-width: 304px; margin: 10px auto 0; }
+.pomodoro-dial-text { top: 64px; }
+#pomodoro-round { margin-top: 1px; }
+#pomodoro-completed { text-align: center; font-size: 11px; line-height: 16px; color: #b3b3b3; margin: 8px 0 0; }
+.pomodoro-actions { margin-top: 16px; }
+.pomodoro-links { display: flex; justify-content: center; flex-wrap: wrap; margin: 0 0 12px; }
+.pomodoro-link { cursor: pointer; font-size: 11px; line-height: 20px; color: #fff; padding: 2px 7px; text-decoration: underline; }
+.pomodoro-link:focus { outline: 2px solid #8fbdff; }
+.pomodoro-link[aria-disabled="true"], .pomodoro-actions .pill[aria-disabled="true"] { opacity: .45; cursor: default; }
+#pomodoro-form { display: none; margin: 16px 0 0; }
+#pomodoro-form h2 { margin: 0 0 8px; font-size: 14px; }
+.pomodoro-field-label { display: block; font-size: 11px; line-height: 16px; margin: 8px 0 2px; letter-spacing: .25px; }
+.pomodoro-settings-actions { margin-top: 12px; }
+.pomodoro-note { color: #b3b3b3; text-align: center; font-size: 11px; line-height: 15px; margin: 10px 0 0; }
+#pomodoro-notice { display: none; margin: 0 0 10px; padding: 7px 8px; background-color: #424242; font-size: 11px; line-height: 15px; }
+@media (max-width: 290px) { .pomodoro-dial-text { top: 47px; } }

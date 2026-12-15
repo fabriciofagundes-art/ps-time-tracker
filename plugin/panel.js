@@ -9,6 +9,8 @@ const { recordedTime, parseCorrectionDuration } = require("./core/time-correctio
 const { requestPrivacyChoice, cancelPrivacyChoice } = require("./privacy-dialog.js");
 const { localRecordDate, historyDate, historyDuration, buildHistoryReport, historyBars, colors, stageTotals, recentWork, clockBands, drawRing, drawBudget, ERASE_HOLD_MS, eraseProgress, slideOffsets, financialIcon, financialStatus, clockViewDuration, CLOCK_DIGIT_REFRESH_MS, tabGeometry, BUDGET_REFRESH_MS, liveBudgetElapsed, ringBandAt, ringHoverFrame } = require("./panel-display.js");
 
+const { mountPomodoro } = require("./pomodoro-panel.js");
+
 const modes = new Map([["free", "Contínuo"], ["photoshop", "Janela ativa"], ["document", "Documento ativo"]]);
 const states = { active: "Contando tempo", "manual-paused": "Pausa manual", "auto-paused": "Pausa automática" };
 function clock(ms, exact = false) {
@@ -126,6 +128,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
   let lastClockBands = [];
   let clockSlide;
   let selectedTab = "tracker";
+  let pomodoro;
   let budgetSource;
   let historyReportSource;
   let historyReport;
@@ -678,6 +681,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     byId("panel-scroll").setAttribute?.("class", layout + (byId("error").textContent ? " error" : ""));
     if (!tracking && selectedTab !== "tracker") selectTab("tracker");
     show("panel-tabs", !!tracking, "flex");
+    pomodoro?.refresh();
     if (tracking) onPanelResize();
     if (!editing) closePicker();
     show("setup", editing);
@@ -1067,6 +1071,10 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
       byId("tab-" + tab).setAttribute?.("tabindex", tab === next ? "0" : "-1");
     }
     if (next === "budget") refreshLiveBudget();
+    if (next === "pomodoro" && tracking && !pomodoro) {
+      pomodoro = mountPomodoro({ byId, wirePress, cache, isAvailable: () => !!tracking, isVisible: () => selectedTab === "pomodoro" });
+    }
+    pomodoro?.refresh();
   }
   for (const [index, tab] of tabs.entries()) {
     const button = byId("tab-" + tab);
@@ -1311,6 +1319,7 @@ function mountPanel({ photoshop, xmp, cache, requireDocument, synthetic = false,
     clearInterval(interval);
     clearInterval(digitInterval);
     clearInterval(budgetInterval);
+    pomodoro?.dispose();
     tabResizeObserver?.disconnect();
     closePicker();
     cancelClockSlide();

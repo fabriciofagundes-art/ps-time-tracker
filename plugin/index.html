@@ -19,6 +19,7 @@
       <span class="tab-gap tab-edge" aria-hidden="true"></span>
     </nav>
     <main>
+      <p id="pomodoro-notice" role="status" aria-live="polite"></p>
       <div role="tabpanel" id="page-tracker" aria-labelledby="tab-tracker">
         <header id="document-head">
           <h1 id="doc-title"></h1>
@@ -164,7 +165,51 @@
           <p class="assistive-text" id="budget-status"></p>
         </section>
       </div>
-      <div role="tabpanel" id="page-pomodoro" aria-labelledby="tab-pomodoro"></div>
+      <div role="tabpanel" id="page-pomodoro" aria-labelledby="tab-pomodoro">
+        <section class="pomodoro-dial-wrap" aria-label="Cronômetro Pomodoro">
+          <div class="dial">
+            <svg class="dial-ring" width="208" height="208" viewBox="0 0 208 208" aria-hidden="true">
+              <circle cx="104" cy="104" r="95" fill="none" stroke="#424242" stroke-width="5"/>
+              <path id="pomodoro-ring" fill="none" stroke="#ffba4d" stroke-width="14"/>
+            </svg>
+            <div class="dial-text pomodoro-dial-text">
+              <div class="dial-label" id="pomodoro-phase">Foco</div>
+              <div class="dial-digits" id="pomodoro-digits" role="timer">25:00</div>
+              <div class="dial-label" id="pomodoro-round">Rodada 1 de 4</div>
+            </div>
+          </div>
+        </section>
+        <p id="pomodoro-completed">0 focos concluídos</p>
+        <div class="stack pomodoro-actions">
+          <div id="pomodoro-toggle" class="pill primary" role="button" tabindex="0"><img class="wide-art" src="assets/transport/wide-primary.png" alt="" aria-hidden="true"><span class="wide-label" id="pomodoro-toggle-label">Iniciar</span></div>
+          <div class="pomodoro-links">
+            <div class="pomodoro-link" id="pomodoro-restart" role="button" tabindex="0">Reiniciar rodada</div>
+            <div class="pomodoro-link" id="pomodoro-skip" role="button" tabindex="0">Pular rodada</div>
+          </div>
+          <div id="pomodoro-reset" class="pill secondary" role="button" tabindex="0"><img class="wide-art" src="assets/transport/wide-secondary.png" alt="" aria-hidden="true"><span class="wide-label">Zerar ciclo</span></div>
+          <div class="pomodoro-link" id="pomodoro-settings" role="button" tabindex="0">Configurações</div>
+        </div>
+        <section id="pomodoro-form" aria-label="Configurações do Pomodoro">
+          <h2>Configurações</h2>
+          <label class="pomodoro-field-label" for="pomodoro-focus">Foco (minutos)</label>
+          <div id="pomodoro-focus-shell" class="text-field-shell"><div class="field-edge edge-top" aria-hidden="true"></div><div class="field-edge edge-bottom" aria-hidden="true"></div><div class="field-edge edge-left" aria-hidden="true"></div><div class="field-edge edge-right" aria-hidden="true"></div><input id="pomodoro-focus" type="number" min="1" max="180" step="1" value="25" style="appearance: none; background-color: #535353; color: #ffffff;" aria-label="Foco (minutos)"></div>
+          <label class="pomodoro-field-label" for="pomodoro-short">Pausa curta (minutos)</label>
+          <div id="pomodoro-short-shell" class="text-field-shell"><div class="field-edge edge-top" aria-hidden="true"></div><div class="field-edge edge-bottom" aria-hidden="true"></div><div class="field-edge edge-left" aria-hidden="true"></div><div class="field-edge edge-right" aria-hidden="true"></div><input id="pomodoro-short" type="number" min="1" max="180" step="1" value="5" style="appearance: none; background-color: #535353; color: #ffffff;" aria-label="Pausa curta (minutos)"></div>
+          <label class="pomodoro-field-label" for="pomodoro-long">Pausa longa (minutos)</label>
+          <div id="pomodoro-long-shell" class="text-field-shell"><div class="field-edge edge-top" aria-hidden="true"></div><div class="field-edge edge-bottom" aria-hidden="true"></div><div class="field-edge edge-left" aria-hidden="true"></div><div class="field-edge edge-right" aria-hidden="true"></div><input id="pomodoro-long" type="number" min="1" max="180" step="1" value="15" style="appearance: none; background-color: #535353; color: #ffffff;" aria-label="Pausa longa (minutos)"></div>
+          <label class="pomodoro-field-label" for="pomodoro-rounds">Rodadas por ciclo</label>
+          <div id="pomodoro-rounds-shell" class="text-field-shell"><div class="field-edge edge-top" aria-hidden="true"></div><div class="field-edge edge-bottom" aria-hidden="true"></div><div class="field-edge edge-left" aria-hidden="true"></div><div class="field-edge edge-right" aria-hidden="true"></div><input id="pomodoro-rounds" type="number" min="1" max="12" step="1" value="4" style="appearance: none; background-color: #535353; color: #ffffff;" aria-label="Rodadas por ciclo"></div>
+          <label class="toggle" for="pomodoro-auto-focus">Iniciar foco automaticamente<input type="checkbox" id="pomodoro-auto-focus"></label>
+          <label class="toggle" for="pomodoro-auto-break">Iniciar pausas automaticamente<input type="checkbox" id="pomodoro-auto-break"></label>
+          <p class="pomodoro-note">Aplicar reinicia o ciclo. As preferências são locais.</p>
+          <p id="pomodoro-error" class="field-error" role="alert"></p>
+          <div class="stack pomodoro-settings-actions">
+            <div id="pomodoro-apply" class="pill primary" role="button" tabindex="0"><img class="wide-art" src="assets/transport/wide-primary.png" alt="" aria-hidden="true"><span class="wide-label">Aplicar</span></div>
+            <div id="pomodoro-cancel" class="pill secondary" role="button" tabindex="0"><img class="wide-art" src="assets/transport/wide-secondary.png" alt="" aria-hidden="true"><span class="wide-label">Cancelar</span></div>
+          </div>
+        </section>
+        <p class="pomodoro-note">O Pomodoro não pausa nem altera o registro de horas do arquivo.</p>
+      </div>
       <p id="error" role="alert"></p>
     </main>
   </div>
