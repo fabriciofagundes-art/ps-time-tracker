@@ -20,20 +20,21 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible, createM
   const timer = createPomodoro({settings});
   let opened = false, disposed = false, notice = "", previousRevision = 0, previousPhase = "focus", signature = "";
   let resetHold, resetAnimation, soundProblem = false;
-  const soundWarning = "Não foi possível reproduzir o alerta sonoro neste Photoshop.";
+  const soundWarning = () => "Não foi possível reproduzir o alerta sonoro neste Photoshop." +
+    (typeof soundProblem === "string" ? " [" + soundProblem + "]" : "");
   const fields = ["focus","short","long","rounds"];
   const e = id => byId("pomodoro-" + id);
   function text(id, value) { const node = e(id); if (node.textContent !== value) node.textContent = value; }
   function show(id, visible) { const node = e(id); const display = visible ? "block" : "none"; if (node.style.display !== display) node.style.display = display; }
   function attr(node, name, value) { node.setAttribute?.(name, String(value)); }
   function paintSoundStatus() {
-    text("sound-status", soundProblem ? soundWarning : "");
+    text("sound-status", soundProblem ? soundWarning() : "");
     show("sound-status", opened && soundProblem);
-    text("notice", notice + (notice && soundProblem ? " " + soundWarning : ""));
+    text("notice", notice + (notice && soundProblem ? " " + soundWarning() : ""));
     show("notice", Boolean(notice) && isAvailable());
   }
-  const sound = createPomodoroSound({ byId, createMedia, onError: () => {
-    if (!disposed) { soundProblem = true; paintSoundStatus(); }
+  const sound = createPomodoroSound({ byId, createMedia, onError: (detail) => {
+    if (!disposed) { soundProblem = detail || true; paintSoundStatus(); }
   }});
   function playCue(kind) {
     soundProblem = false;

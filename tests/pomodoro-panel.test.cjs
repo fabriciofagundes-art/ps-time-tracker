@@ -36,9 +36,10 @@ function fixture(t, savedPreferences) {
     const media={kind,listeners:new Map(),ended:false,
       setAttribute(){},addEventListener(k,fn){this.listeners.set(k,fn);},
       removeEventListener(k){this.listeners.delete(k);},stop(){},
+      load(){if(!this.parentNode)throw Error("not mounted");this.loaded=true;this.listeners.get("loadeddata")?.();},
       play(){
-        if(this.started!==undefined || failKinds.has(kind)) throw Error("unsupported");
-        this.started=now;sounds.push(kind);
+        if(!this.loaded || this.started!==undefined || failKinds.has(kind)) throw Error("unsupported");
+        this.started=now;sounds.push(kind);this.listeners.get("play")?.();
       }};
     players.push(media);return media;
   }
@@ -148,6 +149,7 @@ test("native media errors are reported without interrupting automatic transition
     f.click("toggle"); f.advance(60000);
     assert.equal(f.get("phase").textContent,"Pausa curta");
     assert.match(f.get("notice").textContent,/Não foi possível reproduzir/);
+    assert.match(f.get("notice").textContent,/focus:play:exception/);
     f.advance(60000); assert.equal(f.get("phase").textContent,"Foco");
     assert.deepEqual(f.sounds,["break"]);
     f.players.at(-1).listeners.get("error")();

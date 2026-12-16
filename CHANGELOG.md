@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — audio loading and diagnostics
+
+- Explicitly load mounted Pomodoro media before playback; avoid resetting completed decoders and report the failure phase and native error code.
+
 ## Unreleased — repeatable Pomodoro bell alerts
 
 - Replace melodies with soft bell sounds. Create a fresh native player per alert, release it on completion and report stalled playback.

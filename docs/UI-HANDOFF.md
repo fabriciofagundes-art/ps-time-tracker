@@ -116,3 +116,7 @@ Owner considers sound indispensable to v1.0 and requests subtle, non-startling s
 ## Pomodoro bell and repeated playback correction
 
 Owner heard only the first alert while visual phase notices continued. Previous adapter reused two preloaded players; host failure not reproduced remotely. Use one fresh native video element per cue outside the tab, stop/remove on completion, error, cancellation and disposal; no seek or decoder reuse. Existing timer tick retires stuck playback after eight seconds. Replace melodies with single-strike soft bell cues (440/523.25 Hz, 1.45 s, six decaying partials, 24 ms attack and 300 ms tail fade). Preferences, previews and automatic-only alert policy unchanged. Validate at least two complete cycles and repeated previews in actual Photoshop; audible playback and subjective timbre pending.
+
+## Explicit media load and error diagnostics
+
+Owner observed the audio error fallback after a short break in c5ef5d8. It does not establish the native cause. Follow Adobe HTMLVideoElement lifecycle: mount fresh media, set local source, call load(), await loadeddata, then play exactly once. Avoid stop/seek of completed player. Track load/play/playing separately with 8s timeout per phase; surface cue/phase/reason/native numeric error code in the existing warning and preview status. No audio asset, timer or permission changes. Test both previews and automatic transitions on Windows. If still failing, obtain the diagnostic code and UXP console; do not treat simulated tests as proof of host audio support.
