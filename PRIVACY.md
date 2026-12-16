@@ -24,4 +24,4 @@ The v0.6.1 project budget option stores the project hourly rate and quoted price
 
 Schema v5 supports a local calendar date for new sessions and manual inclusions, which travels with the PSD and recovery data. No exact clock timestamp is added. Existing tracker namespace cleanup also removes these dates.
 
-Pomodoro preferences (durations, round count and auto-start flags) are stored locally under a separate plugin key. Countdown state and completed focus count are in memory only; no Pomodoro details are written to PSD metadata or sent externally.
+Pomodoro preferences (durations and round count) are stored locally under a separate plugin key. Countdown state is in memory only; no Pomodoro details are written to PSD metadata or sent externally.

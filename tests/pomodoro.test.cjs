@@ -17,22 +17,23 @@ test("four focus rounds alternate short and long breaks", () => {
   for(let i=1;i<=4;i++){
     assert.equal(timer.snapshot().round,i);
     timer.start(); advance(25*60000); const b=timer.tick();
-    assert.equal(b.phase,i===4?"long":"short"); assert.equal(b.completed,i); assert.equal(b.running,false);
+    assert.equal(b.phase,i===4?"long":"short"); assert.equal(b.running,true);
     timer.start(); advance((i===4?15:5)*60000); const f=timer.tick();
-    assert.equal(f.phase,"focus"); assert.equal(f.round,i===4?1:i+1);
+    assert.equal(f.phase,"focus"); assert.equal(f.round,i===4?1:i+1); assert.equal(f.running,true);
   }
 });
-test("auto-start preferences are independent and delayed callbacks do not cascade rounds", () => {
-  const {timer,advance}=fixture({...defaults,autoBreak:true,autoFocus:false});
+test("auto-start is mandatory even with legacy flags; delayed callbacks do not cascade rounds", () => {
+  const {timer,advance}=fixture({...defaults,autoBreak:false,autoFocus:false});
   timer.start(); advance(60*60000); let b=timer.tick();
   assert.equal(b.phase,"short"); assert.equal(b.remainingMs,300000); assert.equal(b.running,true);
-  advance(300000); b=timer.tick(); assert.equal(b.phase,"focus"); assert.equal(b.running,false);
+  advance(300000); b=timer.tick(); assert.equal(b.phase,"focus"); assert.equal(b.running,true);
 });
-test("skip and restart stop, do not mark focus complete; reset clears cycle", () => {
+test("skip preserves manual pause or running state; restart and reset stop", () => {
   const {timer,advance}=fixture();
   timer.start(); advance(5000); timer.tick(); assert.equal(timer.restart().remainingMs,1500000);
-  assert.equal(timer.skip().phase,"short"); assert.equal(timer.snapshot().completed,0);
-  assert.equal(timer.skip().round,2); assert.equal(timer.reset().round,1);
+  assert.equal(timer.skip().phase,"short"); assert.equal(timer.snapshot().running,false);
+  timer.start(); assert.equal(timer.skip().round,2); assert.equal(timer.snapshot().running,true);
+  assert.equal(timer.reset().round,1);
   assert.equal(timer.snapshot().running,false);
 });
 test("validates settings and never mutates running timer on rejected changes", () => {

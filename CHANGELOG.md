@@ -203,3 +203,5 @@ No installable release yet.
 
 ### Pomodoro (development)
 - Implement independent configurable countdown, focus rounds, short/long breaks, manual transport, optional auto-start and local preferences in the existing design system. Host validation pending; no XMP or billing changes.
+
+- Refine Pomodoro alignment, top disclaimer and settings controls; always auto-start next phase, remove completed-focus count and native numeric wheel stepping, reuse disabled capsule artwork.

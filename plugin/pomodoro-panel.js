@@ -15,12 +15,18 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
   function text(id, value) { const node = e(id); if (node.textContent !== value) node.textContent = value; }
   function show(id, visible) { const node = e(id); const display = visible ? "block" : "none"; if (node.style.display !== display) node.style.display = display; }
   function attr(node, name, value) { node.setAttribute?.(name, String(value)); }
-  function disabled(id, value) { const node = e(id); attr(node,"aria-disabled",value); attr(node,"tabindex",value ? -1 : 0); }
+  function disabled(id, value) {
+    const node = e(id);
+    if (node.getAttribute?.("aria-disabled") === String(value)) return;
+    attr(node,"aria-disabled",value); attr(node,"tabindex",value ? -1 : 0);
+    if (id === "toggle" || id === "reset") {
+      show(id + "-enabled-art", !value);
+      show(id + "-disabled-art", value);
+    }
+  }
   function fill() {
     const settings = timer.snapshot().settings;
     for (const field of fields) e(field).value = String(settings[field]);
-    e("auto-focus").checked = settings.autoFocus;
-    e("auto-break").checked = settings.autoBreak;
   }
   function paint(state) {
     if (disposed) return;
@@ -30,13 +36,15 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
     show("notice", Boolean(notice) && isAvailable());
     if (!isVisible()) return;
     const seconds = countdown(state.remainingMs);
-    const sig = [state.phase, state.round, state.completed, state.running, seconds, state.durationMs, opened].join("|");
+    const sig = [state.phase, state.round, state.running, seconds, state.durationMs, opened].join("|");
     if (sig === signature) return;
     signature = sig;
     text("phase", labels[state.phase]);
-    text("digits", seconds);
+    const [minutes, remainder] = seconds.split(":");
+    text("digits", minutes);
+    text("seconds", remainder);
+    attr(e("timer"), "aria-label", labels[state.phase] + ", " + seconds);
     text("round", "Rodada " + state.round + " de " + state.settings.rounds);
-    text("completed", state.completed + (state.completed === 1 ? " foco concluído" : " focos concluídos"));
     text("toggle-label", state.running ? "Pausar" : state.remainingMs === state.durationMs ? "Iniciar" : "Retomar");
     attr(e("toggle"),"aria-label",state.running ? "Pausar Pomodoro" : "Iniciar ou retomar Pomodoro");
     attr(e("ring"),"d",progressPath(state.remainingMs,state.durationMs));
@@ -88,8 +96,7 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
     if (!opened) return;
     try {
       const next = validateSettings({
-        ...Object.fromEntries(fields.map(field => [field, e(field).value])),
-        autoFocus: !!e("auto-focus").checked, autoBreak: !!e("auto-break").checked
+        ...Object.fromEntries(fields.map(field => [field, e(field).value]))
       });
       action(() => timer.configure(next));
       let saved = true;

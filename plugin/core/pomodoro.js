@@ -2,7 +2,7 @@
 
 // A countdown is independent of the PSD work log. Sample elapsed time,
 // never subtract one second per callback. At most one round advances per sample.
-const defaults = Object.freeze({ focus:25, short:5, long:15, rounds:4, autoFocus:false, autoBreak:false });
+const defaults = Object.freeze({ focus:25, short:5, long:15, rounds:4 });
 function validateSettings(input) {
   const result = {};
   for (const key of ["focus","short","long","rounds"]) {
@@ -14,31 +14,27 @@ function validateSettings(input) {
     }
     result[key] = Number(value);
   }
-  for (const key of ["autoFocus","autoBreak"]) {
-    if (typeof input[key] !== "boolean") throw new Error("Configuração inválida.");
-    result[key] = input[key];
-  }
+  // Ignore legacy auto-start flags: both phases now advance automatically.
   return result;
 }
 function createPomodoro({ now = () => performance.now(), settings = defaults } = {}) {
   let config = validateSettings(settings);
-  let phase = "focus", round = 1, running = false, completed = 0;
+  let phase = "focus", round = 1, running = false;
   let remaining = config.focus * 60000, last = 0, revision = 0;
   const duration = () => config[phase] * 60000;
   function snapshot() {
-    return { phase, round, completed, running, remainingMs:remaining,
+    return { phase, round, running, remainingMs:remaining,
       durationMs:duration(), revision, settings:{ ...config } };
   }
-  function advance(at, natural) {
+  function advance(at, keepRunning) {
     if (phase === "focus") {
-      if (natural) completed++;
       phase = round === config.rounds ? "long" : "short";
     } else {
       round = phase === "long" ? 1 : round + 1;
       phase = "focus";
     }
     remaining = duration();
-    running = natural && (phase === "focus" ? config.autoFocus : config.autoBreak);
+    running = keepRunning;
     last = at;
     revision++;
   }
@@ -56,10 +52,10 @@ function createPomodoro({ now = () => performance.now(), settings = defaults } =
     return snapshot();
   }
   function pause() { tick(); running = false; return snapshot(); }
-  function skip() { advance(now(), false); return snapshot(); }
+  function skip() { advance(now(), running); return snapshot(); }
   function restart() { running = false; remaining = duration(); revision++; return snapshot(); }
   function reset() {
-    phase = "focus"; round = 1; running = false; completed = 0;
+    phase = "focus"; round = 1; running = false;
     remaining = duration(); revision++; return snapshot();
   }
   function configure(input) {
