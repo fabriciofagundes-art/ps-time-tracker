@@ -3,9 +3,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { mountPomodoro } = require("../plugin/pomodoro-panel.js");
-function fixture(t) {
+function fixture(t, savedPreferences) {
   let now=0,next=0,available=true,visible=true;
-  const elements=new Map(),handlers=new Map(),settings=new Map(),intervals=new Map();
+  const elements=new Map(),handlers=new Map(),settings=new Map(),intervals=new Map(),sounds=[];
+  if(savedPreferences) settings.set("ps-time-tracker.pomodoro.preferences.v1",JSON.stringify(savedPreferences));
   t.mock.method(globalThis.performance,"now",()=>now);
   t.mock.method(globalThis,"setInterval",(fn,ms)=>{const id=++next;intervals.set(id,{fn,ms});return id;});
   t.mock.method(globalThis,"clearInterval",id=>intervals.delete(id));
@@ -13,7 +14,13 @@ function fixture(t) {
     if(!elements.has(id)) elements.set(id,{textContent:"",style:{},attributes:{},listeners:new Map(),
       setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},
       addEventListener(k,fn){this.listeners.set(k,fn);}});
-    return elements.get(id);
+    const el=elements.get(id);
+    if (id==="pomodoro-sound-focus" || id==="pomodoro-sound-break") {
+      el.play ??= () => { sounds.push(id.slice("pomodoro-sound-".length)); };
+      el.stop ??= () => {};
+      el.removeEventListener ??= (k,fn) => { if(el.listeners.get(k)===fn) el.listeners.delete(k); };
+    }
+    return el;
   }
   const get=id=>byId("pomodoro-"+id);
   const click=id=>{const el=get(id);if(el.attributes["aria-disabled"]!=="true")handlers.get(el)?.();};
@@ -22,7 +29,7 @@ function fixture(t) {
   const panel=mountPomodoro({byId,wirePress:(el,fn)=>handlers.set(el,fn),
     cache:{getItem:k=>settings.get(k),setItem:(k,v)=>settings.set(k,v)},
     isAvailable:()=>available,isVisible:()=>visible});
-  return {get,click,event,advance,panel,settings,intervals,setAvailable:v=>{available=v;},setVisible:v=>{visible=v;},clock:()=>get("digits").textContent+":"+get("seconds").textContent};
+  return {get,click,event,advance,panel,settings,intervals,sounds,setAvailable:v=>{available=v;},setVisible:v=>{visible=v;},clock:()=>get("digits").textContent+":"+get("seconds").textContent};
 }
 test("Pomodoro artwork, settings, background phases, progress dots and teardown",t=>{
   const f=fixture(t),{get,click,advance,clock}=f;
@@ -76,9 +83,59 @@ test("Pomodoro UI IDs are unique and controls follow the agreed hierarchy",()=>{
   const html=fs.readFileSync(path.join(__dirname,"../plugin/index.html"),"utf8");
   const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
   for(const id of ids.filter(id=>id.startsWith("pomodoro-")))assert.equal(ids.filter(other=>other===id).length,1);
-  for(const id of ["ring","timer","digits","seconds","phase","round","progress","dot-12","disclaimer","toggle","toggle-label","toggle-enabled-art","toggle-pause-art","toggle-disabled-art","restart","skip","skip-enabled-art","skip-disabled-art","reset","reset-track","reset-fill","reset-label","reset-tooltip","reset-enabled-art","reset-disabled-art","settings","form","apply","cancel","focus","short","long","rounds","error","notice"])assert.ok(ids.includes("pomodoro-"+id),id);
+  for(const id of ["ring","timer","digits","seconds","phase","round","progress","dot-12","disclaimer","toggle","toggle-label","toggle-enabled-art","toggle-pause-art","toggle-disabled-art","restart","skip","skip-enabled-art","skip-disabled-art","reset","reset-track","reset-fill","reset-label","reset-tooltip","reset-enabled-art","reset-disabled-art","settings","sound-enabled","sound-focus","sound-break","preview-focus","preview-break","sound-status","form","apply","cancel","focus","short","long","rounds","error","notice"])assert.ok(ids.includes("pomodoro-"+id),id);
   assert.ok(!ids.includes("pomodoro-completed"));assert.ok(!ids.includes("pomodoro-auto-focus"));assert.ok(!ids.includes("pomodoro-auto-break"));
   const reset=html.slice(html.indexOf('id="pomodoro-reset"'),html.indexOf('id="pomodoro-settings"'));
   for(const asset of ["wide-danger","wide-progress","wide-disabled"]) assert.ok(reset.includes("assets/transport/"+asset+".png"));
   assert.ok(!/type="number"/.test(html));assert.ok(html.indexOf('id="pomodoro-disclaimer"')>html.indexOf('id="pomodoro-settings"'));
+});
+
+test("natural focus and break completions sound once across tabs; manual controls are silent",t=>{
+  const f=fixture(t,{focus:1,short:1,long:1,rounds:2});
+  try {
+    f.click("toggle"); f.setVisible(false); f.advance(60000);
+    assert.deepEqual(f.sounds,["focus"]);
+    f.advance(0); f.advance(1000); assert.deepEqual(f.sounds,["focus"]);
+    f.advance(59000); assert.deepEqual(f.sounds,["focus","break"]);
+    f.advance(60000); assert.deepEqual(f.sounds,["focus","break","focus"]);
+    f.advance(60000); assert.deepEqual(f.sounds,["focus","break","focus","break"]);
+    f.setVisible(true); f.click("toggle"); f.click("skip"); f.click("restart");
+    f.event("reset","pointerdown",{button:0,pointerId:1}); f.advance(1200);
+    f.event("reset","pointerup",{pointerId:1});
+    assert.equal(f.sounds.length,4);
+    f.click("toggle"); f.advance(59999); f.setAvailable(false); f.advance(1);
+    f.advance(60000); assert.equal(f.sounds.length,4);
+  } finally {f.panel.dispose();}
+});
+test("settings preview both cues, persist mute and leave timer independent",t=>{
+  const f=fixture(t,{focus:1,short:1,long:1,rounds:2,soundEnabled:false});
+  try {
+    f.click("settings");
+    assert.equal(f.get("sound-enabled").checked,false);
+    f.click("preview-focus"); f.click("preview-break"); assert.deepEqual(f.sounds,["focus","break"]);
+    assert.equal(f.clock(),"01:00");
+    f.click("cancel"); f.click("toggle"); f.advance(60000); assert.equal(f.sounds.length,2);
+    f.click("toggle"); f.click("settings"); f.get("sound-enabled").checked=true; f.click("apply");
+    assert.equal(JSON.parse([...f.settings.values()][0]).soundEnabled,true);
+    f.click("toggle"); f.advance(60000); assert.equal(f.sounds.at(-1),"focus");
+    f.click("toggle"); f.click("settings"); f.get("sound-enabled").checked=false; f.click("apply");
+    assert.equal(JSON.parse([...f.settings.values()][0]).soundEnabled,false);
+    f.click("toggle"); f.advance(60000); assert.equal(f.sounds.length,3);
+  } finally {f.panel.dispose();}
+});
+test("native media errors are reported without interrupting automatic transitions",t=>{
+  const f=fixture(t,{focus:1,short:1,long:1,rounds:2});
+  try {
+    f.get("sound-focus").play=()=>{throw Error("unsupported")};
+    f.click("toggle"); f.advance(60000);
+    assert.equal(f.get("phase").textContent,"Pausa curta");
+    assert.match(f.get("notice").textContent,/Não foi possível reproduzir/);
+    f.advance(60000); assert.equal(f.get("phase").textContent,"Foco");
+    assert.deepEqual(f.sounds,["break"]);
+    f.event("sound-break","error");
+    assert.match(f.get("notice").textContent,/Não foi possível reproduzir/);
+    f.click("toggle"); f.click("settings"); f.click("preview-focus");
+    assert.equal(f.get("sound-status").style.display,"block");
+    f.click("cancel"); assert.equal(f.get("sound-status").style.display,"none");
+  } finally {f.panel.dispose();}
 });

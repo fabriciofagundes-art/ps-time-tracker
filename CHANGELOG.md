@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — gentle Pomodoro alerts
+
+- Play original soft descending/ascending cues at natural focus/break completion, including other tabs. Add local sound preference and previews; media errors do not interrupt countdowns. No new permissions or work-log changes.
+
 ## Unreleased — Pomodoro button consistency
 
 - Fill enabled Skip in gray with a dark icon; keep disabled Skip outlined. Reuse the Tracker destructive capsule and full-width progress fill for Reset cycle, with a contextual hold tooltip.

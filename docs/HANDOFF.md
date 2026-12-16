@@ -310,3 +310,5 @@ Pomodoro follow-up: owner requested automatic phase transitions, shared Tracker 
 Pomodoro controls refinement on `feature/pomodoro`: compact transport row, progress dots, separate restart and hold-to-reset, gear and bottom notice. See UI-HANDOFF. Host checks remain pending.
 
 Pomodoro follow-up: gray filled Skip and shared Tracker destructive capsule/hold fill for Reset. Host rendering pending.
+
+Pomodoro audible cues: owner requires sound for v1.0. Two original low-level WAVs, local sound preference and previews, native video-based playback with visual error fallback. This is a development implementation; require actual audible Windows Photoshop verification before alpha signoff. See UI-HANDOFF.

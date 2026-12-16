@@ -206,6 +206,12 @@
           <div id="pomodoro-long-shell" class="text-field-shell"><div class="field-edge edge-top" aria-hidden="true"></div><div class="field-edge edge-bottom" aria-hidden="true"></div><div class="field-edge edge-left" aria-hidden="true"></div><div class="field-edge edge-right" aria-hidden="true"></div><input id="pomodoro-long" type="text" inputmode="numeric" value="15" style="appearance: none; background-color: #535353; color: #ffffff;" aria-label="Pausa longa (minutos)"></div>
           <label class="pomodoro-field-label" for="pomodoro-rounds">Rodadas por ciclo</label>
           <div id="pomodoro-rounds-shell" class="text-field-shell"><div class="field-edge edge-top" aria-hidden="true"></div><div class="field-edge edge-bottom" aria-hidden="true"></div><div class="field-edge edge-left" aria-hidden="true"></div><div class="field-edge edge-right" aria-hidden="true"></div><input id="pomodoro-rounds" type="text" inputmode="numeric" value="4" style="appearance: none; background-color: #535353; color: #ffffff;" aria-label="Rodadas por ciclo"></div>
+          <label class="toggle" id="pomodoro-sound-toggle" for="pomodoro-sound-enabled">Alertas sonoros<input type="checkbox" id="pomodoro-sound-enabled" checked></label>
+          <div id="pomodoro-sound-previews">
+            <div class="pomodoro-link" id="pomodoro-preview-focus" role="button" tabindex="0">Ouvir fim do foco</div>
+            <div class="pomodoro-link" id="pomodoro-preview-break" role="button" tabindex="0">Ouvir fim da pausa</div>
+          </div>
+          <p id="pomodoro-sound-status" class="pomodoro-note" role="status"></p>
           <p class="pomodoro-note">Aplicar reinicia o ciclo. As preferências são locais.</p>
           <p id="pomodoro-error" class="field-error" role="alert"></p>
           <div class="stack pomodoro-settings-actions">
@@ -235,6 +241,8 @@
       <sp-button id="keep">Manter registro do PSD</sp-button>
     </div>
   </dialog>
+  <video id="pomodoro-sound-focus" class="pomodoro-media" aria-hidden="true" tabindex="-1" width="1" height="1" preload="auto" src="plugin:/assets/sounds/focus.wav"></video>
+  <video id="pomodoro-sound-break" class="pomodoro-media" aria-hidden="true" tabindex="-1" width="1" height="1" preload="auto" src="plugin:/assets/sounds/break.wav"></video>
   <script src="index.js"></script>
 </body>
 </html>

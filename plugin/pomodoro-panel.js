@@ -2,21 +2,44 @@
 const { defaults, validateSettings, createPomodoro, countdown, progressPath } = require("./core/pomodoro.js");
 const key = "ps-time-tracker.pomodoro.preferences.v1";
 const { ERASE_HOLD_MS, eraseProgress } = require("./panel-display.js");
+const { createPomodoroSound } = require("./pomodoro-sound.js");
 const labels = { focus:"Foco", short:"Pausa curta", long:"Pausa longa" };
 const finished = { focus:"Foco concluído.", short:"Pausa curta concluída.", long:"Pausa longa concluída." };
 const phaseColors = { focus:"#ffba4d", short:"#0abfbb", long:"#a6d946" };
 
 function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
-  let settings = defaults;
-  try { const saved = cache?.getItem(key); if (saved) settings = validateSettings(JSON.parse(saved)); } catch { /* invalid or unavailable local preferences */ }
+  let settings = defaults, soundEnabled = true;
+  try {
+    const saved = cache?.getItem(key);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      settings = validateSettings(parsed);
+      soundEnabled = parsed.soundEnabled !== false;
+    }
+  } catch { /* invalid or unavailable local preferences */ }
   const timer = createPomodoro({settings});
   let opened = false, disposed = false, notice = "", previousRevision = 0, previousPhase = "focus", signature = "";
-  let resetHold, resetAnimation;
+  let resetHold, resetAnimation, soundProblem = false;
+  const soundWarning = "Não foi possível reproduzir o alerta sonoro neste Photoshop.";
   const fields = ["focus","short","long","rounds"];
   const e = id => byId("pomodoro-" + id);
   function text(id, value) { const node = e(id); if (node.textContent !== value) node.textContent = value; }
   function show(id, visible) { const node = e(id); const display = visible ? "block" : "none"; if (node.style.display !== display) node.style.display = display; }
   function attr(node, name, value) { node.setAttribute?.(name, String(value)); }
+  function paintSoundStatus() {
+    text("sound-status", soundProblem ? soundWarning : "");
+    show("sound-status", opened && soundProblem);
+    text("notice", notice + (notice && soundProblem ? " " + soundWarning : ""));
+    show("notice", Boolean(notice) && isAvailable());
+  }
+  const sound = createPomodoroSound({ byId, onError: () => {
+    if (!disposed) { soundProblem = true; paintSoundStatus(); }
+  }});
+  function playCue(kind) {
+    soundProblem = false;
+    sound.play(kind);
+    paintSoundStatus();
+  }
   function disabled(id, value) {
     const node = e(id);
     if (node.getAttribute?.("aria-disabled") === String(value)) return;
@@ -29,13 +52,13 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
   function fill() {
     const settings = timer.snapshot().settings;
     for (const field of fields) e(field).value = String(settings[field]);
+    e("sound-enabled").checked = soundEnabled;
   }
   function paint(state) {
     if (disposed) return;
     // The notice is outside the tab so an ended round is visible in Tracker,
     // History and Budget as well. No alerts or changes to the work log.
-    text("notice", notice);
-    show("notice", Boolean(notice) && isAvailable());
+    paintSoundStatus();
     if (!isVisible()) return;
     const seconds = countdown(state.remainingMs);
     const sig = [state.phase, state.round, state.settings.rounds, state.running, seconds, state.durationMs, opened].join("|");
@@ -78,18 +101,25 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
       else show("reset-tooltip", false);
     }
     const state = available ? timer.tick() : before.running ? timer.pause() : before;
-    if (!available) notice = "";
+    if (!available) { notice = ""; sound.stop(); soundProblem = false; }
+    const naturalEnd = available && state.revision !== previousRevision;
+    const completedPhase = previousPhase;
     if (state.revision !== previousRevision) {
-      notice = available ? finished[previousPhase] + " " + labels[state.phase] +
+      notice = available ? finished[completedPhase] + " " + labels[state.phase] +
         (state.running ? " em andamento." : ": inicie quando estiver pronto.") : "";
     }
     previousRevision = state.revision;
     previousPhase = state.phase;
+    // Only tick-driven completion is audible; manual actions update the revision
+    // separately. This runs even when another Tracker tab is selected.
+    if (naturalEnd && soundEnabled) playCue(completedPhase === "focus" ? "focus" : "break");
     paint(state);
   }
   function action(fn) {
     if (disposed || !isAvailable()) return;
     notice = "";
+    sound.stop();
+    soundProblem = false;
     const state = fn();
     previousRevision = state.revision;
     previousPhase = state.phase;
@@ -154,6 +184,8 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
   });
   function settingsOpen(value) {
     cancelResetHold();
+    sound.stop();
+    soundProblem = false;
     opened = value; signature = "";
     show("form", value);
     attr(e("settings"),"aria-expanded",value);
@@ -163,6 +195,9 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
   }
   bind("settings", () => { if (!timer.snapshot().running) settingsOpen(!opened); });
   bind("cancel", () => settingsOpen(false));
+  for (const kind of ["focus","break"]) {
+    bind("preview-" + kind, () => { if (opened && isVisible()) playCue(kind); });
+  }
   bind("apply", () => {
     if (!opened) return;
     try {
@@ -171,7 +206,8 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
       });
       action(() => timer.configure(next));
       let saved = true;
-      try { if (!cache?.setItem) saved = false; else cache.setItem(key,JSON.stringify(next)); } catch { saved = false; }
+      soundEnabled = !!e("sound-enabled").checked;
+      try { if (!cache?.setItem) saved = false; else cache.setItem(key,JSON.stringify({...next,soundEnabled})); } catch { saved = false; }
       settingsOpen(false);
       if (!saved) { notice = "Configuração aplicada nesta sessão; não foi possível salvá-la localmente."; paint(timer.snapshot()); }
     } catch (error) { text("error", error.message); show("error",true); }
@@ -184,6 +220,6 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
   show("form",false); show("error",false);
   const interval = setInterval(update,100);
   update();
-  return { refresh:update, dispose() { disposed = true; cancelResetHold(); clearInterval(interval); } };
+  return { refresh:update, dispose() { disposed = true; sound.dispose(); cancelResetHold(); clearInterval(interval); } };
 }
 module.exports = { mountPomodoro };
