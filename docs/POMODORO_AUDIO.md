@@ -12,7 +12,9 @@ Windows, Photoshop 28.0.1, UXP 9.4.1, UXP Developer Tools 2.4.0.2. The dedicated
 | Native player, Photoshop minimized | One cue | FAIL for the sampled focus. Timer callback at +102 ms, then `loadeddata`, then UXP media error `E5` during `play()`. The output meter stayed idle at this deadline. |
 | Local WebView, isolated probe, minimized | One cue per natural phase | PASS for three measured outputs. Estimated deadline-to-output delays were about 0.49 s, 0.14 s and 0.09 s. AudioContext entered `running` without a WebView click. |
 | Local WebView, integrated panel, minimized | One cue per natural phase | PASS for four measured outputs before the initial run was interrupted. The matched first transition reached the meter at about +296 ms. These samples cover focus, the short break and completion of the long break. |
-| Local WebView, integrated panel, foreground / Pomodoro tab | One cue per natural phase | PASS for the first measured transition in a dedicated rerun. The meter reached threshold at about +418 ms. See the matrix run for repetition. |
+| Local WebView, integrated panel, foreground / Pomodoro tab | One cue per natural phase | PASS at the output meter for 10 consecutive transitions with delays of 66–418 ms. Focus, short break and long break were covered. |
+| Local WebView, integrated panel, foreground / Tracker tab | One cue per natural phase | PASS at the output meter for 10 consecutive transitions with delays of 55–169 ms. |
+| Local WebView, integrated panel, Photoshop behind another window | One cue per natural phase | PASS at the output meter for 10 consecutive transitions with delays of 70–174 ms. Two earlier setup attempts changed window focus and were superseded. |
 | Hidden panel and macOS | One cue per natural phase | NOT RUN. |
 
 The failing native sample narrows the issue to the media start path under minimization on this host. It establishes that the callback and media loading both ran before restore. Adobe's published audio support and API docs describe native video-element playback and error events. The precise internal meaning of `E5` in this case is unresolved.

@@ -5,7 +5,9 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
     [Parameter(Mandatory)][ValidatePattern('^Photoshop\.Application\.\d+$')][string]$ProgId,
     [ValidateRange(0,1000)][int]$StartIndex = 0,
-    [ValidateRange(1,10)][int]$Rounds = 10
+    [ValidateRange(1,10)][int]$Rounds = 10,
+    [ValidateSet('foreground-pomodoro','foreground-tracker','background','minimized')]
+    [string[]]$Conditions = @('foreground-pomodoro','foreground-tracker','background','minimized')
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -37,6 +39,9 @@ Add-Type -Namespace PomodoroLab -Name Frame -MemberDefinition @'
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+[DllImport("user32.dll")] public static extern bool AttachThreadInput(uint current, uint foreground, bool attach);
+[DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
 '@
 $frame = [PomodoroLab.Frame]::FindWindow('Photoshop',[NullString]::Value)
 [uint32]$framePid = 0
@@ -58,10 +63,29 @@ function Mark($data) {
     Add-Content -LiteralPath (Join-Path $logs 'conditions.jsonl') -Value $json
     Write-Output $json
 }
+function Set-TestForeground([IntPtr]$target) {
+    [uint32]$ignored = 0
+    $front = [PomodoroLab.Frame]::GetWindowThreadProcessId([PomodoroLab.Frame]::GetForegroundWindow(),[ref]$ignored)
+    $current = [PomodoroLab.Frame]::GetCurrentThreadId()
+    $attached = $front -ne 0 -and $front -ne $current -and [PomodoroLab.Frame]::AttachThreadInput($current,$front,$true)
+    try {
+        $null = [PomodoroLab.Frame]::BringWindowToTop($target)
+        $null = [PomodoroLab.Frame]::SetForegroundWindow($target)
+    } finally {
+        if ($attached) { $null = [PomodoroLab.Frame]::AttachThreadInput($current,$front,$false) }
+    }
+}
 $other = $null
 try {
-    foreach ($condition in @('foreground-pomodoro','foreground-tracker','background','minimized')) {
+    foreach ($condition in $Conditions) {
         Guard
+        # Changing the UXP tab can activate Photoshop. Set the tab first so
+        # window states reflect the intended condition at the deadline.
+        $tab = if ($condition -eq 'foreground-tracker') { 'tracker' } else { 'pomodoro' }
+        & node $reader $Version $RunId "--audio-$tab"
+        if ($LASTEXITCODE -ne 0) { throw 'Tab selection failed.' }
+        Guard
+        if ($other) { $other.Close(); $other.Dispose(); $other = $null }
         if ($condition -eq 'minimized') { $null = [PomodoroLab.Frame]::ShowWindowAsync($frame,6) }
         else {
             if ([PomodoroLab.Frame]::IsIconic($frame)) {
@@ -76,15 +100,11 @@ try {
                 $other.Height = 100
                 $other.Show()
                 $other.Activate()
-                $null = [PomodoroLab.Frame]::SetForegroundWindow($other.Handle)
+                Set-TestForeground $other.Handle
             } else {
-                $null = (New-Object -ComObject WScript.Shell).AppActivate($psProcess.Id)
-                $null = [PomodoroLab.Frame]::SetForegroundWindow($frame)
+                Set-TestForeground $frame
             }
         }
-        $tab = if ($condition -eq 'foreground-tracker') { 'tracker' } else { 'pomodoro' }
-        & node $reader $Version $RunId "--audio-$tab"
-        if ($LASTEXITCODE -ne 0) { throw 'Tab selection failed.' }
         $limit = [Diagnostics.Stopwatch]::StartNew()
         $poll = -1
         $last = $null
