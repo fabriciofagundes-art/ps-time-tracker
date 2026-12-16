@@ -270,7 +270,7 @@ select.picker-model { display: none; }
 #pomodoro-notice { display: none; margin: 0 0 10px; padding: 7px 8px; background-color: #424242; font-size: 11px; line-height: 15px; }
 #pomodoro-disclaimer { max-width: 304px; margin: 20px auto 0; text-align: center; }
 
-/* Media stays mounted and outside the hidden Pomodoro tab. No controls or layout footprint. */
+/* One fresh native media node per cue, outside the hidden Pomodoro tab. */
 .pomodoro-media { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 #pomodoro-sound-toggle { margin-top: 12px; }
 #pomodoro-sound-previews { display: flex; flex-wrap: wrap; justify-content: center; }

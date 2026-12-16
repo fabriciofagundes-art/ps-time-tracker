@@ -312,3 +312,5 @@ Pomodoro controls refinement on `feature/pomodoro`: compact transport row, progr
 Pomodoro follow-up: gray filled Skip and shared Tracker destructive capsule/hold fill for Reset. Host rendering pending.
 
 Pomodoro audible cues: owner requires sound for v1.0. Two original low-level WAVs, local sound preference and previews, native video-based playback with visual error fallback. This is a development implementation; require actual audible Windows Photoshop verification before alpha signoff. See UI-HANDOFF.
+
+Pomodoro follow-up: fresh single-use audio player and subtle bell cues. Owner reported first alert only; repeat real audio validation before release.

@@ -1,59 +1,74 @@
 "use strict";
 
-// UXP 9.1+ documents audio playback via HTMLVideoElement, not new Audio().
-// The two preloaded, non-interactive media nodes live outside tab content.
-function createPomodoroSound({ byId, onError = () => {} }) {
-  const players = { focus: byId("pomodoro-sound-focus"), break: byId("pomodoro-sound-break") };
-  let active = null, generation = 0, disposed = false;
-  const played = new Set(), listeners = [];
-  function failure(token) {
-    if (disposed || token !== generation || !active) return;
-    stop();
-    onError();
-  }
-  function stop() {
-    generation++;
-    const media = active;
+// Avoid reusing a completed native decoder or preloading competing players.
+// At most one single-use media element is mounted per alert.
+const sources = Object.freeze({
+  focus: "plugin:/assets/sounds/focus.wav",
+  break: "plugin:/assets/sounds/break.wav"
+});
+function createPomodoroSound({ byId, createMedia = () => document.createElement("video"),
+  now = () => performance.now(), onError = () => {} }) {
+  const host = byId("pomodoro-sound-host");
+  let active = null, disposed = false;
+  function release(state) {
+    if (!state || active !== state) return;
     active = null;
-    if (!media) return;
+    const {media,error,ended} = state;
+    try { media.removeEventListener?.("error",error); } catch {}
+    try { media.removeEventListener?.("ended",ended); } catch {}
     try {
       if (typeof media.stop === "function") media.stop();
       else media.pause?.();
-    } catch { /* Audio failure must never interrupt the countdown. */ }
+    } catch {}
+    try { if (media.parentNode === host) host.removeChild(media); } catch {}
   }
-  for (const media of Object.values(players)) {
-    const error = () => { if (active === media) failure(generation); };
-    const ended = () => { if (active === media) { active = null; generation++; } };
-    try {
-      media?.addEventListener?.("error",error);
-      media?.addEventListener?.("ended",ended);
-      listeners.push({media,error,ended});
-    } catch { /* Feature detection at playback also covers older UXP. */ }
+  function stop() { release(active); }
+  function failure(state) {
+    if (disposed || active !== state) return;
+    release(state);
+    onError();
   }
   function play(kind) {
     if (disposed) return;
     stop();
-    const media = players[kind];
-    if (!media || typeof media.play !== "function") { onError(); return; }
-    const token = ++generation;
-    active = media;
+    if (!Object.prototype.hasOwnProperty.call(sources,kind)) return;
+    let state;
     try {
-      if (media.error) { failure(token); return; }
-      // Audio assets themselves are low-level. Do not rely on volume support.
+      const media = createMedia(kind);
+      if (!host || typeof media?.play !== "function") throw Error("Media unavailable");
+      state = {media, started:now()};
+      state.error = () => failure(state);
+      state.ended = () => release(state);
+      active = state;
+      media.addEventListener("error",state.error);
+      media.addEventListener("ended",state.ended);
+      for (const [key,value] of Object.entries({"class":"pomodoro-media","aria-hidden":"true","tabindex":"-1","width":"1","height":"1","preload":"none"}))
+        media.setAttribute(key,value);
       media.loop = false;
       media.muted = false;
-      if (played.has(media)) media.currentTime = 0;
-      played.add(media);
-      // UXP may resolve play() even on failure; listen to error as well.
+      media.src = sources[kind];
+      host.appendChild(media);
+      if (active !== state) return;
+      // play initiates loading. UXP can resolve its promise despite failure;
+      // also handle native error and completion events.
       const promise = media.play();
-      if (promise && typeof promise.catch === "function") promise.catch(() => failure(token));
-    } catch { failure(token); }
-  }
-  return { play, stop, dispose() {
-    stop(); disposed = true;
-    for (const {media,error,ended} of listeners) {
-      try { media?.removeEventListener?.("error",error); media?.removeEventListener?.("ended",ended); } catch {}
+      if (promise && typeof promise.catch === "function") promise.catch(() => failure(state));
+    } catch {
+      if (state && active === state) failure(state);
+      else if (!state) onError();
     }
-  }};
+  }
+  function check() {
+    const state = active;
+    if (!state) return;
+    try {
+      if (state.media.ended === true) { release(state); return; }
+      if (now() - state.started > 8000) {
+        if (state.media.duration > 0 && state.media.currentTime >= state.media.duration - 0.05) release(state);
+        else failure(state);
+      }
+    } catch { failure(state); }
+  }
+  return {play,stop,check,dispose() { disposed = true; stop(); }};
 }
 module.exports = { createPomodoroSound };

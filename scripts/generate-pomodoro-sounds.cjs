@@ -1,9 +1,14 @@
 "use strict";
 // Recreate the original local cues: node scripts/generate-pomodoro-sounds.cjs
-const RATE = 22050, DURATION = 0.95, PEAK = 0.22;
-const melodies = Object.freeze({ focus: [440, 329.63], break: [329.63, 440] });
+const RATE = 22050, DURATION = 1.45, PEAK = 0.22;
+// Single soft bell strike: quiet inharmonic modes and a warm decaying tail.
+const pitches = Object.freeze({ focus: 440, break: 523.25 });
+const modes = [
+  [0.5, 0.12, 0.48], [1, 0.52, 0.46], [1.5, 0.19, 0.32],
+  [2.04, 0.10, 0.21], [2.76, 0.05, 0.13], [4.07, 0.02, 0.075]
+];
 function wav(kind) {
-  if (!Object.hasOwn(melodies, kind)) throw new Error("Unknown cue");
+  if (!Object.hasOwn(pitches, kind)) throw new Error("Unknown cue");
   const frames = Math.round(RATE * DURATION);
   const out = new Uint8Array(44 + frames * 2);
   const v = new DataView(out.buffer);
@@ -15,15 +20,11 @@ function wav(kind) {
   for (let i=0;i<frames;i++) {
     const t=i/RATE;
     let sample=0;
-    for (const [j,hz] of melodies[kind].entries()) {
-      const x=t-j*0.33, length=0.58;
-      if (x<=0 || x>=length) continue;
-      const ramp=Math.min(1,x/0.055,(length-x)/0.22);
-      const envelope=(0.5-0.5*Math.cos(Math.PI*ramp))*Math.exp(-1.8*x);
-      const phase=2*Math.PI*hz*x;
-      const tone=(Math.sin(phase)+0.10*Math.sin(2*phase))/1.10;
-      sample += 0.5*PEAK*envelope*tone;
+    for (const [ratio, amplitude, decay] of modes) {
+      sample += amplitude*Math.exp(-t/decay)*Math.sin(2*Math.PI*pitches[kind]*ratio*t);
     }
+    const ramp=Math.max(0,Math.min(1,t/0.024,(DURATION-t)/0.30));
+    sample *= 0.78*PEAK*(0.5-0.5*Math.cos(Math.PI*ramp));
     v.setInt16(44+i*2,Math.round(32767*sample),true);
   }
   return out;
@@ -33,5 +34,5 @@ if (typeof require !== "undefined" && require.main===module) {
   const fs=require("node:fs"), path=require("node:path");
   const dir=path.join(__dirname,"../plugin/assets/sounds");
   fs.mkdirSync(dir,{recursive:true});
-  for (const kind of Object.keys(melodies)) fs.writeFileSync(path.join(dir,kind+".wav"),wav(kind));
+  for (const kind of Object.keys(pitches)) fs.writeFileSync(path.join(dir,kind+".wav"),wav(kind));
 }

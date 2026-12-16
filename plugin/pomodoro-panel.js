@@ -7,7 +7,7 @@ const labels = { focus:"Foco", short:"Pausa curta", long:"Pausa longa" };
 const finished = { focus:"Foco concluído.", short:"Pausa curta concluída.", long:"Pausa longa concluída." };
 const phaseColors = { focus:"#ffba4d", short:"#0abfbb", long:"#a6d946" };
 
-function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
+function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible, createMedia }) {
   let settings = defaults, soundEnabled = true;
   try {
     const saved = cache?.getItem(key);
@@ -32,7 +32,7 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
     text("notice", notice + (notice && soundProblem ? " " + soundWarning : ""));
     show("notice", Boolean(notice) && isAvailable());
   }
-  const sound = createPomodoroSound({ byId, onError: () => {
+  const sound = createPomodoroSound({ byId, createMedia, onError: () => {
     if (!disposed) { soundProblem = true; paintSoundStatus(); }
   }});
   function playCue(kind) {
@@ -102,6 +102,7 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
     }
     const state = available ? timer.tick() : before.running ? timer.pause() : before;
     if (!available) { notice = ""; sound.stop(); soundProblem = false; }
+    else sound.check();
     const naturalEnd = available && state.revision !== previousRevision;
     const completedPhase = previousPhase;
     if (state.revision !== previousRevision) {

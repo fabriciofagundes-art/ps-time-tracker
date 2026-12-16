@@ -5,7 +5,7 @@ const path = require("node:path");
 const { mountPomodoro } = require("../plugin/pomodoro-panel.js");
 function fixture(t, savedPreferences) {
   let now=0,next=0,available=true,visible=true;
-  const elements=new Map(),handlers=new Map(),settings=new Map(),intervals=new Map(),sounds=[];
+  const elements=new Map(),handlers=new Map(),settings=new Map(),intervals=new Map(),sounds=[],players=[],failKinds=new Set();
   if(savedPreferences) settings.set("ps-time-tracker.pomodoro.preferences.v1",JSON.stringify(savedPreferences));
   t.mock.method(globalThis.performance,"now",()=>now);
   t.mock.method(globalThis,"setInterval",(fn,ms)=>{const id=++next;intervals.set(id,{fn,ms});return id;});
@@ -15,21 +15,37 @@ function fixture(t, savedPreferences) {
       setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},
       addEventListener(k,fn){this.listeners.set(k,fn);}});
     const el=elements.get(id);
-    if (id==="pomodoro-sound-focus" || id==="pomodoro-sound-break") {
-      el.play ??= () => { sounds.push(id.slice("pomodoro-sound-".length)); };
-      el.stop ??= () => {};
-      el.removeEventListener ??= (k,fn) => { if(el.listeners.get(k)===fn) el.listeners.delete(k); };
+    if (id==="pomodoro-sound-host") {
+      el.children ??= [];
+      el.appendChild ??= m=>{el.children.push(m);m.parentNode=el;};
+      el.removeChild ??= m=>{el.children.splice(el.children.indexOf(m),1);m.parentNode=null;};
     }
     return el;
   }
   const get=id=>byId("pomodoro-"+id);
   const click=id=>{const el=get(id);if(el.attributes["aria-disabled"]!=="true")handlers.get(el)?.();};
   const event=(id,name,extra={})=>get(id).listeners.get(name)?.({preventDefault(){},...extra});
-  const advance=ms=>{now+=ms;for(const [id,{fn}] of [...intervals])if(intervals.has(id))fn();};
+  const advance=ms=>{
+    now+=ms;
+    for(const m of players) if(m.parentNode && m.started!==undefined && now-m.started>=1450) {
+      m.ended=true;m.listeners.get("ended")?.();
+    }
+    for(const [id,{fn}] of [...intervals])if(intervals.has(id))fn();
+  };
+  function createMedia(kind) {
+    const media={kind,listeners:new Map(),ended:false,
+      setAttribute(){},addEventListener(k,fn){this.listeners.set(k,fn);},
+      removeEventListener(k){this.listeners.delete(k);},stop(){},
+      play(){
+        if(this.started!==undefined || failKinds.has(kind)) throw Error("unsupported");
+        this.started=now;sounds.push(kind);
+      }};
+    players.push(media);return media;
+  }
   const panel=mountPomodoro({byId,wirePress:(el,fn)=>handlers.set(el,fn),
     cache:{getItem:k=>settings.get(k),setItem:(k,v)=>settings.set(k,v)},
-    isAvailable:()=>available,isVisible:()=>visible});
-  return {get,click,event,advance,panel,settings,intervals,sounds,setAvailable:v=>{available=v;},setVisible:v=>{visible=v;},clock:()=>get("digits").textContent+":"+get("seconds").textContent};
+    isAvailable:()=>available,isVisible:()=>visible,createMedia});
+  return {get,click,event,advance,panel,settings,intervals,sounds,players,failKinds,setAvailable:v=>{available=v;},setVisible:v=>{visible=v;},clock:()=>get("digits").textContent+":"+get("seconds").textContent};
 }
 test("Pomodoro artwork, settings, background phases, progress dots and teardown",t=>{
   const f=fixture(t),{get,click,advance,clock}=f;
@@ -83,7 +99,7 @@ test("Pomodoro UI IDs are unique and controls follow the agreed hierarchy",()=>{
   const html=fs.readFileSync(path.join(__dirname,"../plugin/index.html"),"utf8");
   const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
   for(const id of ids.filter(id=>id.startsWith("pomodoro-")))assert.equal(ids.filter(other=>other===id).length,1);
-  for(const id of ["ring","timer","digits","seconds","phase","round","progress","dot-12","disclaimer","toggle","toggle-label","toggle-enabled-art","toggle-pause-art","toggle-disabled-art","restart","skip","skip-enabled-art","skip-disabled-art","reset","reset-track","reset-fill","reset-label","reset-tooltip","reset-enabled-art","reset-disabled-art","settings","sound-enabled","sound-focus","sound-break","preview-focus","preview-break","sound-status","form","apply","cancel","focus","short","long","rounds","error","notice"])assert.ok(ids.includes("pomodoro-"+id),id);
+  for(const id of ["ring","timer","digits","seconds","phase","round","progress","dot-12","disclaimer","toggle","toggle-label","toggle-enabled-art","toggle-pause-art","toggle-disabled-art","restart","skip","skip-enabled-art","skip-disabled-art","reset","reset-track","reset-fill","reset-label","reset-tooltip","reset-enabled-art","reset-disabled-art","settings","sound-enabled","sound-host","preview-focus","preview-break","sound-status","form","apply","cancel","focus","short","long","rounds","error","notice"])assert.ok(ids.includes("pomodoro-"+id),id);
   assert.ok(!ids.includes("pomodoro-completed"));assert.ok(!ids.includes("pomodoro-auto-focus"));assert.ok(!ids.includes("pomodoro-auto-break"));
   const reset=html.slice(html.indexOf('id="pomodoro-reset"'),html.indexOf('id="pomodoro-settings"'));
   for(const asset of ["wide-danger","wide-progress","wide-disabled"]) assert.ok(reset.includes("assets/transport/"+asset+".png"));
@@ -99,6 +115,8 @@ test("natural focus and break completions sound once across tabs; manual control
     f.advance(59000); assert.deepEqual(f.sounds,["focus","break"]);
     f.advance(60000); assert.deepEqual(f.sounds,["focus","break","focus"]);
     f.advance(60000); assert.deepEqual(f.sounds,["focus","break","focus","break"]);
+    assert.equal(new Set(f.players).size,4);
+    assert.equal(f.get("sound-host").children.length,1);
     f.setVisible(true); f.click("toggle"); f.click("skip"); f.click("restart");
     f.event("reset","pointerdown",{button:0,pointerId:1}); f.advance(1200);
     f.event("reset","pointerup",{pointerId:1});
@@ -126,13 +144,13 @@ test("settings preview both cues, persist mute and leave timer independent",t=>{
 test("native media errors are reported without interrupting automatic transitions",t=>{
   const f=fixture(t,{focus:1,short:1,long:1,rounds:2});
   try {
-    f.get("sound-focus").play=()=>{throw Error("unsupported")};
+    f.failKinds.add("focus");
     f.click("toggle"); f.advance(60000);
     assert.equal(f.get("phase").textContent,"Pausa curta");
     assert.match(f.get("notice").textContent,/Não foi possível reproduzir/);
     f.advance(60000); assert.equal(f.get("phase").textContent,"Foco");
     assert.deepEqual(f.sounds,["break"]);
-    f.event("sound-break","error");
+    f.players.at(-1).listeners.get("error")();
     assert.match(f.get("notice").textContent,/Não foi possível reproduzir/);
     f.click("toggle"); f.click("settings"); f.click("preview-focus");
     assert.equal(f.get("sound-status").style.display,"block");

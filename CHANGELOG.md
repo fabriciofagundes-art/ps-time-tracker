@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — repeatable Pomodoro bell alerts
+
+- Replace melodies with soft bell sounds. Create a fresh native player per alert, release it on completion and report stalled playback.
+
 ## Unreleased — gentle Pomodoro alerts
 
 - Play original soft descending/ascending cues at natural focus/break completion, including other tabs. Add local sound preference and previews; media errors do not interrupt countdowns. No new permissions or work-log changes.
