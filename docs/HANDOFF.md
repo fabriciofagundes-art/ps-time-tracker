@@ -314,3 +314,7 @@ Pomodoro follow-up: gray filled Skip and shared Tracker destructive capsule/hold
 Pomodoro audible cues: owner requires sound for v1.0. Two original low-level WAVs, local sound preference and previews, native video-based playback with visual error fallback. This is a development implementation; require actual audible Windows Photoshop verification before alpha signoff. See UI-HANDOFF.
 
 Pomodoro follow-up: fresh single-use audio player and subtle bell cues. Owner reported first alert only; repeat real audio validation before release.
+
+## Background audio experiment
+
+The `experiment/background-audio` branch reproduced a native UXP `E5` play error on Windows with Photoshop 28.0.1 minimized. The focus countdown completed and the WAV loaded. The experimental local WebView produced output in isolated and integrated minimized runs. See the [audio investigation and test protocol](POMODORO_AUDIO.md) for the measured evidence, alternatives, commands and remaining release gates.

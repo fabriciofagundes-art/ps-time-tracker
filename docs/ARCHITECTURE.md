@@ -109,3 +109,7 @@ The visible Tracker digits use a separate 100 ms presentation-only sample of the
 ## Schema v5 record dates
 
 Optional validated YYYY-MM-DD local calendar dates on sessions and manual additions represent session start or inclusion date, not exact timestamps. Schema 5 accepts mixed dated and undated records, optional financial data and corrections. Readers accept versions 1–5; older builds cannot read v5. Checkpoints promote the version only when a dated session is present. No historical dates are inferred; dates never change elapsed duration or billing.
+
+## Experimental Pomodoro audio
+
+The monotonic JavaScript timer supplies completion and lateness to the panel. The panel sends an on-time cue to a local WebView through a numbered message with an expiry. Web Audio decodes the packaged WAVs and starts each cue through its own buffer source. The view lives outside the tab layout. Manual actions and session teardown cancel pending playback. The audio page holds decoded samples in memory and has no access to the work log. See the [validation and release gates](POMODORO_AUDIO.md).

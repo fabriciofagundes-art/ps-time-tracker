@@ -18,6 +18,10 @@ async function readLogs(version, runId, command) {
     "--stop": "globalThis.psttLifecycle.stop(" + request + "); true",
     "--focus": "globalThis.psttLifecycle.probeFocus(" + request + "); true"
   };
+  const audioOperations = ["show","native","web","preview-native","preview-web","unlock","stop","begin","tracker","pomodoro","toggle","restart","skip","settings","apply","preview-focus","preview-break","mute","finish","close"];
+  for (const op of audioOperations) {
+    commands["--audio-" + op] = "globalThis.psttAudio(" + JSON.stringify(op) + "," + request + "); true";
+  }
   const timerOperations = {
     "--panel-cleanup": "panelCleanup",
     "--panel-layout": "panelLayout",
@@ -86,7 +90,7 @@ async function readLogs(version, runId, command) {
     let started = false;
     let sent = false;
     let received = false;
-    const longCommand = command === "--storage-write" || command?.startsWith("--panel-");
+    const longCommand = command?.startsWith("--audio-") || command === "--storage-write" || command?.startsWith("--panel-");
     const timeoutMs = ["--panel-save-delivery", "--panel-import"].includes(command) ? 120000 : longCommand ? 35000 : 2000;
     const timeout = setTimeout(() => {
       socket.close();
@@ -143,7 +147,7 @@ async function readLogs(version, runId, command) {
     if (command && command !== "--start" && !markers.some((line) =>
       JSON.parse(line.slice(prefix.length)).request === requestId
     )) throw new Error("The Photoshop test did not report this command.");
-    const currentOnly = command === "--status" || Object.hasOwn(timerOperations, command);
+    const currentOnly = command?.startsWith("--audio-") || command === "--status" || Object.hasOwn(timerOperations, command);
     for (const line of markers) {
       const event = JSON.parse(line.slice(prefix.length));
       if (event.runId === runId && (!currentOnly || event.request === requestId)) {
