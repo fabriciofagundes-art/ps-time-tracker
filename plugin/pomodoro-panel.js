@@ -1,6 +1,7 @@
 "use strict";
 const { defaults, validateSettings, createPomodoro, countdown, progressPath } = require("./core/pomodoro.js");
 const key = "ps-time-tracker.pomodoro.preferences.v1";
+const { ERASE_HOLD_MS, eraseProgress } = require("./panel-display.js");
 const labels = { focus:"Foco", short:"Pausa curta", long:"Pausa longa" };
 const finished = { focus:"Foco concluído.", short:"Pausa curta concluída.", long:"Pausa longa concluída." };
 const phaseColors = { focus:"#ffba4d", short:"#0abfbb", long:"#a6d946" };
@@ -10,6 +11,7 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
   try { const saved = cache?.getItem(key); if (saved) settings = validateSettings(JSON.parse(saved)); } catch { /* invalid or unavailable local preferences */ }
   const timer = createPomodoro({settings});
   let opened = false, disposed = false, notice = "", previousRevision = 0, previousPhase = "focus", signature = "";
+  let resetHold, resetAnimation;
   const fields = ["focus","short","long","rounds"];
   const e = id => byId("pomodoro-" + id);
   function text(id, value) { const node = e(id); if (node.textContent !== value) node.textContent = value; }
@@ -19,9 +21,9 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
     const node = e(id);
     if (node.getAttribute?.("aria-disabled") === String(value)) return;
     attr(node,"aria-disabled",value); attr(node,"tabindex",value ? -1 : 0);
-    if (id === "toggle" || id === "reset") {
-      show(id + "-enabled-art", !value);
-      show(id + "-disabled-art", value);
+    if (id === "skip") {
+      show("skip-enabled-art", !value);
+      show("skip-disabled-art", value);
     }
   }
   function fill() {
@@ -36,7 +38,7 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
     show("notice", Boolean(notice) && isAvailable());
     if (!isVisible()) return;
     const seconds = countdown(state.remainingMs);
-    const sig = [state.phase, state.round, state.running, seconds, state.durationMs, opened].join("|");
+    const sig = [state.phase, state.round, state.settings.rounds, state.running, seconds, state.durationMs, opened].join("|");
     if (sig === signature) return;
     signature = sig;
     text("phase", labels[state.phase]);
@@ -45,8 +47,20 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
     text("seconds", remainder);
     attr(e("timer"), "aria-label", labels[state.phase] + ", " + seconds);
     text("round", "Rodada " + state.round + " de " + state.settings.rounds);
-    text("toggle-label", state.running ? "Pausar" : state.remainingMs === state.durationMs ? "Iniciar" : "Retomar");
-    attr(e("toggle"),"aria-label",state.running ? "Pausar Pomodoro" : "Iniciar ou retomar Pomodoro");
+    for (let i = 1; i <= 12; i++) {
+      show("dot-" + i, i <= state.settings.rounds);
+      const current = i === state.round, done = i < state.round;
+      const color = current ? phaseColors[state.phase] : done ? "#b3b3b3" : "#838383";
+      attr(e("dot-ring-" + i), "stroke", color);
+      attr(e("dot-ring-" + i), "fill", done ? color : "none");
+      attr(e("dot-center-" + i), "fill", current ? color : "none");
+    }
+    const toggleLabel = state.running ? "Pausar" : state.remainingMs === state.durationMs ? "Iniciar" : "Retomar";
+    text("toggle-label", toggleLabel);
+    attr(e("toggle"),"aria-label",toggleLabel + " Pomodoro");
+    show("toggle-enabled-art", !opened && !state.running);
+    show("toggle-pause-art", !opened && state.running);
+    show("toggle-disabled-art", opened);
     attr(e("ring"),"d",progressPath(state.remainingMs,state.durationMs));
     attr(e("ring"),"stroke",phaseColors[state.phase]);
     disabled("settings", state.running);
@@ -59,6 +73,7 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
     if (disposed) return;
     const before = timer.snapshot();
     const available = isAvailable();
+    if (resetHold && (!available || !isVisible() || opened)) cancelResetHold();
     const state = available ? timer.tick() : before.running ? timer.pause() : before;
     if (!available) notice = "";
     if (state.revision !== previousRevision) {
@@ -82,10 +97,58 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
   bind("toggle", () => { if (!opened) { update(); action(() => timer.snapshot().running ? timer.pause() : timer.start()); } });
   bind("restart", () => { if (!opened) action(timer.restart); });
   bind("skip", () => { if (!opened) action(timer.skip); });
-  bind("reset", () => { if (!opened) action(timer.reset); });
+  // Reset requires a deliberate hold and release, for pointer and keyboard.
+  const reset = e("reset");
+  function canReset() { return !disposed && !opened && isAvailable() && isVisible(); }
+  function cancelResetHold() {
+    if (resetAnimation !== undefined) clearInterval(resetAnimation);
+    resetAnimation = undefined;
+    resetHold = undefined;
+    e("reset-fill").style.width = "0%";
+  }
+  function paintResetHold() {
+    if (!resetHold || !canReset()) { cancelResetHold(); return; }
+    const progress = eraseProgress(performance.now() - resetHold.when);
+    e("reset-fill").style.width = (progress * 100).toFixed(2) + "%";
+    if (progress === 1 && resetAnimation !== undefined) {
+      clearInterval(resetAnimation);
+      resetAnimation = undefined;
+    }
+  }
+  function beginResetHold(kind, id) {
+    if (!canReset() || resetHold) return;
+    resetHold = { kind, id, when: performance.now() };
+    paintResetHold();
+    resetAnimation = setInterval(paintResetHold, 25);
+  }
+  function finishResetHold(kind, id) {
+    if (!resetHold || resetHold.kind !== kind || resetHold.id !== id) return;
+    const confirmed = canReset() && performance.now() - resetHold.when >= ERASE_HOLD_MS;
+    cancelResetHold();
+    if (confirmed) action(timer.reset);
+  }
+  reset.addEventListener("pointerdown", event => {
+    if (event.button > 0) return;
+    beginResetHold("pointer", event.pointerId);
+  });
+  reset.addEventListener("pointerup", event => finishResetHold("pointer", event.pointerId));
+  for (const event of ["pointercancel","pointerleave","mouseleave","blur"]) reset.addEventListener(event, cancelResetHold);
+  reset.addEventListener("keydown", event => {
+    if (event.key === "Escape") { cancelResetHold(); return; }
+    if (event.key !== " " && event.key !== "Enter") return;
+    event.preventDefault();
+    if (!event.repeat) beginResetHold("key", event.key);
+  });
+  reset.addEventListener("keyup", event => {
+    if (event.key !== " " && event.key !== "Enter") return;
+    event.preventDefault();
+    finishResetHold("key", event.key);
+  });
   function settingsOpen(value) {
+    cancelResetHold();
     opened = value; signature = "";
     show("form", value);
+    attr(e("settings"),"aria-expanded",value);
     text("error", ""); show("error", false);
     if (value) fill();
     paint(timer.snapshot());
@@ -113,6 +176,6 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
   show("form",false); show("error",false);
   const interval = setInterval(update,100);
   update();
-  return { refresh:update, dispose() { disposed = true; clearInterval(interval); } };
+  return { refresh:update, dispose() { disposed = true; cancelResetHold(); clearInterval(interval); } };
 }
 module.exports = { mountPomodoro };

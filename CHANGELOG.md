@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Pomodoro control hierarchy
+
+- Reuse Tracker Play/Pause art, add outlined Skip, separate restart and hold-to-reset controls, round progress dots and gear settings. Move the independent-timer note below the controls.
+
 ## Unreleased — History tab
 
 - Implement the owner’s stacked artist-share chart, overall and per-stage durations, legend and scrollable session list. Include signed adjustments and the current session without changing timing or billing.
