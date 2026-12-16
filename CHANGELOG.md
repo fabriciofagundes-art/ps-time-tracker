@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Pomodoro button consistency
+
+- Fill enabled Skip in gray with a dark icon; keep disabled Skip outlined. Reuse the Tracker destructive capsule and full-width progress fill for Reset cycle, with a contextual hold tooltip.
+
 ## Unreleased — Pomodoro control hierarchy
 
 - Reuse Tracker Play/Pause art, add outlined Skip, separate restart and hold-to-reset controls, round progress dots and gear settings. Move the independent-timer note below the controls.

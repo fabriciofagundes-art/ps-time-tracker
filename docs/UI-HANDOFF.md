@@ -104,3 +104,7 @@ Move independence disclaimer above the dial; remove completed-focus counter (ret
 ## Pomodoro controls refinement
 
 Owner approved shared 85 × 32 Play/Pause and outlined Skip controls, separate restart and low-emphasis reset, gear settings, progress dots reflecting 1–12 configured rounds, and the independence notice below the controls. Current round is a ring with phase-colored center; prior rounds are filled neutral dots. Reset uses the existing 1200 ms hold-and-release threshold (pointer or keyboard); exit, blur, tab changes, settings opening and disposal cancel it. A red progress line fills left-to-right. Existing restart/skip semantics, automatic transitions, local preferences and PSD timing are unchanged. Reuse Tracker PNGs and add three supersampled transport assets. Host visual/interaction validation pending; no PSD or local Photoshop access.
+
+## Pomodoro button consistency
+
+Owner requested a filled gray Skip button when available, outline only when disabled, and the same destructive capsule as Tracker's Erase record for Reset cycle. Reuse the existing gray (#b3b3b3) and dark (#535353) secondary colors, regenerate only skip.png, and reuse the wide-danger, wide-progress and wide-disabled assets for the 180 × 32 Reset button. Share the existing fill geometry and tooltip positioning. The 1200 ms pointer/keyboard hold and release rule is unchanged; reset affects only the Pomodoro cycle. Host rendering remains pending.

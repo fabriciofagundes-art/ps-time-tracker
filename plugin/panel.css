@@ -155,19 +155,19 @@ input[type="checkbox"] {
 /* Static artwork is antialiased before loading; keep interaction on the button. */
 #stop-enabled { display: none; }
 #erase-record { position: relative; }
-#erase-record:active { background-color: transparent; }
-#erase-track { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
-#erase-fill { position: relative; width: 0%; height: 100%; overflow: hidden; }
-#erase-fill .erase-progress-art { position: absolute; left: 0; top: 0; width: 180px; height: 32px; pointer-events: none; }
-#erase-label { position: relative; pointer-events: none; }
+#erase-record:active, #pomodoro-reset:active { background-color: transparent; }
+#erase-track, #pomodoro-reset-track { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
+#erase-fill, #pomodoro-reset-fill { position: relative; width: 0%; height: 100%; overflow: hidden; }
+#erase-fill .erase-progress-art, #pomodoro-reset-fill .erase-progress-art { position: absolute; left: 0; top: 0; width: 180px; height: 32px; pointer-events: none; }
+#erase-label, #pomodoro-reset-label { position: relative; pointer-events: none; }
 .tracker-tooltip { display: none; position: absolute; background-color: #303030; color: #fff; border: 1px solid #838383; border-radius: 4px; padding: 5px 7px; font-size: 11px; line-height: 14px; font-weight: 400; text-align: center; pointer-events: none; }
-#erase-tooltip { bottom: 38px; left: 0; right: 0; }
+#erase-tooltip, #pomodoro-reset-tooltip { bottom: 38px; left: 0; right: 0; }
 #clock-tooltip { left: 12px; right: 12px; bottom: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dial-text { pointer-events: none; }
 
 /* Fixed-size artwork, shared across all ordinary panel actions. */
 .stack .pill { position: relative; border: 0; border-radius: 0; background-color: transparent; }
-.stack .wide-art { position: absolute; top: 0; left: 0; width: 100%; height: 32px; pointer-events: none; }
+.stack .wide-art, #pomodoro-reset .wide-art { position: absolute; top: 0; left: 0; width: 100%; height: 32px; pointer-events: none; }
 .stack .wide-label { position: relative; pointer-events: none; }
 
 /* Text widgets keep native editing but no longer own the decorative frame. */
@@ -257,9 +257,8 @@ select.picker-model { display: none; }
 .pomodoro-link[aria-disabled="true"] { opacity: .45; cursor: default; }
 #pomodoro-restart { margin-top: 10px; }
 .pomodoro-restart-icon { margin-right: 5px; pointer-events: none; }
-#pomodoro-reset { position: relative; width: 140px; box-sizing: border-box; margin-top: 4px; color: #b3b3b3; }
-#pomodoro-reset-fill { position: absolute; left: 0; bottom: 2px; height: 2px; width: 0%; background-color: #fc354c; pointer-events: none; }
-.pomodoro-reset-label { pointer-events: none; }
+#pomodoro-reset { position: relative; width: 180px; max-width: 100%; height: 32px; margin-top: 8px; padding: 0; border: 0; border-radius: 0; background-color: transparent; }
+#pomodoro-reset-disabled-art { display: none; }
 #pomodoro-settings { width: 32px; height: 32px; padding: 0; margin-top: 6px; }
 #pomodoro-settings svg { pointer-events: none; }
 .pomodoro-actions .pill[aria-disabled="true"] { background-color: transparent; cursor: default; }

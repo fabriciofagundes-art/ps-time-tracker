@@ -14,11 +14,11 @@ function pixel(kind,x,y){
     if(r>15.75||(outline&&r<=14.35))return null;
     return kind==="wide-primary"?blue:kind==="wide-danger"?[210,61,78]:kind==="wide-progress"?[181,47,64]:gray;
   }
-  const disabled=kind.endsWith("-disabled"), outlined=disabled||kind==="skip",r=distance(x,y,16,16,69,16);
-  let color=r<=15.75&&(!outlined||r>14.35)?(outlined?gray:blue):null;
+  const disabled=kind.endsWith("-disabled"), outlined=disabled,r=distance(x,y,16,16,69,16);
+  let color=r<=15.75&&(!outlined||r>14.35)?(outlined||kind==="skip"?gray:blue):null;
   if(kind==="pause"&&y>=9&&y<23&&((x>=37&&x<41)||(x>=44&&x<48)))color=white;
   if(kind.startsWith("play")&&x>=37.5&&x<=49.5&&Math.abs(y-16)<=7*(49.5-x)/12)color=disabled?gray:white;
-  if(kind.startsWith("skip")&&((x>=34&&x<=45&&Math.abs(y-16)<=7*(45-x)/11)||(x>=47&&x<50&&y>=9&&y<23)))color=disabled?[128,128,128]:white;
+  if(kind.startsWith("skip")&&((x>=34&&x<=45&&Math.abs(y-16)<=7*(45-x)/11)||(x>=47&&x<50&&y>=9&&y<23)))color=disabled?[128,128,128]:[83,83,83];
   if(kind.startsWith("check")&&Math.min(distance(x,y,32.5,16,39.5,23),distance(x,y,39.5,23,52.5,10))<=1.5)color=disabled?gray:white;
   return color;
 }

@@ -34,7 +34,12 @@ test("Pomodoro artwork, settings, background phases, progress dots and teardown"
     click("toggle");advance(10000);assert.equal(clock(),"24:59");assert.equal(get("toggle-label").textContent,"Retomar");
     click("settings");
     for(const id of ["toggle","skip"]){assert.equal(get(id+"-enabled-art").style.display,"none");assert.equal(get(id+"-disabled-art").style.display,"block");}
-    assert.equal(get("reset").attributes["aria-disabled"],"true");click("cancel");
+    assert.equal(get("reset").attributes["aria-disabled"],"true");
+    assert.equal(get("reset-enabled-art").style.display,"none");
+    assert.equal(get("reset-disabled-art").style.display,"block");
+    click("cancel");
+    assert.equal(get("reset-enabled-art").style.display,"block");
+    assert.equal(get("reset-disabled-art").style.display,"none");
     for(const id of ["toggle","skip"]){assert.equal(get(id+"-enabled-art").style.display,"block");assert.equal(get(id+"-disabled-art").style.display,"none");}
     click("settings");get("focus").value="0";click("apply");assert.equal(get("error").style.display,"block");assert.equal(f.settings.size,0);
     get("focus").value="1";get("rounds").value="6";click("apply");assert.equal(clock(),"01:00");assert.equal(f.settings.size,1);
@@ -55,7 +60,10 @@ test("reset hold animates, cancels and requires release; pointer and keyboard",t
   try{
     click("skip");click("skip");assert.equal(round(),"Rodada 2 de 4");
     click("reset");assert.equal(round(),"Rodada 2 de 4");
-    down();advance(600);assert.equal(parseFloat(get("reset-fill").style.width),50);up();assert.equal(round(),"Rodada 2 de 4");assert.equal(get("reset-fill").style.width,"0%");
+    event("reset","pointerenter");assert.equal(get("reset-tooltip").style.display,"block");
+    event("reset","pointerleave");assert.equal(get("reset-tooltip").style.display,"none");
+    event("reset","pointerenter");down();assert.equal(get("reset-tooltip").style.display,"none");
+    advance(600);assert.equal(parseFloat(get("reset-fill").style.width),50);up();assert.equal(round(),"Rodada 2 de 4");assert.equal(get("reset-fill").style.width,"0%");
     down();advance(1300);assert.equal(round(),"Rodada 2 de 4");event("reset","pointerleave");up();assert.equal(round(),"Rodada 2 de 4");
     down();advance(1200);f.setVisible(false);f.panel.refresh();f.setVisible(true);up();assert.equal(round(),"Rodada 2 de 4");
     down();advance(1200);assert.equal(parseFloat(get("reset-fill").style.width),100);assert.equal(round(),"Rodada 2 de 4");up();assert.equal(round(),"Rodada 1 de 4");
@@ -68,7 +76,9 @@ test("Pomodoro UI IDs are unique and controls follow the agreed hierarchy",()=>{
   const html=fs.readFileSync(path.join(__dirname,"../plugin/index.html"),"utf8");
   const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
   for(const id of ids.filter(id=>id.startsWith("pomodoro-")))assert.equal(ids.filter(other=>other===id).length,1);
-  for(const id of ["ring","timer","digits","seconds","phase","round","progress","dot-12","disclaimer","toggle","toggle-label","toggle-enabled-art","toggle-pause-art","toggle-disabled-art","restart","skip","skip-enabled-art","skip-disabled-art","reset","reset-fill","settings","form","apply","cancel","focus","short","long","rounds","error","notice"])assert.ok(ids.includes("pomodoro-"+id),id);
+  for(const id of ["ring","timer","digits","seconds","phase","round","progress","dot-12","disclaimer","toggle","toggle-label","toggle-enabled-art","toggle-pause-art","toggle-disabled-art","restart","skip","skip-enabled-art","skip-disabled-art","reset","reset-track","reset-fill","reset-label","reset-tooltip","reset-enabled-art","reset-disabled-art","settings","form","apply","cancel","focus","short","long","rounds","error","notice"])assert.ok(ids.includes("pomodoro-"+id),id);
   assert.ok(!ids.includes("pomodoro-completed"));assert.ok(!ids.includes("pomodoro-auto-focus"));assert.ok(!ids.includes("pomodoro-auto-break"));
+  const reset=html.slice(html.indexOf('id="pomodoro-reset"'),html.indexOf('id="pomodoro-settings"'));
+  for(const asset of ["wide-danger","wide-progress","wide-disabled"]) assert.ok(reset.includes("assets/transport/"+asset+".png"));
   assert.ok(!/type="number"/.test(html));assert.ok(html.indexOf('id="pomodoro-disclaimer"')>html.indexOf('id="pomodoro-settings"'));
 });

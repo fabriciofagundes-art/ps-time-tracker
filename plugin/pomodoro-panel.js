@@ -21,9 +21,9 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
     const node = e(id);
     if (node.getAttribute?.("aria-disabled") === String(value)) return;
     attr(node,"aria-disabled",value); attr(node,"tabindex",value ? -1 : 0);
-    if (id === "skip") {
-      show("skip-enabled-art", !value);
-      show("skip-disabled-art", value);
+    if (id === "skip" || id === "reset") {
+      show(id + "-enabled-art", !value);
+      show(id + "-disabled-art", value);
     }
   }
   function fill() {
@@ -73,7 +73,10 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
     if (disposed) return;
     const before = timer.snapshot();
     const available = isAvailable();
-    if (resetHold && (!available || !isVisible() || opened)) cancelResetHold();
+    if (!available || !isVisible() || opened) {
+      if (resetHold) cancelResetHold();
+      else show("reset-tooltip", false);
+    }
     const state = available ? timer.tick() : before.running ? timer.pause() : before;
     if (!available) notice = "";
     if (state.revision !== previousRevision) {
@@ -105,6 +108,7 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
     resetAnimation = undefined;
     resetHold = undefined;
     e("reset-fill").style.width = "0%";
+    show("reset-tooltip", false);
   }
   function paintResetHold() {
     if (!resetHold || !canReset()) { cancelResetHold(); return; }
@@ -117,6 +121,7 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
   }
   function beginResetHold(kind, id) {
     if (!canReset() || resetHold) return;
+    show("reset-tooltip", false);
     resetHold = { kind, id, when: performance.now() };
     paintResetHold();
     resetAnimation = setInterval(paintResetHold, 25);
@@ -126,6 +131,9 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible }) {
     const confirmed = canReset() && performance.now() - resetHold.when >= ERASE_HOLD_MS;
     cancelResetHold();
     if (confirmed) action(timer.reset);
+  }
+  for (const event of ["pointerenter","mouseenter","focus"]) {
+    reset.addEventListener(event, () => { if (canReset() && !resetHold) show("reset-tooltip", true); });
   }
   reset.addEventListener("pointerdown", event => {
     if (event.button > 0) return;

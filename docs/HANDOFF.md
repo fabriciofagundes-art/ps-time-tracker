@@ -308,3 +308,5 @@ Remote verification: six pure timer test cases passed with a lightweight JavaScr
 Pomodoro follow-up: owner requested automatic phase transitions, shared Tracker alignment, disclaimer at top, removal of completed count, no mouse-wheel numeric stepping and settings-button disabled artwork fixes. Existing saved duration/round preferences remain readable. See UI-HANDOFF. Re-run Node and actual UXP settings/scroll/resize checks before integration.
 
 Pomodoro controls refinement on `feature/pomodoro`: compact transport row, progress dots, separate restart and hold-to-reset, gear and bottom notice. See UI-HANDOFF. Host checks remain pending.
+
+Pomodoro follow-up: gray filled Skip and shared Tracker destructive capsule/hold fill for Reset. Host rendering pending.
