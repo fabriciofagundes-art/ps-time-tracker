@@ -15,12 +15,23 @@ Windows, Photoshop 28.0.1, UXP 9.4.1, UXP Developer Tools 2.4.0.2. The dedicated
 | Local WebView, integrated panel, foreground / Pomodoro tab | One cue per natural phase | PASS at the output meter for 10 consecutive transitions with delays of 66–418 ms. Focus, short break and long break were covered. |
 | Local WebView, integrated panel, foreground / Tracker tab | One cue per natural phase | PASS at the output meter for 10 consecutive transitions with delays of 55–169 ms. |
 | Local WebView, integrated panel, Photoshop behind another window | One cue per natural phase | PASS at the output meter for 10 consecutive transitions with delays of 70–174 ms. Two earlier setup attempts changed window focus and were superseded. |
-| Hidden panel and macOS | One cue per natural phase | NOT RUN. |
+| Local WebView, integrated panel, minimized rerun | One cue per natural phase | PASS at the output meter for 10 consecutive transitions with delays of 60–173 ms. |
+| Repeated previews and manual restart/skip | Output for each preview, silence for manual timer actions | PASS for four alternating previews. The meter detected one output for each preview and stayed idle during restart and skip. |
+| Sounds disabled | Phase advances silently | PASS for one complete focus phase. The host logged the transition with no playback start or output peak. |
+| Manual pause and resume | Silence at the original deadline, one cue at the restored deadline | PASS at the output meter with sounds enabled. The old deadline passed while paused. On resume, the focus phase completed after the remaining 55.3 s, with output at +220 ms. |
+| Finish Tracker and unload the synthetic panel | Cancel the next round and release the audio session | PASS on Windows with sounds enabled. The canceled break deadline passed with no phase transition or output. The lab fixture closed without saving and the audio meter session disappeared after disposal. |
+| Hidden panel, repeated app switching, Photoshop shutdown, sleep and macOS | One cue per valid natural phase and release on shutdown | NOT RUN. Ordinary focus loss and minimization were verified separately in the matrix. |
 
 The failing native sample narrows the issue to the media start path under minimization on this host. It establishes that the callback and media loading both ran before restore. Adobe's published audio support and API docs describe native video-element playback and error events. The precise internal meaning of `E5` in this case is unresolved.
 [Photoshop API changelog](https://developer.adobe.com/photoshop/uxp/ps_reference/changelog/) · [UXP media element API](https://developer.adobe.com/premiere-pro/uxp/uxp-api/reference-js/global-members/html-elements/html-video-element)
 
 The Windows probe reads peaks for the Photoshop process tree from the default audio endpoint. It never records samples or changes system volume. The measurement includes meter sampling delay and measures signal at the endpoint. Listening checks for audibility, perceived level and the distinction between the two cues.
+
+The Windows matrix covered 40 natural transitions, ten per condition. Every deadline had one Web Audio start and one corresponding signal onset within one second. The integrated harness included a synthetic Tracker session. The unit suite passed 124 tests, including late cue suppression, cancellation and cleanup of the WebView adapter.
+
+The host matrix used the experimental WebView audio path. The follow-up pause, resume and Tracker finish test loaded the committed code with the deadline-race fix for manual pause. Hold-to-reset and settings changes across different durations were exercised in the Node suite and still need their dedicated host checks.
+
+A three-second idle spot check counted 13 WebView2 descendants during the experiment and six after closing the fixture and unloading the lab. Summed process working sets were about 689 MiB and 375 MiB respectively. They include shared pages and Adobe's own WebViews. This comparison cannot assign a private-memory cost to the audio view. Summed idle CPU samples were about 0.5% of one core and 0% respectively. A controlled process-memory and CPU comparison remains pending.
 
 ## Implementation and alternatives
 

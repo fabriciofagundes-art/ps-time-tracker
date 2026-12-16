@@ -317,4 +317,4 @@ Pomodoro follow-up: fresh single-use audio player and subtle bell cues. Owner re
 
 ## Background audio experiment
 
-The `experiment/background-audio` branch reproduced a native UXP `E5` play error on Windows with Photoshop 28.0.1 minimized. The focus countdown completed and the WAV loaded. The experimental local WebView produced output in isolated and integrated minimized runs. See the [audio investigation and test protocol](POMODORO_AUDIO.md) for the measured evidence, alternatives, commands and remaining release gates.
+The `experiment/background-audio` branch reproduced a native UXP `E5` play error on Windows with Photoshop 28.0.1 minimized. The focus countdown completed and the WAV loaded. The local WebView measured 40 of 40 outputs at the Windows endpoint, with ten transitions in each of four conditions and 55–418 ms overall latency. Pause, resume, previews, muted phases and Tracker finish were observed separately. See the [audio investigation and test protocol](POMODORO_AUDIO.md) for the results, alternatives, listening checklist and remaining release gates.

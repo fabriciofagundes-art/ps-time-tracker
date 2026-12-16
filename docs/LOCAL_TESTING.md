@@ -151,6 +151,8 @@ Keep the demo panel visible for both measurements. Drag a native border or corne
 ## Evidence template
 For each run record date, branch/commit, host/tool versions (if known), scenario, expected and observed result, command or method, PASS/FAIL/BLOCKED/NOT RUN, and limitations. Keep raw output in ignored logs/; publish only sanitized summaries. A failed or unavailable host check does not prevent safe pure code work but prevents claiming host compatibility or readiness. No stable release until required acceptance gates pass.
 
+Follow the [Pomodoro audio test protocol](POMODORO_AUDIO.md) for the guarded synthetic panel, Windows output measurement and listening checks.
+
 ### Sampling a native focus transition
 
 For an already loaded timer harness with an empty-session preflight and fixture A open, use the following commands with its generated run ID.

@@ -28,7 +28,7 @@ The Windows Photoshop 27.11.2 host passed the environment, XMP, timer, attributi
 | v0.8.3 | Align panel colors, type, spacing and controls to the reference PNGs and Miro flow. Keep the main screens free of legacy commands. |
 | v0.8.4 | Verify transparent plots, reference button fills and empty-field titles in the actual Photoshop renderer. |
 | v0.9 | Consolidated donut chart, artist bar charts, filters and exports |
-| Pomodoro (development) | Independent countdown, automatic phase transitions, local settings and gentle audio cues. The experimental local WebView produced audio output in Windows Photoshop while minimized. Complete the [audio validation matrix](POMODORO_AUDIO.md). |
+| Pomodoro (development) | Independent countdown, automatic phase transitions, local settings and gentle audio cues. The local WebView passed the 40-transition Windows output matrix. Complete [listening, panel lifecycle and macOS validation](POMODORO_AUDIO.md). |
 | v1.0 | Reliable Pomodoro alerts in foreground, background and minimized conditions, integration tests, documentation and first stable public release. |
 
 Privacy and reliability constraints apply from the first prototype. Plan independent CCX distribution only after packaging and installation validation. Concurrent history merge and other file formats are future candidates.
