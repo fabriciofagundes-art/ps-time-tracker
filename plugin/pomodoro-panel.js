@@ -3,6 +3,7 @@ const { defaults, validateSettings, createPomodoro, countdown, progressPath } = 
 const key = "ps-time-tracker.pomodoro.preferences.v1";
 const { ERASE_HOLD_MS, eraseProgress } = require("./panel-display.js");
 const { createPomodoroSound } = require("./pomodoro-sound.js");
+const { createWebSound } = require("./pomodoro-web-sound.js");
 const labels = { focus:"Foco", short:"Pausa curta", long:"Pausa longa" };
 const finished = { focus:"Foco concluído.", short:"Pausa curta concluída.", long:"Pausa longa concluída." };
 const phaseColors = { focus:"#ffba4d", short:"#0abfbb", long:"#a6d946" };
@@ -33,12 +34,16 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible, createM
     text("notice", notice + (notice && soundProblem ? " " + soundWarning() : ""));
     show("notice", Boolean(notice) && isAvailable());
   }
-  const sound = createPomodoroSound({ byId, createMedia, onError: (detail) => {
+  const onSoundError = (detail) => {
     if (!disposed) { soundProblem = detail || true; paintSoundStatus(); }
-  }});
-  function playCue(kind) {
+  };
+  const view = e("audio-view");
+  const sound = typeof view?.postMessage === "function"
+    ? createWebSound({view, events:window, onError:onSoundError})
+    : createPomodoroSound({byId, createMedia, onError:onSoundError});
+  function playCue(kind, expiresAt) {
     soundProblem = false;
-    sound.play(kind);
+    sound.play(kind, expiresAt);
     paintSoundStatus();
   }
   function disabled(id, value) {
@@ -114,7 +119,9 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible, createM
     previousPhase = state.phase;
     // Only tick-driven completion is audible; manual actions update the revision
     // separately. This runs even when another Tracker tab is selected.
-    if (naturalEnd && soundEnabled) playCue(completedPhase === "focus" ? "focus" : "break");
+    if (naturalEnd && soundEnabled && state.overdueMs < 1000) {
+      playCue(completedPhase === "focus" ? "focus" : "break", Date.now() + 1000 - state.overdueMs);
+    }
     paint(state);
   }
   function action(fn) {
@@ -129,7 +136,9 @@ function mountPomodoro({ byId, wirePress, cache, isAvailable, isVisible, createM
     paint(state);
   }
   function bind(id, fn) { wirePress(e(id), () => { if (!disposed && isAvailable()) fn(); }); }
-  bind("toggle", () => { if (!opened) { update(); action(() => timer.snapshot().running ? timer.pause() : timer.start()); } });
+  bind("toggle", () => {
+    if (!opened) action(() => timer.snapshot().running ? timer.pause() : timer.start());
+  });
   bind("restart", () => { if (!opened) action(timer.restart); });
   bind("skip", () => { if (!opened) action(timer.skip); });
   // Reset requires a deliberate hold and release, for pointer and keyboard.

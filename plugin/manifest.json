@@ -16,5 +16,8 @@
       "preferredFloatingSize": { "width": 342, "height": 622 }
     }
   ],
-  "requiredPermissions": { "localFileSystem": "request" }
+  "requiredPermissions": {
+    "localFileSystem": "request",
+    "webview": { "allow": "yes", "domains": [], "allowLocalRendering": "yes", "enableMessageBridge": "localOnly" }
+  }
 }

@@ -11,7 +11,8 @@ const source = fs.readFileSync(path.join(plugin, "index.js"), "utf8");
 test("the development panel requests file selection without full filesystem or network permissions", () => {
   assert.equal(manifest.manifestVersion, 5);
   assert.equal(manifest.host.app, "PS");
-  assert.deepEqual(manifest.requiredPermissions, { localFileSystem: "request" });
+  assert.deepEqual(manifest.requiredPermissions, { localFileSystem: "request",
+    webview: {allow:"yes", domains:[], allowLocalRendering:"yes", enableMessageBridge:"localOnly"} });
   const html = fs.readFileSync(path.join(plugin, manifest.main), "utf8");
   assert.match(html, /src="index\.js"/);
   const controls = html.slice(0, html.indexOf("<dialog"));
@@ -20,11 +21,13 @@ test("the development panel requests file selection without full filesystem or n
     "tab-tracker", "tab-history", "tab-budget", "tab-pomodoro",
     "start", "import-record", "apply-correction", "cancel-correction",
     "clock-previous", "clock-next", "pause", "resume", "stop",
-    "continue-stage", "new-stage", "adjust-time", "erase-record"
+    "continue-stage", "new-stage", "adjust-time", "erase-record",
+    "pomodoro-toggle", "pomodoro-skip", "pomodoro-restart", "pomodoro-reset", "pomodoro-settings",
+    "pomodoro-preview-focus", "pomodoro-preview-break", "pomodoro-apply", "pomodoro-cancel"
   ]);
   assert.doesNotMatch(controls, /<sp-button|id="apply-billing"|id="remember"/);
-  assert.match(html, /id="page-history"[^>]*><\/div>/);
-  assert.match(html, /id="page-pomodoro"[^>]*><\/div>/);
+  assert.match(html, /id="history-records" role="table"/);
+  assert.match(html, /id="pomodoro-sound-host"/);
 });
 
 test("the probe reports the host and count without reading document identities", () => {

@@ -42,7 +42,6 @@ test("saved time is shown at exact precision on open and is isolated by document
   t.mock.method(globalThis, "setInterval", () => 0);
   const previousDocument = globalThis.document;
   globalThis.document = { getElementById: element };
-  t.after(() => { globalThis.document = previousDocument; });
 
   const a = { id: 101, name: "A.psd", saved: true };
   const b = { id: 102, name: "B.psd", saved: true };
@@ -73,7 +72,10 @@ test("saved time is shown at exact precision on open and is isolated by document
     } },
     cache: { getItem() { return null; } }
   });
-  t.after(() => panel.dispose());
+  t.after(async () => {
+    try { await panel.dispose(); }
+    finally { globalThis.document = previousDocument; }
+  });
   const flush = () => new Promise((resolve) => setImmediate(resolve));
   await flush();
   app.activeDocument = b;

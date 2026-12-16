@@ -42,9 +42,13 @@ function createPomodoro({ now = () => performance.now(), settings = defaults } =
     if (!running) return snapshot();
     const at = now();
     if (!Number.isFinite(at) || at < last) return snapshot();
-    remaining = Math.max(0, remaining - (at - last));
+    const deadline = last + remaining;
+    remaining = Math.max(0, deadline - at);
     last = at;
-    if (remaining === 0) advance(at, true);
+    if (remaining === 0) {
+      advance(at, true);
+      return {...snapshot(), overdueMs:at - deadline};
+    }
     return snapshot();
   }
   function start() {

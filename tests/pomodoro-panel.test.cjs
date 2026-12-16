@@ -46,7 +46,9 @@ function fixture(t, savedPreferences) {
   const panel=mountPomodoro({byId,wirePress:(el,fn)=>handlers.set(el,fn),
     cache:{getItem:k=>settings.get(k),setItem:(k,v)=>settings.set(k,v)},
     isAvailable:()=>available,isVisible:()=>visible,createMedia});
-  return {get,click,event,advance,panel,settings,intervals,sounds,players,failKinds,setAvailable:v=>{available=v;},setVisible:v=>{visible=v;},clock:()=>get("digits").textContent+":"+get("seconds").textContent};
+  return {get,click,event,advance,panel,settings,intervals,sounds,players,failKinds,
+    advanceWithoutCallback:ms=>{now+=ms;},setAvailable:v=>{available=v;},
+    setVisible:v=>{visible=v;},clock:()=>get("digits").textContent+":"+get("seconds").textContent};
 }
 test("Pomodoro artwork, settings, background phases, progress dots and teardown",t=>{
   const f=fixture(t),{get,click,advance,clock}=f;
@@ -158,4 +160,26 @@ test("native media errors are reported without interrupting automatic transition
     assert.equal(f.get("sound-status").style.display,"block");
     f.click("cancel"); assert.equal(f.get("sound-status").style.display,"none");
   } finally {f.panel.dispose();}
+});
+
+test("a delayed callback advances the phase without replaying a missed cue", t => {
+  const f = fixture(t, {focus:1, short:1, long:1, rounds:2});
+  t.after(() => f.panel.dispose());
+  f.click("toggle");
+  f.advance(61000);
+  assert.deepEqual(f.sounds, []);
+  assert.equal(f.get("phase").textContent, "Pausa curta");
+  f.advance(60000);
+  assert.deepEqual(f.sounds, ["break"]);
+});
+
+test("manual pause at the deadline stays silent if it precedes the timer callback", t => {
+  const f = fixture(t, {focus:1, short:1, long:1, rounds:2});
+  t.after(() => f.panel.dispose());
+  f.click("toggle");
+  f.advanceWithoutCallback(60000);
+  f.click("toggle");
+  f.advance(10000);
+  assert.deepEqual(f.sounds, []);
+  assert.equal(f.get("toggle-label").textContent, "Iniciar");
 });
