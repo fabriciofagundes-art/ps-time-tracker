@@ -148,7 +148,7 @@ input[type="checkbox"] {
 .privacy-modal-copy { flex: 1 1 0%; min-width: 0; }
 #privacy-message { font-size: 12px; line-height: 16px; font-weight: 700; overflow-wrap: break-word; max-height: 64px; overflow-y: auto; }
 #privacy-details { margin-top: 5px; font-size: 12px; line-height: 16px; font-weight: 400; }
-.privacy-modal-actions { margin-top: 18px; }
+.privacy-modal-actions { margin-top: 36px; }
 .privacy-modal-actions .pill { flex: 0 0 32px; width: 180px; }
 #privacy-cancel { margin-bottom: 0; }
 #privacy-erase, #privacy-reopen { display: none; }
