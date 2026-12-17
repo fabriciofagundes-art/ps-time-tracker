@@ -79,7 +79,7 @@ The four main conditions take about 40 minutes. Use the observed window flags an
 
 ## Listening check
 
-In the experimental panel, open a synthetic PSD, register a Tracker session, then open **Pomodoro → Configurações**. Set all durations to 1 minute and rounds to 2. Play the two previews repeatedly and verify two distinct gentle bells. Apply the settings and start the cycle.
+In the experimental panel, open a synthetic PSD, register a Tracker session, then open **Pomodoro → Configurações**. Set all durations to 1 minute and rounds to 2. Play the two previews repeatedly and verify that each plays the bundled bell at a comfortable level. The original Windows matrix used two distinct synthetic cues. The owner's replacement recording is used for both phases and previews in the local follow-up. Apply the settings and start the cycle.
 
 | Test | Expected |
 | --- | --- |

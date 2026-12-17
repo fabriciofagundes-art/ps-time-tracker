@@ -318,3 +318,5 @@ Pomodoro follow-up: fresh single-use audio player and subtle bell cues. Owner re
 ## Background audio experiment
 
 The `experiment/background-audio` branch reproduced a native UXP `E5` play error on Windows with Photoshop 28.0.1 minimized. The focus countdown completed and the WAV loaded. The local WebView measured 40 of 40 outputs at the Windows endpoint, with ten transitions in each of four conditions and 55–418 ms overall latency. Pause, resume, previews, muted phases and Tracker finish were observed separately. See the [audio investigation and test protocol](POMODORO_AUDIO.md) for the results, alternatives, listening checklist and remaining release gates.
+
+The local follow-up uses the supplied bell for both phases and previews. The source file credits Maxim Vasilyev (Master of Dreams). The replacement keeps the validated mono PCM format and previous peak level. The 40-transition evidence predates this asset change. The replacement passed 124 automated tests. A document was open in Photoshop, so the new asset was not loaded in that session. Public redistribution of the sound file awaits confirmation of its license.

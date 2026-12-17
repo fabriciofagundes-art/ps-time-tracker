@@ -1,5 +1,5 @@
 "use strict";
-// Recreate the original local cues: node scripts/generate-pomodoro-sounds.cjs
+// Restore the original synthetic cues, overwriting the bundled bell WAVs.
 const RATE = 22050, DURATION = 1.45, PEAK = 0.22;
 // Single soft bell strike: quiet inharmonic modes and a warm decaying tail.
 const pitches = Object.freeze({ focus: 440, break: 523.25 });
