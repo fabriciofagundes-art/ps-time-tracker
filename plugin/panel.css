@@ -142,7 +142,7 @@ input[type="checkbox"] {
 /* Keep the host modal frame; use the panel's own visual language inside it. */
 #privacy-dialog { box-sizing: border-box; padding: 0; background-color: #535353; color: #fff; font-family: "Adobe Clean", "Adobe Clean Spectrum VF", "Segoe UI", sans-serif; }
 .privacy-modal { box-sizing: border-box; padding: 18px 19px 16px; background-color: #535353; color: #fff; }
-#privacy-dialog-title { margin: 0 0 12px; font-size: 14px; line-height: 18px; font-weight: 700; }
+#privacy-dialog-title { margin: 0 0 12px; font-size: 14px; line-height: 18px; font-weight: 700; color: #ffffff; }
 .privacy-modal-warning { display: flex; align-items: flex-start; padding: 10px; background-color: #424242; border-radius: 3px; }
 .privacy-modal-icon { display: block; width: 14px; height: 15px; flex: 0 0 14px; margin: 1px 7px 0 0; }
 .privacy-modal-copy { flex: 1 1 0%; min-width: 0; }
