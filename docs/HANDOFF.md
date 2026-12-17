@@ -314,3 +314,5 @@ Pomodoro follow-up: gray filled Skip and shared Tracker destructive capsule/hold
 Pomodoro audible cues: owner requires sound for v1.0. Two original low-level WAVs, local sound preference and previews, native video-based playback with visual error fallback. This is a development implementation; require actual audible Windows Photoshop verification before alpha signoff. See UI-HANDOFF.
 
 Pomodoro follow-up: fresh single-use audio player and subtle bell cues. Owner reported first alert only; repeat real audio validation before release.
+
+Privacy modal UI polish on `feature/pomodoro`: reuse the existing panel design system for the close warning and its subsequent deletion confirmation. See UI-HANDOFF. No privacy persistence or audio changes; actual host appearance pending.

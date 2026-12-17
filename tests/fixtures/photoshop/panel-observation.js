@@ -486,7 +486,7 @@ function makePanelObservation(lifecycle) {
   }
   function panelChooseReopen() {
     assertEmpty(photoshop.app);
-    check(el("privacy-reopen").style.display === "inline-block", "Expected the native close warning.");
+    check(el("privacy-reopen").style.display === "flex", "Expected the native close warning.");
     el("privacy-dialog").close("reopen");
     return { openingPicker: true };
   }
@@ -494,7 +494,7 @@ function makePanelObservation(lifecycle) {
     const id = photoshop.app.activeDocument.id;
     check(closeWarning?.awaitingChoice && target(id).saved, "Expected a privacy review for the reopened synthetic PSD.");
     check(el("privacy-message").textContent.includes(config.runId + "-a.psd")
-      && el("privacy-erase").style.display === "inline-block", "The privacy review is not showing the expected fixture.");
+      && el("privacy-erase").style.display === "flex", "The privacy review is not showing the expected fixture.");
     el("privacy-dialog").close("erase");
     return { reviewingFixture: true };
   }

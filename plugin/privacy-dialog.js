@@ -18,18 +18,41 @@ async function requestPrivacyChoice({ closed = false, name = "", offerErase = tr
     : offerErase
       ? "Apague os dados do tracker deste PSD e salve o arquivo para gravar a limpeza."
       : "Este documento não contém dados do tracker.";
+  let chosen = false;
   const cleanup = buttons.map(([id, value, visible]) => {
     const button = dialog.querySelector("#" + id);
-    button.style.display = visible ? "inline-block" : "none";
+    button.style.display = visible ? "flex" : "none";
+    button.setAttribute("tabindex", visible ? "0" : "-1");
+    button.setAttribute("aria-hidden", String(!visible));
     if (!visible) return () => {};
-    const choose = () => dialog.close(value);
+    const choose = () => {
+      if (chosen || currentDialog !== dialog) return;
+      chosen = true;
+      dialog.close(value);
+    };
+    const keydown = event => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      if (event.key === "Enter" && !event.repeat) choose();
+    };
+    const keyup = event => {
+      if (event.key === " ") { event.preventDefault(); choose(); }
+    };
     button.addEventListener("click", choose);
-    return () => button.removeEventListener("click", choose);
+    button.addEventListener("keydown", keydown);
+    button.addEventListener("keyup", keyup);
+    return () => {
+      button.removeEventListener("click", choose);
+      button.removeEventListener("keydown", keydown);
+      button.removeEventListener("keyup", keyup);
+    };
   });
   currentDialog = dialog;
   try {
-    return await dialog.uxpShowModal({ title: "Privacidade do PS Time Tracker",
-      resize: "none", size: { width: 460, height: 270 } });
+    const choice = await dialog.uxpShowModal({ title: "PS Time Tracker",
+      resize: "none", size: { width: 360, height: 280 } });
+    // The native title-bar close and Escape are always non-destructive.
+    return buttons.some(([, value, visible]) => visible && value === choice) ? choice : "cancel";
   } finally {
     currentDialog = undefined;
     for (const remove of cleanup) remove();

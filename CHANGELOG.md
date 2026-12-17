@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — privacy dialog visual consistency
+
+- Restyle the post-close privacy warning and its review state using the existing warning card and capsule artwork. Keep the native modal and explicit privacy choices, with keyboard activation and safe dismissal.
+
 ## Unreleased — audio loading and diagnostics
 
 - Explicitly load mounted Pomodoro media before playback; avoid resetting completed decoders and report the failure phase and native error code.

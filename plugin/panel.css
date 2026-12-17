@@ -138,6 +138,21 @@ input[type="checkbox"] {
 .exception-dialog { padding: 10px 16px 16px; }
 .exception-dialog h2 { font-size: 14px; }
 .exception-dialog sp-button { margin: 12px 4px 0 0; }
+
+/* Keep the host modal frame; use the panel's own visual language inside it. */
+#privacy-dialog { box-sizing: border-box; padding: 0; background-color: #535353; color: #fff; font-family: "Adobe Clean", "Adobe Clean Spectrum VF", "Segoe UI", sans-serif; }
+.privacy-modal { box-sizing: border-box; padding: 18px 19px 16px; background-color: #535353; color: #fff; }
+#privacy-dialog-title { margin: 0 0 12px; font-size: 14px; line-height: 18px; font-weight: 700; }
+.privacy-modal-warning { display: flex; align-items: flex-start; padding: 10px; background-color: #424242; border-radius: 3px; }
+.privacy-modal-icon { display: block; width: 14px; height: 15px; flex: 0 0 14px; margin: 1px 7px 0 0; }
+.privacy-modal-copy { flex: 1 1 0%; min-width: 0; }
+#privacy-message { font-size: 12px; line-height: 16px; font-weight: 700; overflow-wrap: break-word; max-height: 64px; overflow-y: auto; }
+#privacy-details { margin-top: 5px; font-size: 12px; line-height: 16px; font-weight: 400; }
+.privacy-modal-actions { margin-top: 18px; }
+.privacy-modal-actions .pill { flex: 0 0 32px; width: 180px; }
+#privacy-cancel { margin-bottom: 0; }
+#privacy-erase, #privacy-reopen { display: none; }
+#privacy-erase:active { background-color: transparent; }
 .assistive-text { position: absolute; left: -1600px; width: 1px; height: 1px; overflow: hidden; }
 #panel-tabs, #page-budget, #page-history, #page-pomodoro, #clock-view, #session-info, #history-summary,
 #elapsed, #project-finances, #setup, #transport, #erase-hint, #correction-form, #artist-fields, #stage-fields,

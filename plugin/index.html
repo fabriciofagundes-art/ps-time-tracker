@@ -224,13 +224,25 @@
       <p id="error" role="alert"></p>
     </main>
   </div>
-  <dialog id="privacy-dialog">
-    <div class="exception-dialog">
-      <h2 id="privacy-message"></h2>
-      <p id="privacy-details"></p>
-      <sp-button id="privacy-erase" variant="negative">Apagar dados</sp-button>
-      <sp-button id="privacy-reopen" variant="cta">Reabrir para apagar…</sp-button>
-      <sp-button id="privacy-cancel">Cancelar</sp-button>
+  <dialog id="privacy-dialog" aria-labelledby="privacy-dialog-title">
+    <div class="privacy-modal">
+      <h2 id="privacy-dialog-title">Privacidade do arquivo</h2>
+      <div class="privacy-modal-warning">
+        <svg class="privacy-modal-icon" aria-hidden="true" width="14" height="15" viewBox="0 0 10 11">
+          <path d="M 5 0.5 L 10 10.5 H 0 Z" fill="#fc354c"/>
+          <path d="M 5 3 V 6.5" stroke="#424242" stroke-width="1.2"/>
+          <circle cx="5" cy="8.3" r="0.7" fill="#424242"/>
+        </svg>
+        <div class="privacy-modal-copy">
+          <p id="privacy-message"></p>
+          <p id="privacy-details"></p>
+        </div>
+      </div>
+      <div class="stack privacy-modal-actions">
+        <div id="privacy-reopen" class="pill primary" role="button" tabindex="0"><img class="wide-art" src="assets/transport/wide-primary.png" width="180" height="32" alt="" aria-hidden="true"><span class="wide-label">Reabrir para apagar…</span></div>
+        <div id="privacy-erase" class="pill danger" role="button" tabindex="0"><img class="wide-art" src="assets/transport/wide-danger.png" width="180" height="32" alt="" aria-hidden="true"><span class="wide-label">Apagar dados</span></div>
+        <div id="privacy-cancel" class="pill secondary" role="button" tabindex="0"><img class="wide-art" src="assets/transport/wide-secondary.png" width="180" height="32" alt="" aria-hidden="true"><span class="wide-label">Cancelar</span></div>
+      </div>
     </div>
   </dialog>
   <dialog id="recovery-dialog">
